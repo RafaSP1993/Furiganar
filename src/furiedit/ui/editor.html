@@ -2988,6 +2988,7 @@
   let cacheLineas = new WeakMap(); // párrafo → sus líneas medidas, sin empujes
   let reglasPagina = new Map();    // párrafo (o editor) → {base, clave, selectores}
   let resultadoPaginas = null;    // el último reparto (para la barra de estado)
+  let paginasAvisadas = 0;        // las hojas que sabe Python (aviso "pag:", RF-42)
   let temporizadorPaginas = 0;
   let fotogramaPaginas = 0;
   const capaHojas = document.getElementById("hojas");
@@ -3050,6 +3051,7 @@
     quitarTodasLasReglas();
     capaHojas.replaceChildren();
     resultadoPaginas = null;
+    paginasAvisadas = 0;
     cacheLineas = new WeakMap();
     aplicarZoomVista();
     if (activo) paginar(null);
@@ -3182,6 +3184,11 @@
     // nuevas se paga aquí, al leer dónde ha quedado el cursor).
     calc.partes = { ancla: t1 - t0, calcular: t2 - t1, dibujar: t3 - t2, vista: performance.now() - t3 };
     resultadoPaginas = calc;
+    // RF-42: si cambia el número de hojas, Python rehace «Página X de Y».
+    if (calc.p0.length !== paginasAvisadas) {
+      paginasAvisadas = calc.p0.length;
+      pedir("pag");
+    }
     return calc;
   }
 
@@ -3648,10 +3655,69 @@
     return s + (v % 10 ? D[v % 10] : "");
   }
 
-  // Lo que necesita Python (barra de estado, Ir a página, Estadísticas).
+  // Lo que necesita Python (barra de estado, Ir a página, Estadísticas, RF-42).
+  // actual: la hoja del cursor, desde 1 (0 si no hay hojas o cursor).
   function infoPaginas() {
     return { activo: modoPaginaActivo, paginas: resultadoPaginas ? resultadoPaginas.p0.length : 0,
-             ms: resultadoPaginas ? resultadoPaginas.ms : 0 };
+             ms: resultadoPaginas ? resultadoPaginas.ms : 0, actual: paginaDelCursor() + 1 };
+  }
+
+  // La hoja (desde 0) en la que se ve el cursor: la última que empieza por
+  // encima de él (búsqueda binaria entre las hojas de la capa). -1 si no hay
+  // modo página o el cursor no está en el editor. Solo lee: no recalcula.
+  // Se mide la letra de detrás del cursor (o la de delante, al final de un
+  // nodo): un rango vacío donde una hoja empieza a mitad de párrafo mide al
+  // final de la línea de antes, en la hoja anterior, aunque el cursor se pinte
+  // al principio de la hoja nueva (lo mismo que en anclaDeVista).
+  function paginaDelCursor() {
+    const sel = window.getSelection();
+    if (!modoPaginaActivo || !resultadoPaginas || !sel.rangeCount || !editor.contains(sel.focusNode)) return -1;
+    const r = document.createRange();
+    const n = sel.focusNode, o = sel.focusOffset;
+    if (n.nodeType === Node.TEXT_NODE && o < n.length) { r.setStart(n, o); r.setEnd(n, o + 1); }
+    else if (n.nodeType === Node.TEXT_NODE && o > 0) { r.setStart(n, o - 1); r.setEnd(n, o); }
+    else r.setStart(n, o);
+    const rect = rectDe(r, n);
+    if (!rect) return -1;
+    const y = (rect.top + rect.bottom) / 2;
+    const hojas = capaHojas.querySelectorAll(".hoja");
+    let a = 0, b = hojas.length - 1;
+    if (b < 0) return -1;
+    while (a < b) {
+      const m = (a + b + 1) >> 1;
+      if (hojas[m].getBoundingClientRect().top <= y) a = m; else b = m - 1;
+    }
+    return a;
+  }
+
+  // Ir a página (Ctrl+G, RF-42): el cursor al principio de la primera línea
+  // de la hoja n (desde 1) y la hoja arriba de la vista. Antes se recalcula si
+  // hay un cambio pendiente. No hace nada mientras el IME compone (cortaría la
+  // palabra). Devuelve la hoja a la que ha ido, o 0 si no ha podido.
+  function irAPagina(n) {
+    if (!modoPaginaActivo || componiendo) return 0;
+    if (temporizadorPaginas || fotogramaPaginas || !resultadoPaginas) {
+      cancelAnimationFrame(fotogramaPaginas);
+      fotogramaPaginas = 0;
+      paginar(null);
+    }
+    const c = resultadoPaginas;
+    if (!c || !c.p0.length) return 0;
+    const k = Math.max(0, Math.min(c.p0.length - 1, Math.round(n) - 1));
+    const l = c.lineas[c.paginas[k]];
+    const r = document.createRange();
+    if (l && l.nodo && l.nodo.nodeType === Node.TEXT_NODE) r.setStart(l.nodo, Math.min(l.ini, l.nodo.length));
+    else if (l && l.nodo) r.setStartBefore(l.nodo);  // un <br>: la línea vacía
+    else r.setStart(editor, 0);
+    r.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    sacarCursorDeRuby();  // la línea puede empezar por la palabra con furigana
+    editor.focus({ preventScroll: true });
+    const hoja = capaHojas.querySelectorAll(".hoja")[k];
+    if (hoja) document.scrollingElement.scrollTop += hoja.getBoundingClientRect().top - HUECO_HOJAS / 2 * zoomEfectivo();
+    return k + 1;
   }
 
   // --- Recuento y estadísticas (Fase 6f) ---

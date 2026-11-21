@@ -14,13 +14,17 @@ Construye la ventana de verdad (oculta) y comprueba lo que Playwright no puede:
 4. Con zoom (90 % y 125 %) salen las mismas páginas que al 100 %.
 5. Escribir: tras la pausa, el cálculo por partes es igual que uno entero y
    cada línea cae en su hoja.
-6. Tiempos con más de 100 páginas.
+6. Tiempos con más de 100 páginas: el recálculo y, desde la 6h.6, lo que cuesta
+   cada tecla en los dos modos (RNF-02).
 7. Numeración (RF-41, tarea 3): Formato → Numeración de páginas…, el diálogo
    (con la casilla marcada en un documento sin numeración), los datos del
    documento, que se guardan, marcan el documento como cambiado y numeran las
    hojas sin tocar el texto.
 8. Números en el PDF (RF-41, tarea 4): con printToPdf, cada página lleva el
    número de su hoja, en el mismo sitio, también en el texto de 44 páginas.
+9. Navegar (RF-42, tarea 5): Editar → Ir a página (Ctrl+G, también pulsada en
+   el editor), «Página X de Y» en la barra de estado, Ctrl+G desde el modo
+   continuo y en vertical, y las páginas en Estadísticas.
 
 Escribe el resultado en `tests/datos/prueba_6h_qt.md`.
 
@@ -429,7 +433,28 @@ def test_tiempos(ventana):
     ok &= anota("RNF-02: recalcular tras una letra: menos de 300 ms", medidas["recalcular tras una letra en la hoja 51"] < 300)
     ok &= anota("RNF-02: recalcular cuando se mueven todas las hojas de detrás: menos de 300 ms",
                 medidas["recalcular tras una línea más en la hoja 50"] < 300)
+
+    # RNF-02, criterio 1: cada tecla, con su maquetación, en los dos modos (lo
+    # mejor de tres: la máquina hace otras cosas a la vez). Como en prueba_6h.py.
+    teclas = ("(() => { const t0 = performance.now();"
+              " for (let i = 0; i < 40; i++) { document.execCommand('insertText', false, 'あ'); editor.getBoundingClientRect(); }"
+              " return (performance.now() - t0) / 40; })()")
+    ir = ("(() => { const c = resultadoPaginas; const l = c.lineas[c.paginas[50] + 1];"
+          " const r = document.createRange(); r.setStart(l.nodo, l.ini); getSelection().removeAllRanges();"
+          " getSelection().addRange(r); return true; })()")
+    con = []
+    for _ in range(3):
+        js(v, ir)
+        con.append(js(v, teclas))
+        _esperar_paginas(v)
+    js(v, ir)
     modo_pagina(v, False)
+    sin = min(js(v, teclas) for _ in range(3))
+    con = min(con)
+    INFORME.append(f"- escribir: {con:.1f} ms por tecla en modo página y {sin:.1f} ms en continuo")
+    ok &= anota("RNF-02: escribir en modo página: menos de 50 ms por tecla", con < 50, f"{con:.1f} ms")
+    ok &= anota("RNF-02: escribir en modo continuo: menos de 50 ms por tecla", sin < 50, f"{sin:.1f} ms")
+    v.dirty = False
     assert ok
 
 
@@ -566,4 +591,112 @@ def test_numeros_en_el_pdf(ventana):
                     f"{desvio:+.2f} mm")
     poner(v, pp.textos()["con títulos"])
     modo_pagina(v, False)
+    assert ok
+
+
+def _leer_estadisticas(v):
+    """Abre Ver → Estadísticas y devuelve el texto de la tabla (y la cierra)."""
+    from PySide6.QtWidgets import QMessageBox
+
+    vistos = []
+
+    def leer_y_cerrar():
+        caja = QApplication.activeModalWidget()
+        if isinstance(caja, QMessageBox):
+            vistos.append(caja.text())
+            caja.accept()
+
+    QTimer.singleShot(600, leer_y_cerrar)
+    v.show_statistics()
+    _pausa(1000)
+    return vistos[0] if vistos else ""
+
+
+def test_ir_a_pagina(ventana, monkeypatch):
+    """RF-42 (tarea 5): Página X de Y, Ir a página y las páginas en Estadísticas."""
+    from PySide6.QtTest import QTest
+
+    from furiedit.ui import main_window as mw
+
+    v = ventana
+    accion = _accion(v, "Editar", "Ir a página…")
+    ok = anota("RF-42: Editar → Ir a página…, con Ctrl+G",
+               accion is not None and accion.shortcut().toString() == "Ctrl+G",
+               accion and accion.shortcut().toString())
+    poner(v, pp.textos()["largo (informativo)"])
+    modo_pagina(v, False)
+    _pausa(300)
+    ok &= anota("RF-42: en modo continuo no se ve «Página X de Y»", v.lbl_pagina.isHidden())
+
+    pedidos = []
+
+    def get_int(_padre, _titulo, etiqueta, valor, minimo, maximo, *resto):
+        pedidos.append((etiqueta, valor, minimo, maximo))
+        return 5, True
+
+    monkeypatch.setattr(mw.QInputDialog, "getInt", get_int)
+    accion.trigger()
+    _pausa(500)
+    total = js(v, "resultadoPaginas.p0.length")
+    ok &= anota("RF-42: Ctrl+G en modo continuo pasa a modo página y pregunta de 1 a Y",
+                v.acc_pagina.isChecked() and pedidos and pedidos[-1][2:] == (1, total), repr(pedidos[-1:]))
+    ok &= anota("RF-42: Ir a página lleva el cursor a la hoja pedida y la barra dice «Página 5 de Y»",
+                js(v, "infoPaginas().actual") == 5 and v.lbl_pagina.text() == f"Página 5 de {total}"
+                and not v.lbl_pagina.isHidden(), v.lbl_pagina.text())
+    ok &= anota("RF-42: Ir a página no marca el documento como cambiado", not v.dirty)
+
+    # Ctrl+G pulsado con el foco en el editor: que Chromium no se lo quede (como
+    # Ctrl+B). Los atajos de Qt solo saltan con la ventana activa: si la de la
+    # prueba no lo está, se queda para la comprobación a mano.
+    v.activateWindow()
+    v.raise_()
+    v.view.setFocus()
+    _pausa(300)
+    if QApplication.activeWindow() is v:
+        QTest.keyClick(v.view.focusProxy() or v.view, Qt.Key.Key_G, Qt.KeyboardModifier.ControlModifier)
+        _pausa(500)
+        ok &= anota("RF-42: Ctrl+G pulsado en el editor abre Ir a página", len(pedidos) == 2, f"{len(pedidos)} veces")
+    else:
+        INFORME.append("- (RF-42: Ctrl+G pulsado en el editor: sin comprobar, la ventana de la prueba no está "
+                       "activa; se comprueba a mano)")
+    del pedidos[1:]
+
+    # La barra sigue al cursor.
+    js(v, "(irAPagina(12), true)")
+    _pausa(500)
+    ok &= anota("RF-42: «Página X de Y» sigue al cursor", v.lbl_pagina.text() == f"Página 12 de {total}",
+                v.lbl_pagina.text())
+    # Y al número de hojas («pag:»).
+    js(v, "(() => { for (let i = 0; i < 30; i++) document.execCommand('insertParagraph'); return true; })()")
+    _esperar_paginas(v)
+    _pausa(300)
+    total2 = js(v, "resultadoPaginas.p0.length")
+    ok &= anota("RF-42: al cambiar el número de hojas, Y se pone al día", total2 > total
+                and v.lbl_pagina.text().endswith(f" de {total2}"), v.lbl_pagina.text())
+    js(v, "(document.execCommand('undo'), true)")
+    _esperar_paginas(v)
+
+    # Estadísticas: en modo página, las hojas; en continuo, el aviso.
+    texto = _leer_estadisticas(v)
+    total = js(v, "resultadoPaginas.p0.length")
+    ok &= anota("RF-42: Estadísticas da las páginas A4 del modo página",
+                "Páginas A4 (modo página)" in texto and f">{total}<" in texto, texto[-300:])
+    modo_pagina(v, False)
+    texto = _leer_estadisticas(v)
+    ok &= anota("RF-42: fuera del modo página, Estadísticas lo dice en vez de dar un número",
+                "activa el modo página" in texto, texto[-200:])
+
+    # En vertical, Ctrl+G avisa y no hace nada.
+    v.acc_vertical.setChecked(True)
+    _pausa(300)
+    antes = len(pedidos)
+    accion.trigger()
+    _pausa(300)
+    ok &= anota("RF-42: en vertical, Ir a página avisa (el modo página es solo horizontal)",
+                len(pedidos) == antes and "horizontal" in v.statusBar().currentMessage()
+                and v.lbl_pagina.isHidden(), v.statusBar().currentMessage())
+    v.acc_vertical.setChecked(False)
+    _pausa(300)
+    modo_pagina(v, False)
+    v.dirty = False
     assert ok

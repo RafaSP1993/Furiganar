@@ -24,6 +24,10 @@ Lo que se comprueba (tarea 2, modo página en pantalla):
 8. Números en el PDF (RF-41, tarea 4): con el @page de css_de_datos, cada
    página del PDF de Chrome lleva el mismo número que su hoja en pantalla, en
    el mismo sitio y con la misma letra (también en el texto de 44 páginas).
+9. Navegar por páginas (RF-42, tarea 5): la hoja del cursor (infoPaginas),
+   Ir a página (irAPagina) en hojas de cada tipo, con furigana al principio,
+   con un cambio pendiente, con zoom y mientras el IME compone, y el aviso
+   «pag:» a Python cuando cambia el número de hojas.
 
 Carga `editor.html` a pelo en Chrome (sin Qt). Lo de Qt (menú, botón,
 QSettings, el PDF de printToPdf, el zoom) lo prueba `tests/prueba_6h_qt.py` en
@@ -581,6 +585,136 @@ def prueba_numeros_pdf(page):
     anota("RF-41: sin numeración el PDF no lleva números", all(not q["arriba"] and not q["abajo"] for q in pdf))
 
 
+# La hoja en la que cae la letra de detrás del cursor (el cursor se pinta delante
+# de ella). hoja_del_cursor mide el rango vacío, que en una hoja que empieza a
+# mitad de párrafo cae al final de la línea de antes.
+JS_HOJA_DE_LA_LETRA = """() => {
+  const s = getSelection(); const w = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  w.currentNode = s.focusNode; let n = s.focusNode, o = s.focusOffset;
+  while (n && (n.nodeType !== Node.TEXT_NODE || o >= n.length || !sinAnclas(n.data.slice(o)) ||
+         (n.parentElement && n.parentElement.closest('rt')))) {
+    if (n.nodeType === Node.TEXT_NODE && o < n.length && sinAnclas(n.data.slice(o)) &&
+        !(n.parentElement && n.parentElement.closest('rt'))) break;
+    n = w.nextNode(); o = 0;
+  }
+  if (!n) return -1;
+  while (o < n.length && n.data[o] === '\u200b') o++;
+  const r = document.createRange(); r.setStart(n, o); r.setEnd(n, o + 1);
+  const y = (r.getBoundingClientRect().top + r.getBoundingClientRect().bottom) / 2;
+  const hojas = [...document.querySelectorAll('#hojas .hoja')].map((h) => h.getBoundingClientRect());
+  return hojas.findIndex((h) => y >= h.top && y <= h.bottom);
+}"""
+
+
+def prueba_navegar(page):
+    print("\n== 11. Navegar por páginas (RF-42) ==")
+    preparar(page, pp.textos()["largo (informativo)"])
+    html_antes = html_doc(page)
+    total = page.evaluate("() => resultadoPaginas.p0.length")
+    malas = []
+    for k in (0, 1, 7, total // 2, total - 1):
+        cursor_en_hoja(page, k, dentro=2)
+        info = page.evaluate("() => infoPaginas()")
+        if info["actual"] != k + 1 or page.evaluate(JS_HOJA_DE_LA_LETRA) != k:
+            malas.append((k, info["actual"], page.evaluate(JS_HOJA_DE_LA_LETRA)))
+    anota("RF-42: infoPaginas da la hoja del cursor (X de «Página X de Y») y el total",
+          not malas and page.evaluate("() => infoPaginas().paginas") == total, repr(malas))
+    cursor_en_hoja(page, 3, final=True)  # última letra de la hoja 3: sigue en la 3
+    anota("RF-42: con el cursor al final de una hoja, X es esa hoja",
+          page.evaluate("() => infoPaginas().actual") == 3)
+
+    tipos = page.evaluate("() => resultadoPaginas.paginas.map((k) => resultadoPaginas.lineas[k].i === 0 ? 'p' : 'f')")
+    casos = [1, 2, tipos.index("p") + 1, tipos.index("f") + 1, total]
+    malas = []
+    for n in casos:
+        r = page.evaluate("""(n) => { document.scrollingElement.scrollTop = 0; const h = irAPagina(n);
+            const c = resultadoPaginas, l = c.lineas[c.paginas[h - 1]];
+            const s = getSelection(); const rg = document.createRange(); rg.setStart(s.focusNode, s.focusOffset);
+            rg.setEnd(l.nodo, l.ini);
+            const hoja = document.querySelectorAll('#hojas .hoja')[h - 1].getBoundingClientRect();
+            return {h, entre: sinAnclas(rg.toString()), ruby: !!rubyDe(s.focusNode), colapsada: s.isCollapsed,
+                    arriba: hoja.top, foco: document.activeElement === editor}; }""", n)
+        bien = (r["h"] == n and r["entre"] == "" and not r["ruby"] and r["colapsada"] and r["foco"]
+                and -1 <= r["arriba"] <= 40 and page.evaluate(JS_HOJA_DE_LA_LETRA) == n - 1
+                and page.evaluate("() => infoPaginas().actual") == n)
+        if not bien:
+            malas.append((n, r))
+    anota("RF-42: Ir a página pone el cursor al principio de la hoja pedida y la enseña arriba "
+          "(hojas que empiezan con un párrafo y dentro de uno, la primera y la última)", not malas, repr(malas)[:300])
+    fuera = page.evaluate(f"() => [irAPagina(0), irAPagina(-3), irAPagina({total + 50})]")
+    anota("RF-42: un número fuera de 1…Y va a la primera o a la última hoja", fuera == [1, 1, total], repr(fuera))
+    anota("RF-42: Ir a página no cambia el documento", html_doc(page) == html_antes)
+
+    # Una hoja (no la primera) que empieza por una palabra con furigana: cada
+    # párrafo empieza con una, y la mitad de los párrafos son de dos líneas.
+    preparar(page, "".join(f"<div><ruby>漢字<rt>かんじ</rt></ruby>{'あ' * (20 if i % 2 else 50)}</div>"
+                           for i in range(80)))
+    con_ruby = page.evaluate("""() => { const c = resultadoPaginas;
+        return c.paginas.map((k, i) => [i + 1, !!rubyDe(c.lineas[k].nodo) || (c.lineas[k].nodo.data || '').startsWith('\u200b')])
+          .filter((x) => x[1] && x[0] > 1).map((x) => x[0]); }""")
+    if con_ruby:
+        r = page.evaluate("""(n) => { const h = irAPagina(n); const s = getSelection();
+            return {h, ruby: !!rubyDe(s.focusNode), rt: !!(s.focusNode.parentElement && s.focusNode.parentElement.closest('rt'))}; }""",
+                          con_ruby[0])
+        anota("RF-42: en una hoja que empieza por una palabra con furigana, el cursor queda fuera del <ruby>",
+              r["h"] == con_ruby[0] and not r["ruby"] and not r["rt"]
+              and page.evaluate(JS_HOJA_DE_LA_LETRA) == con_ruby[0] - 1,
+              f"hoja {con_ruby[0]}: {r}")
+    else:
+        anota("RF-42: en una hoja que empieza por una palabra con furigana, el cursor queda fuera del <ruby>",
+              False, "ninguna hoja de «con furigana» empieza por una palabra con furigana")
+
+    # Con un cambio pendiente: recalcula antes de ir.
+    preparar(page, pp.textos()["largo (informativo)"])
+    cursor_en_hoja(page, 2)
+    page.keyboard.press("Enter")
+    for _ in range(30):
+        page.keyboard.press("Enter")
+    r = page.evaluate("""() => { const antes = !!temporizadorPaginas; const h = irAPagina(10);
+        return {antes, h, pendiente: !!temporizadorPaginas}; }""")
+    entero = igual_que_entero(page)
+    anota("RF-42: con un cambio pendiente, recalcula antes de ir (y queda igual que un cálculo entero)",
+          r["antes"] and r["h"] == 10 and not r["pendiente"] and entero["igual"]
+          and page.evaluate(JS_HOJA_DE_LA_LETRA) == 9,
+          f"{r}, {entero}")
+    page.evaluate("() => document.execCommand('undo')")
+    esperar(page)
+
+    # Mientras el IME compone no hace nada.
+    cursor_en_hoja(page, 4, dentro=1)
+    antes = page.evaluate("() => [getSelection().focusNode.textContent, getSelection().focusOffset]")
+    r = page.evaluate("() => { componiendo = true; const h = irAPagina(2); componiendo = false; return h; }")
+    despues = page.evaluate("() => [getSelection().focusNode.textContent, getSelection().focusOffset]")
+    anota("RF-42: mientras el IME compone, Ir a página no hace nada (devuelve 0)", r == 0 and antes == despues)
+
+    # Con zoom (la vista ampliada con transform).
+    page.evaluate("() => ponerZoomVista(1.3)")
+    r = page.evaluate("""() => { const h = irAPagina(20);
+        const hoja = document.querySelectorAll('#hojas .hoja')[19].getBoundingClientRect(); return {h, arriba: hoja.top}; }""")
+    anota("RF-42: con zoom al 130 %, Ir a página va a la hoja y la enseña arriba",
+          r["h"] == 20 and -1 <= r["arriba"] <= 40 and page.evaluate(JS_HOJA_DE_LA_LETRA) == 19
+          and page.evaluate("() => infoPaginas().actual") == 20, repr(r))
+    page.evaluate("() => ponerZoomVista(1)")
+
+    # El aviso a Python cuando cambia el número de hojas.
+    page.evaluate("() => { document.title = ''; }")
+    cursor_en_hoja(page, 1)
+    for _ in range(30):
+        page.keyboard.press("Enter")
+    esperar(page)
+    titulo = page.evaluate("() => document.title")
+    anota("RF-42: al cambiar el número de hojas el editor avisa a Python («pag:»)", titulo.startswith("pag:"), titulo)
+    page.evaluate("() => { document.title = ''; }")
+    cursor_en_hoja(page, 5, dentro=1)
+    page.keyboard.type("あ")
+    esperar(page)
+    titulo = page.evaluate("() => document.title")
+    anota("RF-42: si el número de hojas no cambia, no hay aviso «pag:»", not titulo.startswith("pag:"), titulo)
+    page.evaluate("() => modoPagina(false)")
+    anota("RF-42: fuera del modo página, infoPaginas no da hojas e Ir a página no hace nada",
+          page.evaluate("() => [infoPaginas().activo, infoPaginas().actual, irAPagina(3)]") == [False, 0, 0])
+
+
 def prueba_tiempos(page):
     print("\n== 7. Tiempos con más de 100 páginas ==")
     azar = random.Random(3)
@@ -710,6 +844,7 @@ def main(ruta):
         prueba_zoom(page)
         prueba_numeracion_datos(page)
         prueba_numeros_pdf(page)
+        prueba_navegar(page)
         anota("ningún error de JavaScript", not errores, "; ".join(errores[:3]))
         nav.close()
 
