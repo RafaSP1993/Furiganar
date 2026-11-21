@@ -1,0 +1,3678 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>FuriEdit</title>
+<style>
+  /* Todo el aspecto sale de estas variables. Fuente y tamaño los cambia el
+     menú Ver; los colores, la clase del tema en <html> (tema-sepia, tema-oscuro;
+     sin clase = claro). Nada de esto se guarda en el documento. */
+  :root {
+    --fuente: "BIZ UDMincho Medium", "BIZ UDMincho", "Yu Mincho", "Noto Serif JP",
+              "Noto Serif CJK JP", "Hiragino Mincho ProN", serif;
+    --tamano: 20px;
+    --interlineado: 2.3;       /* espacio para que quepa el furigana */
+    --ancho: 40em;             /* ~40 caracteres por línea (1em = 1 carácter) */
+    --margen: min(2.5rem, 4vb);        /* alrededor del papel */
+    --relleno: min(3.5rem, 6vi);       /* a los lados del texto */
+    --relleno-b: min(3rem, 6vb);       /* arriba y abajo del texto */
+    --fondo: #eeece7;          /* fuera del papel */
+    --papel: #fcfbf8;
+    --tinta: #1f1f1f;
+    --tinta-ruby: #5f5f5f;     /* furigana: algo más suave que el texto */
+    --resalte: #00000010;      /* palabra con furigana bajo el ratón */
+    --sombra: #0000001a;
+  }
+  :root.tema-sepia {
+    --fondo: #e8dfcc; --papel: #f6eedc; --tinta: #3b2f22; --tinta-ruby: #6b5a45;
+    --resalte: #5a3b1a14; --sombra: #5a3b1a22;
+  }
+  :root.tema-oscuro {
+    --fondo: #1b1b1d; --papel: #242427; --tinta: #e6e3dc; --tinta-ruby: #a9a59c;
+    --resalte: #ffffff14; --sombra: #00000066;
+    color-scheme: dark;        /* barras de desplazamiento oscuras */
+  }
+  html, body { background: var(--fondo); }
+  body {
+    margin: 0;
+    font-family: var(--fuente);
+    font-size: var(--tamano);
+    line-height: var(--interlineado);
+    color: var(--tinta);
+  }
+  /* El papel: columna centrada de ancho limitado. Se usan propiedades lógicas
+     (inline = a lo largo de la línea, block = de una línea a la siguiente)
+     para que sirvan igual en horizontal y en vertical. */
+  #editor {
+    box-sizing: content-box;
+    inline-size: min(var(--ancho), calc(100% - 2rem - 2 * var(--relleno)));
+    min-block-size: calc(100vb - 2 * var(--margen) - 2 * var(--relleno-b));
+    margin-block: var(--margen);
+    margin-inline: auto;
+    padding-block: var(--relleno-b);
+    padding-inline: var(--relleno);
+    background: var(--papel);
+    border-radius: 3px;
+    box-shadow: 0 1px 4px var(--sombra);
+    outline: none;
+    white-space: pre-wrap;
+    caret-color: var(--tinta);
+    /* 禁則処理 (Fase 6f): además de lo básico (ninguna línea empieza por 、。」
+       ni acaba en 「), tampoco empieza por kana pequeña (っゃ…) ni por ー.
+       Se hereda, y el PDF se imprime desde aquí. */
+    line-break: strict;
+  }
+  /* El furigana es solo lectura visual: no se puede seleccionar, ni arrastrando
+     con el ratón ni con Mayús+flechas. Los eventos del ratón sí le llegan y
+     suben al <ruby>: de ahí viven el resalte al pasar por encima y el doble
+     clic → F2. Lo que Chromium no selecciona tampoco recibe el cursor, así que
+     un clic sobre la lectura lo coloca a mano (más abajo, en mousedown). */
+  rt {
+    font-size: 0.5em;
+    color: var(--tinta-ruby);
+    user-select: none;
+    -webkit-user-select: none;
+    /* Los puntos de énfasis se heredan: la lectura no los lleva nunca. Y el
+       espaciado entre caracteres tampoco: se calcula en píxeles con la letra
+       del texto y en la lectura, que es la mitad, separaría demasiado. */
+    -webkit-text-emphasis: none;
+    text-emphasis: none;
+    letter-spacing: normal;
+  }
+  /* Con un color de texto, la lectura va del mismo color (como en los libros). */
+  #editor [data-c] rt { color: inherit; }
+  /* Lectura centrada sobre la palabra, sin separar los kanjis (Chromium ≥ 128). */
+  @supports (ruby-align: center) { ruby { ruby-align: center; } }
+  /* Cada palabra con furigana es un bloque para el cursor: no se escribe
+     dentro (ni en el kanji ni en la lectura). La lectura se cambia con F2. */
+  ruby { -webkit-user-modify: read-only; border-radius: 3px; }
+  /* Pista de que la palabra se puede editar; nunca mientras se escribe. */
+  body:not(.tecleando) #editor ruby:hover { background: var(--resalte); }
+  /* Interruptor global: oculta las lecturas pero conserva su espacio */
+  #editor.sin-furigana rt { visibility: hidden; }
+
+  /* --- Formato del documento (Fase 6c) ---
+     La negrita y el subrayado son <b> y <u>, que ya se ven bien en cualquier
+     navegador. Los puntos de énfasis (傍点) son <em class="bouten">: hace
+     falta esta regla porque un <em> a secas saldría en cursiva, y las fuentes
+     japonesas no tienen cursiva (el navegador inclina los kanji y quedan
+     torcidos). «under right» coloca los puntos debajo del carácter en
+     horizontal —así no chocan con el furigana, que va encima— y a su derecha
+     en vertical, como en los libros. */
+  em.bouten {
+    font-style: normal;
+    -webkit-text-emphasis: filled sesame;
+    text-emphasis: filled sesame;
+    -webkit-text-emphasis-position: under right;
+    text-emphasis-position: under right;
+  }
+  /* Resaltados con nombre: <mark data-r="r1">. El color de cada uno lo pone el
+     <style> que genera Python a partir de la tabla del documento
+     (document.css_de_datos → aplicarCSSDatos), no este archivo: así renombrar
+     un resaltado o cambiarle el color no toca el texto. Aquí solo va lo que
+     vale para todos. print-color-adjust hace falta porque, al imprimir (y por
+     tanto en el PDF), el navegador no pinta los fondos si no se le pide. */
+  /* Sin fondo por defecto: un resaltado que ya no está en la tabla (borrado y
+     vuelto con Ctrl+Z, o pegado de otro documento) no sale con el amarillo
+     del navegador. */
+  mark {
+    color: inherit;
+    background: transparent;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Avisos flotantes (pista de F2, salida del modo concentración). Fuera del
+     editor: no se guardan ni se copian. */
+  #aviso {
+    position: fixed;
+    z-index: 10;
+    writing-mode: horizontal-tb;
+    white-space: nowrap;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font: 12px/1.5 "Segoe UI", system-ui, sans-serif;
+    background: var(--tinta);
+    color: var(--papel);
+    opacity: 0;
+    transition: opacity 0.15s;
+    pointer-events: none;
+  }
+  #aviso.visible { opacity: 0.9; }
+
+  /* Texto vertical, como en los libros japoneses: toda la página pasa a
+     vertical, así las columnas van de derecha a izquierda, el desplazamiento
+     empieza por la derecha y el papel queda centrado igual que en horizontal. */
+  html.vertical { writing-mode: vertical-rl; }
+  /* Números: lo ideal son dos cifras en horizontal dentro de la columna
+     (縦中横). Chromium aún no admite «digits 2»; mientras tanto las cifras y
+     letras van erguidas una debajo de otra, en vez de tumbadas. */
+  #editor.vertical { text-orientation: upright; }
+  @supports (text-combine-upright: digits 2) {
+    #editor.vertical { text-orientation: mixed; text-combine-upright: digits 2; }
+  }
+  /* 縦中横 a mano (Fase 6f): Formato → Cifras en horizontal envuelve de 2 a 4
+     cifras en <span class="tcy">, que en vertical ocupan una sola casilla. En
+     horizontal no hace nada (solo actúa en texto vertical). */
+  #editor .tcy { text-combine-upright: all; }
+
+  /* Salto de página (Fase 6g): <div class="salto">, que pone Ctrl+Intro. En
+     pantalla es una raya discontinua con su nombre en medio; no se escribe
+     dentro (como el <ruby>, es de solo lectura) y el cursor lo salta. Al
+     imprimir (y en el PDF) la hoja acaba ahí y el salto no ocupa nada: CSS
+     probado en la 6h.1. Propiedades lógicas: vale en horizontal y en vertical. */
+  #editor .salto {
+    -webkit-user-modify: read-only;
+    user-select: none;
+    -webkit-user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 1.6em;
+    margin-block: 0.3em;
+    background: repeating-linear-gradient(to right, var(--tinta-ruby) 0 4px, transparent 4px 8px)
+                center / 100% 1px no-repeat;
+    break-after: page;
+  }
+  html.vertical #editor .salto {
+    background: repeating-linear-gradient(to bottom, var(--tinta-ruby) 0 4px, transparent 4px 8px)
+                center / 1px 100% no-repeat;
+  }
+  #editor .salto::after {
+    content: "改ページ · Salto de página";
+    padding-inline: 0.6em;
+    background: var(--papel);
+    color: var(--tinta-ruby);
+    font: 11px/1.4 "Segoe UI", system-ui, sans-serif;
+    white-space: nowrap;
+  }
+
+  /* Marcas de formato (Fase 6g, Ver → Mostrar marcas de formato). Nada de
+     esto está en el documento: el espacio de ancho completo (　) se pinta con
+     CSS.highlights (como el análisis gramatical) y los ¶ del final de cada
+     párrafo van en una capa aparte, encima del papel, que no se puede pulsar
+     ni seleccionar. Ninguna de las dos ocupa sitio: no cambian las líneas. */
+  #marcas {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #marcas span {
+    position: absolute;
+    writing-mode: horizontal-tb;
+    color: var(--tinta-ruby);
+    opacity: 0.75;
+    white-space: nowrap;
+  }
+  @media screen {
+    ::highlight(marca-espacio) { background-color: color-mix(in srgb, var(--tinta-ruby) 22%, transparent); }
+  }
+
+  /* Modo página (Fase 6h, Ver → Modo página). Es de la vista: nada de esto
+     está en el documento ni sale en el PDF (todo va en @media screen). El
+     editor toma el ancho útil de la hoja, sin relleno ni fondo, igual que al
+     imprimir; las hojas (papel, sombra y número) van detrás, en una capa aparte
+     (#hojas) que no se puede pulsar ni seleccionar. El hueco entre hojas lo
+     abren unas «franjas» (un ::before flotante con shape-outside) que genera
+     el script en <style id="franjas">: empujan solo la línea que empieza hoja.
+     Las medidas de la hoja las pone configurarPagina (pagina.py). */
+  :root {
+    --hoja-ancho: 210mm; --hoja-alto: 297mm; --hoja-margen: 15mm; --util-ancho: 180mm;
+    --hueco-hojas: 24px;       /* fondo entre hoja y hoja */
+  }
+  #hojas { display: none; }
+  @media screen {
+    /* body es la referencia de la capa: con la ventana estrecha, las hojas y
+       el texto se centran en el mismo ancho (y aparece la barra horizontal). */
+    html.modo-pagina body {
+      position: relative;
+      min-inline-size: calc(var(--hoja-ancho) + 2 * var(--hueco-hojas));
+    }
+    html.modo-pagina #editor {
+      display: flow-root;      /* contiene las franjas; el margen del primer párrafo queda dentro */
+      position: relative;
+      z-index: 1;              /* por encima de las hojas */
+      inline-size: var(--util-ancho);
+      min-block-size: 0;
+      margin-block: calc(var(--hueco-hojas) + var(--hoja-margen));
+      margin-inline: auto;
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
+      border-radius: 0;
+    }
+    /* El salto de página (6g) es aquí el final de la hoja: como al imprimir,
+       no ocupa nada (el cálculo empieza hoja nueva detrás). */
+    html.modo-pagina #editor .salto { block-size: 0; margin: 0; background: none; }
+    html.modo-pagina #editor .salto::after { display: none; }
+    html.modo-pagina #marcas { z-index: 2; }
+    html.modo-pagina #hojas {
+      display: block;
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 0;
+      z-index: 0;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #hojas .hoja {
+      position: absolute;
+      inset-inline: 0;
+      margin-inline: auto;
+      inline-size: var(--hoja-ancho);
+      block-size: var(--hoja-alto);
+      background: var(--papel);
+      box-shadow: 0 1px 4px var(--sombra);
+    }
+    #hojas .fin { position: absolute; inline-size: 1px; block-size: var(--hueco-hojas); }
+    /* El número de página, en la caja de margen que toque (como @page). */
+    #hojas .numero {
+      position: absolute;
+      inset-inline: var(--hoja-margen);
+      block-size: var(--hoja-margen);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font: 14px/1 var(--fuente);
+      color: var(--tinta);
+      white-space: pre;
+    }
+    #hojas .numero.abajo { inset-block-end: 0; }
+    #hojas .numero.arriba { inset-block-start: 0; }
+    #hojas .numero.izquierda { justify-content: flex-start; }
+    #hojas .numero.derecha { justify-content: flex-end; }
+    /* Zoom en modo página: se amplía la vista entera (como una imagen) y el
+       texto se maqueta siempre al 100 %, como en el PDF. Con el zoom de Qt
+       (setZoomFactor) Chromium redondea el alto de cada línea en píxeles ya
+       ampliados y alguna hoja empezaba una línea antes o después que en el PDF.
+       Con menos del 100 %, el cuerpo sigue ocupando su alto sin escalar: el
+       margen negativo quita lo que sobra abajo. Para medir se quita un momento
+       solo el transform (sin-zoom), que no cambia la maquetación: las medidas
+       son en px del documento, no de la pantalla. */
+    html.modo-pagina.con-zoom body {
+      transform-origin: 0 0;
+      inline-size: calc(100% / var(--zoom-vista));
+      margin-block-end: var(--recorte-zoom, 0px);
+    }
+    html.modo-pagina.con-zoom:not(.sin-zoom) body { transform: scale(var(--zoom-vista)); }
+  }
+
+  /* PDF: siempre en claro y sin adornos; los márgenes los pone la página (A4). */
+  @media print {
+    /* El salto termina la hoja y no ocupa nada; las marcas no salen. */
+    #editor .salto { border: 0; block-size: 0; height: 0; margin: 0; background: none; }
+    #editor .salto::after { display: none; }
+    #marcas { display: none; }
+    :root, :root.tema-sepia, :root.tema-oscuro {
+      --fondo: #fff; --papel: #fff; --tinta: #1f1f1f; --tinta-ruby: #5f5f5f;
+      color-scheme: light;
+    }
+    #editor {
+      inline-size: auto;
+      min-block-size: 0;
+      margin: 0;
+      padding: 0;
+      box-shadow: none;
+      border-radius: 0;
+    }
+    /* En horizontal, el ancho exacto del texto de la hoja (180 mm), el mismo
+       que el modo página (6h). Con «auto» Chromium usa el de QPageLayout, que
+       Qt redondea a puntos enteros (A4 de 594,96 pt y márgenes de 43 pt): 1,7 px
+       menos, y con la letra de 20 px una línea de 34 caracteres (680 px en
+       680,31) pasaba a tener 33 y las páginas no coincidían con la pantalla.
+       Lo que sobra (< 2 px) cae en el margen y no se ve. */
+    html:not(.vertical) #editor { inline-size: var(--util-ancho); }
+    #aviso { display: none; }
+    #editor ruby:hover { background: none; }
+  }
+</style>
+</head>
+<body>
+<div id="editor" contenteditable="true" spellcheck="false" lang="ja"></div>
+<div id="aviso"></div>
+<div id="marcas" aria-hidden="true"></div>
+<div id="hojas" aria-hidden="true"></div>
+<script>
+  const editor = document.getElementById("editor");
+  let cambios = 0;
+  let componiendo = false;  // true mientras el IME está componiendo
+
+  // Avisa a Python de que el documento se ha modificado: Python escucha
+  // titleChanged y detecta el prefijo "mod:". Es la señal más simple posible.
+  function avisarCambio() {
+    document.title = "mod:" + (++cambios);
+  }
+  editor.addEventListener("input", avisarCambio);
+  // Inserta html en la selección sin que Chromium lo meta dentro de un <ruby>
+  // vecino: durante la inserción, los ruby que quedan fuera de la selección
+  // son "no editables" (los de dentro sí, para que se reemplacen).
+  // Dentro de un formato (<b>, <u>, <s>, <span style>…) insertHTML de Chromium
+  // saca a propósito lo insertado fuera del formato, y al final de un párrafo
+  // incluso fuera del párrafo. Ahí se usa el motor por copia (7.10), que
+  // inserta con operaciones normales del DOM y deja el formato como estaba.
+  // Lo usan el furigana automático, F2 y el retroceso junto a un ruby.
+  function insertarHTML(html) {
+    const sel = window.getSelection();
+    let r = sel.rangeCount ? sel.getRangeAt(0) : null;
+    if (r && (dentroDeFormato(r.startContainer) || dentroDeFormato(r.endContainer))) {
+      cursorEnLetra(reemplazarRango(r, html));
+      return;
+    }
+    if (r) {
+      html = ampliarAlParrafo(r, html);
+      r = sel.getRangeAt(0);
+    }
+    editor.querySelectorAll("ruby").forEach((ruby) => {
+      if (!r || !r.intersectsNode(ruby)) ruby.setAttribute("contenteditable", "false");
+    });
+    try {
+      document.execCommand("insertHTML", false, html);
+    } finally {
+      quitarBloqueos();
+    }
+  }
+  // ¿Está el nodo dentro de un elemento de formato de su párrafo? (El <ruby>
+  // no cuenta: es la palabra, no un formato.)
+  function dentroDeFormato(nodo) {
+    for (let n = nodo.nodeType === Node.TEXT_NODE ? nodo.parentNode : nodo;
+      n && n !== editor && !BLOQUES.has(n.nodeName); n = n.parentNode) {
+      if (n.nodeName !== "RUBY" && n.nodeName !== "RT" && n.nodeName !== "RP") return true;
+    }
+    return false;
+  }
+  // Chromium saca del párrafo (<div>) un ruby insertado al final de la línea
+  // cuando la selección no empieza al principio: el ruby acaba en una línea
+  // nueva. Sustituir el párrafo entero sí funciona, así que en ese caso se
+  // amplía la selección a todo el párrafo y se reinserta lo que había delante.
+  function ampliarAlParrafo(r, html) {
+    let bloque = r.endContainer;
+    while (bloque && bloque.parentNode !== editor) bloque = bloque.parentNode;
+    if (!bloque || bloque.nodeName !== "DIV" || !bloque.contains(r.startContainer)) return html;
+    const detras = document.createRange();
+    detras.setStart(r.endContainer, r.endOffset);
+    detras.setEnd(bloque, bloque.childNodes.length);
+    const resto = detras.cloneContents();
+    if (resto.querySelector("*") || sinAnclas(resto.textContent)) return html;  // hay algo detrás
+    const delante = document.createRange();
+    delante.setStart(bloque, 0);
+    delante.setEnd(r.startContainer, r.startOffset);
+    const caja = document.createElement("div");
+    caja.append(delante.cloneContents());
+    if (!caja.innerHTML) return html;  // ya empieza al principio del párrafo
+    r.setStart(bloque, 0);
+    r.setEnd(bloque, bloque.childNodes.length);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    return caja.innerHTML + html;
+  }
+  // Deshacer y rehacer. Al deshacer, Chromium deja seleccionado lo que ha
+  // vuelto a poner (con los cambios por copia, el documento entero) y, al
+  // rehacer, el cursor al final de lo insertado: la vista saltaría al final.
+  // Se apunta antes dónde estaba la selección y la vista, y si el resultado
+  // es «todo seleccionado» o «cursor al final del documento», se devuelven.
+  // Si no, se suelta la selección (como antes) para no sobrescribirla al
+  // seguir escribiendo.
+  let antesDeDeshacer = null;
+  let ultimoScroll = [0, 0];
+  window.addEventListener("scroll", () => {
+    const d = document.scrollingElement;
+    ultimoScroll = [d.scrollLeft, d.scrollTop];
+  }, true);
+  editor.addEventListener("beforeinput", (e) => {
+    if (e.inputType === "historyUndo" || e.inputType === "historyRedo") {
+      antesDeDeshacer = seleccionEnLetras();
+    }
+  });
+  editor.addEventListener("input", (e) => {
+    if (e.inputType !== "historyUndo" && e.inputType !== "historyRedo") return;
+    quitarAnclasSueltas();
+    const antes = antesDeDeshacer;
+    antesDeDeshacer = null;
+    if (saltoAlFinal()) {
+      const d = document.scrollingElement;
+      [d.scrollLeft, d.scrollTop] = antes ? antes.scroll : ultimoScroll;
+      const total = letras(editor).length;
+      const ini = Math.min(antes ? antes.ini : 0, total);
+      const fin = Math.min(antes ? antes.fin : ini, total);
+      const r = fin > ini ? rangoLetras(editor, ini, fin) : null;
+      if (r) { const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+      else cursorEnLetra(ini);
+    } else if (e.inputType === "historyUndo") {
+      window.getSelection().collapseToEnd();
+    }
+  });
+  function quitarBloqueos() {
+    editor.querySelectorAll("ruby[contenteditable]").forEach((r) => r.removeAttribute("contenteditable"));
+  }
+  // Deshacer restaura nodos con el bloqueo puesto: se quita tras cada cambio.
+  editor.addEventListener("input", quitarBloqueos);
+
+  editor.addEventListener("compositionstart", () => { componiendo = true; });
+  editor.addEventListener("compositionend", () => { componiendo = false; });
+
+  // --- Cursor y <ruby> ---
+  // Detrás de un <ruby>, Chromium no tiene dónde dibujar el cursor (lo pinta
+  // sobre la lectura). Un "ancla" invisible (espacio de anchura cero, U+200B)
+  // detrás de cada ruby le da una posición válida a la altura del texto.
+  // Las anclas nunca salen del editor: se quitan al guardar, copiar, buscar…
+  const ANCLA = "​";
+  const sinAnclas = (t) => t.replaceAll(ANCLA, "");
+
+  function anclarRubies() {
+    editor.querySelectorAll("ruby").forEach((ruby) => {
+      // Basta con que haya texto detrás; si no hay, se pone el ancla.
+      const sig = ruby.nextSibling;
+      if (!sig || sig.nodeType !== Node.TEXT_NODE || !sig.length) {
+        ruby.after(document.createTextNode(ANCLA));
+      }
+      // Y delante hace falta por lo mismo: si una palabra con furigana abre el
+      // párrafo, no hay ninguna posición de texto antes de ella y la selección
+      // no llega a cogerla (ni arrastrando de derecha a izquierda, ni
+      // arrastrando desde ella hacia la derecha: se queda en la palabra).
+      const ant = ruby.previousSibling;
+      if (!ant || ant.nodeType !== Node.TEXT_NODE || !ant.length) {
+        ruby.before(document.createTextNode(ANCLA));
+      }
+    });
+  }
+
+  function ponerCursor(nodo, offset) {
+    const r = document.createRange();
+    r.setStart(nodo, offset);
+    r.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
+  // Cursor justo detrás de ruby (después de su ancla).
+  function cursorDetras(ruby) {
+    anclarRubies();
+    const t = ruby.nextSibling;
+    ponerCursor(t, t.data.startsWith(ANCLA) ? 1 : 0);
+  }
+
+  // Cursor justo delante de ruby.
+  function cursorDelante(ruby) {
+    const ant = ruby.previousSibling;
+    if (ant && ant.nodeType === Node.TEXT_NODE) ponerCursor(ant, ant.length);
+    else ponerCursor(ruby.parentNode, Array.from(ruby.parentNode.childNodes).indexOf(ruby));
+  }
+
+  // Ruby inmediatamente antes / después del cursor (saltando anclas), o null.
+  function rubyAntes() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return null;
+    let n = sel.focusNode, o = sel.focusOffset;
+    if (n.nodeType === Node.TEXT_NODE) {
+      while (o > 0 && n.data[o - 1] === ANCLA) o--;
+      if (o > 0) return null;
+      n = n.previousSibling;
+    } else {
+      n = n.childNodes[o - 1];
+    }
+    while (n && n.nodeType === Node.TEXT_NODE && !sinAnclas(n.data)) n = n.previousSibling;
+    return n && n.nodeName === "RUBY" ? n : null;
+  }
+
+  function rubyDespues() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return null;
+    let n = sel.focusNode, o = sel.focusOffset;
+    if (n.nodeType === Node.TEXT_NODE) {
+      while (o < n.length && n.data[o] === ANCLA) o++;
+      if (o < n.length) return null;
+      n = n.nextSibling;
+    } else {
+      n = n.childNodes[o];
+    }
+    while (n && n.nodeType === Node.TEXT_NODE && !sinAnclas(n.data)) n = n.nextSibling;
+    return n && n.nodeName === "RUBY" ? n : null;
+  }
+
+  // Si el cursor cae dentro de un ruby (clic sobre él) o justo detrás sin
+  // ancla, se lleva a una posición válida fuera del ruby.
+  function sacarCursorDeRuby() {
+    const sel = window.getSelection();
+    if (componiendo || !sel.rangeCount || !sel.isCollapsed) return;
+    const nodo = sel.focusNode, offset = sel.focusOffset;
+    const ruby = rubyDe(nodo);
+    if (ruby) {
+      // Mitad izquierda del ruby -> delante; mitad derecha o lectura -> detrás.
+      const enRt = nodo.parentNode && nodo.parentNode.nodeName === "RT";
+      const base = baseDe(ruby);
+      const antesDeLaMitad = !enRt && nodo.nodeType === Node.TEXT_NODE &&
+                             offset * 2 < base.length;
+      if (antesDeLaMitad) cursorDelante(ruby); else cursorDetras(ruby);
+      return;
+    }
+    // Detrás de un ruby pero fuera de su ancla: (padre, i) o (ancla, 0).
+    if (nodo.nodeType !== Node.TEXT_NODE) {
+      const ant = nodo.childNodes[offset - 1];
+      if (ant && ant.nodeName === "RUBY") cursorDetras(ant);
+    } else if (offset === 0 && nodo.data.startsWith(ANCLA) &&
+               nodo.previousSibling && nodo.previousSibling.nodeName === "RUBY") {
+      ponerCursor(nodo, 1);
+    }
+  }
+  document.addEventListener("selectionchange", sacarCursorDeRuby);
+
+  // Un clic encima de la lectura cuenta como un clic sobre la palabra: como la
+  // lectura no se selecciona, Chromium no pone ahí el cursor; se coloca a mano,
+  // delante o detrás según la mitad de la palabra en la que se haya pulsado.
+  function rtDe(n) {
+    while (n && n !== editor) {
+      if (n.nodeName === "RT") return n;
+      n = n.parentNode;
+    }
+    return null;
+  }
+
+  editor.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || e.detail >= 2 || !rtDe(e.target)) return;
+    const ruby = rubyDe(e.target);
+    if (!ruby) return;
+    const caja = ruby.getBoundingClientRect();
+    const antesDeLaMitad = editor.classList.contains("vertical")
+      ? e.clientY < caja.top + caja.height / 2
+      : e.clientX < caja.left + caja.width / 2;
+    editor.focus();
+    if (antesDeLaMitad) cursorDelante(ruby); else cursorDetras(ruby);
+  });
+
+
+  // Retroceso / Supr junto a una palabra con furigana: borran un carácter
+  // del kanji. Lo que queda pierde la lectura (ya no corresponde) y, con el
+  // furigana automático activo, se le vuelve a calcular.
+  function borrarEnRuby(ruby, haciaAtras) {
+    const letras = Array.from(baseDe(ruby));
+    if (haciaAtras) letras.pop(); else letras.shift();
+    const resto = letras.join("");
+    const sel = window.getSelection();
+    const cursor = sel.getRangeAt(0);
+    const r = document.createRange();
+    if (haciaAtras) { r.setStartBefore(ruby); r.setEnd(cursor.startContainer, cursor.startOffset); }
+    else { r.setStart(cursor.startContainer, cursor.startOffset); r.setEndAfter(ruby); }
+    const ancla = ruby.nextSibling;  // el ancla de este ruby se va con él
+    if (ancla && ancla.nodeType === Node.TEXT_NODE && ancla.data === ANCLA && !haciaAtras) {
+      r.setEndAfter(ancla);
+    }
+    sel.removeAllRanges();
+    sel.addRange(r);
+    if (!resto) {
+      document.execCommand("delete");
+      return;
+    }
+    insertarHTML(textoPlanoHTML(resto));
+    // El cursor queda detrás de lo insertado; con Supr debe quedar delante.
+    const c = window.getSelection().getRangeAt(0);
+    const nodo = c.startContainer, fin = c.startOffset;
+    if (nodo.nodeType !== Node.TEXT_NODE || fin < resto.length) return;
+    if (!haciaAtras) ponerCursor(nodo, fin - resto.length);
+    if (!autoFurigana || !HAY_KANJI.test(resto)) return;
+    // Rango del texto que queda, para volver a ponerle furigana.
+    const rr = document.createRange();
+    rr.setStart(nodo, fin - resto.length);
+    rr.setEnd(nodo, fin);
+    if (rr.toString() === resto) apuntarRango(rr, resto);
+  }
+
+  editor.addEventListener("beforeinput", (e) => {
+    if (componiendo) return;
+    if (e.inputType === "deleteContentBackward") {
+      const ruby = rubyAntes();
+      if (ruby) { e.preventDefault(); borrarEnRuby(ruby, true); }
+    } else if (e.inputType === "deleteContentForward") {
+      const ruby = rubyDespues();
+      if (ruby) { e.preventDefault(); borrarEnRuby(ruby, false); }
+    }
+  });
+
+  // Flechas: saltan la palabra con furigana entera, sin pasos invisibles.
+  editor.addEventListener("keydown", (e) => {
+    if (componiendo || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (editor.classList.contains("vertical")) return;
+    if (e.key === "ArrowLeft") {
+      const ruby = rubyAntes();
+      if (ruby) { e.preventDefault(); cursorDelante(ruby); }
+    } else if (e.key === "ArrowRight") {
+      const ruby = rubyDespues();
+      if (ruby) { e.preventDefault(); cursorDetras(ruby); }
+    }
+  });
+
+  // Tras cada cambio (incluido deshacer) se reponen las anclas que falten.
+  editor.addEventListener("input", () => { if (!componiendo) anclarRubies(); });
+
+  // Copiar / cortar: al portapapeles va el texto sin anclas y, como texto
+  // plano, sin lecturas (para pegar en otras aplicaciones).
+  function textoPlano(nodo) {
+    let out = "";
+    for (const n of nodo.childNodes) {
+      if (n.nodeType === Node.TEXT_NODE) out += n.data;
+      else if (n.nodeName === "BR") out += "\n";
+      else if (esSalto(n)) {
+        // El salto de página no es texto: corta la línea, sin añadir una vacía.
+        if (out && !out.endsWith("\n")) out += "\n";
+      }
+      else if (n.nodeName !== "RT" && n.nodeName !== "RP") {
+        const bloque = n.nodeName === "DIV" || n.nodeName === "P";
+        if (bloque && out && !out.endsWith("\n")) out += "\n";
+        out += textoPlano(n);
+        if (bloque && !out.endsWith("\n")) out += "\n";
+      }
+    }
+    return out;
+  }
+  function alCopiar(e, cortar) {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || sel.isCollapsed) return;
+    const div = document.createElement("div");
+    div.appendChild(sel.getRangeAt(0).cloneContents());
+    e.preventDefault();
+    e.clipboardData.setData("text/html", sinAnclas(div.innerHTML));
+    e.clipboardData.setData("text/plain", sinAnclas(textoPlano(div)).replace(/\n$/, ""));
+    if (cortar) document.execCommand("delete");
+  }
+  editor.addEventListener("copy", (e) => alCopiar(e, false));
+  editor.addEventListener("cut", (e) => alCopiar(e, true));
+
+  // Quita los <ruby> rotos que deja el borrado: sin lectura -> texto normal;
+  // sin kanji -> se elimina (si no, quedaría una lectura flotando).
+  function limpiarRubies() {
+    editor.querySelectorAll("ruby").forEach((ruby) => {
+      const rt = ruby.querySelector("rt");
+      const base = Array.from(ruby.childNodes)
+        .filter((n) => n.nodeName !== "RT" && n.nodeName !== "RP")
+        .map((n) => n.textContent).join("");
+      if (!base) ruby.remove();
+      else if (!rt || !rt.textContent) ruby.replaceWith(document.createTextNode(base));
+    });
+    editor.normalize();  // une textos contiguos
+  }
+
+  // --- Autofurigana (Fase 3) ---
+
+  // Devuelve el HTML de la selección. Si no hay selección dentro del editor,
+  // selecciona todo el documento y devuelve todo su HTML.
+  function htmlSeleccion() {
+    limpiarRubies();
+    const sel = window.getSelection();
+    const dentro = sel.rangeCount && editor.contains(sel.getRangeAt(0).commonAncestorContainer);
+    if (!dentro || sel.isCollapsed) {
+      const r = document.createRange();
+      r.selectNodeContents(editor);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+    const div = document.createElement("div");
+    div.appendChild(sel.getRangeAt(0).cloneContents());
+    return sinAnclas(div.innerHTML);
+  }
+
+  // Sustituye la selección por html, en un paso de deshacer (Ctrl+Z). La
+  // selección puede abarcar varios párrafos, con estilo o sin él: se hace por
+  // copia (reemplazarRango). Después el cursor queda tras lo insertado, fuera
+  // del último <ruby>, y la vista no se mueve.
+  function reemplazarSeleccion(html) {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    const fin = reemplazarRango(sel.getRangeAt(0), html);
+    cursorEnLetra(fin);
+    sacarCursorDeRuby();
+  }
+
+  // --- Edición manual (Fase 4) ---
+
+  // Ruby sobre el que se hizo clic derecho (lo usa el menú contextual).
+  let rubyObjetivo = null;
+  editor.addEventListener("contextmenu", (e) => {
+    rubyObjetivo = rubyDe(e.target);
+  });
+  editor.addEventListener("mousedown", (e) => { if (e.button === 0) rubyObjetivo = null; });
+  editor.addEventListener("keydown", () => { rubyObjetivo = null; });
+
+  function rubyDe(n) {
+    while (n && n !== editor) {
+      if (n.nodeName === "RUBY") return n;
+      n = n.parentNode;
+    }
+    return null;
+  }
+
+  function baseDe(ruby) {
+    return Array.from(ruby.childNodes)
+      .filter((n) => n.nodeName !== "RT" && n.nodeName !== "RP")
+      .map((n) => n.textContent).join("");
+  }
+
+  // Ruby sobre el que actuar: el del clic derecho, el que contiene o toca la
+  // selección, o el que está pegado al cursor (delante o detrás).
+  function rubyActual() {
+    if (rubyObjetivo && editor.contains(rubyObjetivo)) return rubyObjetivo;
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return null;
+    const r = sel.getRangeAt(0);
+    if (!editor.contains(r.commonAncestorContainer)) return null;
+    const dentro = rubyDe(r.startContainer) || rubyDe(r.endContainer);
+    if (dentro) return dentro;
+    if (!r.collapsed) {
+      for (const ruby of editor.querySelectorAll("ruby")) {
+        if (r.intersectsNode(ruby)) return ruby;
+      }
+      return null;
+    }
+    const c = r.startContainer, o = r.startOffset;
+    let antes = null, despues = null;
+    if (c.nodeType === Node.TEXT_NODE) {
+      if (o === 0) antes = c.previousSibling;
+      if (o === c.length) despues = c.nextSibling;
+    } else {
+      antes = c.childNodes[o - 1];
+      despues = c.childNodes[o];
+    }
+    if (antes && antes.nodeName === "RUBY") return antes;
+    if (despues && despues.nodeName === "RUBY") return despues;
+    return null;
+  }
+
+  // Estado para activar/desactivar las opciones del menú contextual.
+  function estadoMenu() {
+    const sel = window.getSelection();
+    return { ruby: !!rubyActual(), seleccion: !sel.isCollapsed };
+  }
+
+  // Datos del ruby a editar; se recuerda para aplicar el cambio después
+  // (entre medias Python muestra un diálogo).
+  let rubyEnEdicion = null;
+  function infoRuby() {
+    rubyEnEdicion = rubyActual();
+    if (!rubyEnEdicion) return null;
+    const rt = rubyEnEdicion.querySelector("rt");
+    return { base: baseDe(rubyEnEdicion), lectura: rt ? rt.textContent : "" };
+  }
+
+  // Sustituye el ruby en edición por html, dentro del historial de deshacer.
+  function reemplazarRuby(html) {
+    if (!rubyEnEdicion || !editor.contains(rubyEnEdicion)) return;
+    editor.focus();
+    const r = document.createRange();
+    r.selectNode(rubyEnEdicion);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    insertarHTML(html);
+    rubyEnEdicion = null;
+    rubyObjetivo = null;
+    sacarCursorDeRuby();
+  }
+
+  // Quita el furigana: de todos los ruby de la selección o, si no hay
+  // selección, del ruby actual. Devuelve false si no había nada que quitar.
+  function quitarFurigana() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return false;
+    const r = sel.getRangeAt(0);
+    if (!sel.isCollapsed && !rubyObjetivo) {
+      const div = document.createElement("div");
+      div.appendChild(r.cloneContents());
+      const rubies = div.querySelectorAll("ruby");
+      if (!rubies.length) return false;
+      rubies.forEach((ruby) => ruby.replaceWith(document.createTextNode(baseDe(ruby))));
+      const ini = indiceLetra(editor, r.startContainer, r.startOffset);
+      const fin = reemplazarRango(r, div.innerHTML);
+      const vuelta = rangoLetras(editor, ini, fin);
+      if (vuelta) seleccionar(vuelta);
+      return true;
+    }
+    const ruby = rubyActual();
+    if (!ruby) return false;
+    rubyEnEdicion = ruby;
+    const texto = document.createElement("div");
+    texto.textContent = baseDe(ruby);
+    reemplazarRuby(texto.innerHTML);
+    return true;
+  }
+
+  // Texto seleccionado (sin lecturas) para ponerle furigana a mano.
+  function textoSeleccion() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0);
+    if (!editor.contains(r.commonAncestorContainer)) return null;
+    const div = document.createElement("div");
+    div.appendChild(r.cloneContents());
+    const multilinea = !!div.querySelector("div, p, br") || div.textContent.includes("\n");
+    div.querySelectorAll("rt, rp").forEach((n) => n.remove());
+    return { texto: sinAnclas(div.textContent), multilinea: multilinea };
+  }
+
+  function mostrarFurigana(visible) {
+    editor.classList.toggle("sin-furigana", !visible);
+  }
+
+  // --- Pegar (Fase 5) ---
+
+  // Al pegar se conserva el texto, los saltos de línea, el furigana y el
+  // formato de carácter (negrita, subrayado, puntos de énfasis, tachado y,
+  // desde la 6f, las cifras en horizontal 縦中横), pero
+  // se descartan estilos, enlaces, imágenes… que traiga el portapapeles. La
+  // cursiva se descarta a propósito: la barra de formato no la ofrece.
+  const PERMITIDAS = {
+    RUBY: "ruby", RT: "rt", DIV: "div", P: "div", BR: "br",
+    B: "b", STRONG: "b", U: "u", S: "s", STRIKE: "s", DEL: "s",
+  };
+  const IGNORAR = new Set(["STYLE", "SCRIPT", "TITLE", "META", "HEAD", "RP"]);
+  // Los mismos ids que acepta document.py, de resaltado y de estilo: acaban
+  // dentro de un selector de CSS.
+  const ID_DATOS = /^[A-Za-z0-9_-]{1,32}$/;
+
+  // De un <span> al pegar se conservan solo la fuente, el tamaño y el
+  // espaciado (en em), y el color con nombre (data-c): son lo que pone la
+  // barra, así que lo que entra es siempre algo que se podría haber hecho a
+  // mano (y se quita con «Quitar formato»). Todo lo demás que traiga el
+  // portapapeles —colores sueltos, fondos, bordes— se descarta.
+  const TAMANO_PEGADO = /^[0-9.]+(pt|px|em|rem|%)$/;
+  // El espaciado solo en em, que es lo que pone el menú.
+  const ESPACIADO_PEGADO = /^-?[0-9.]+em$/;
+  function estiloDeSpan(el) {
+    const familia = (el.style.fontFamily || "").replace(/["'\\{};<>]/g, "").trim().slice(0, 64);
+    const tamano = (el.style.fontSize || "").trim();
+    const espacio = (el.style.letterSpacing || "").trim();
+    const props = [];
+    if (familia) props.push(`font-family: ${familia}`);
+    if (TAMANO_PEGADO.test(tamano)) props.push(`font-size: ${tamano}`);
+    if (ESPACIADO_PEGADO.test(espacio)) props.push(`letter-spacing: ${espacio}`);
+    return props.join("; ");
+  }
+
+  function htmlLimpio(nodo) {
+    let out = "";
+    for (const n of nodo.childNodes) {
+      if (n.nodeType === Node.TEXT_NODE) {
+        // Saltos de línea que solo dan formato al HTML del portapapeles (en
+        // Windows hay \r\n entre etiquetas): con pre-wrap serían líneas vacías.
+        if (/^\s*$/.test(n.textContent) && /[\r\n]/.test(n.textContent)) continue;
+        const t = document.createElement("div");
+        t.textContent = sinAnclas(n.textContent);
+        out += t.innerHTML;
+      } else if (esSalto(n)) {
+        // El salto de página (Fase 6g) se conserva, vacío: lo pone Ctrl+Intro.
+        out += '<div class="salto"></div>';
+      } else if (n.nodeType === Node.ELEMENT_NODE && !IGNORAR.has(n.nodeName)) {
+        // Los puntos de énfasis son <em class="bouten">; un <em> cualquiera
+        // (o un <i>) es cursiva y se queda solo con su texto. Un <mark> se
+        // conserva solo si trae un id de resaltado con buena pinta (al pegar
+        // de fuera, el id no estará en la tabla de este documento y se verá
+        // con el amarillo del navegador hasta que se le quite).
+        const bouten = n.nodeName === "EM" && n.classList.contains("bouten");
+        const marca = n.nodeName === "MARK" && ID_DATOS.test(n.dataset.r || "");
+        const tag = PERMITIDAS[n.nodeName];
+        // Y el estilo de párrafo, que va en la clase del <div>.
+        const estilo = tag === "div" ? claseEstilo(n) : "";
+        const span = n.nodeName === "SPAN" ? estiloDeSpan(n) : "";
+        // El color con nombre, como el resaltado: solo si el id tiene buena pinta.
+        const color = n.nodeName === "SPAN" && ID_DATOS.test(n.dataset.c || "") ? n.dataset.c : "";
+        // 縦中横: solo con lo que puede poner el menú (de 2 a 4 cifras).
+        const tcy = n.nodeName === "SPAN" && n.classList.contains("tcy") &&
+          CIFRAS_TCY.test(sinAnclas(n.textContent));
+        const dentro = htmlLimpio(n);
+        if (tcy) {
+          const attrs = (span ? ` style="${span}"` : "") + (color ? ` data-c="${color}"` : "");
+          out += `<span class="tcy">${attrs ? `<span${attrs}>${dentro}</span>` : dentro}</span>`;
+        }
+        else if (bouten) out += `<em class="bouten">${dentro}</em>`;
+        else if (marca) out += `<mark data-r="${n.dataset.r}">${dentro}</mark>`;
+        else if (estilo) out += `<div class="e-${estilo}">${dentro}</div>`;
+        else if (span || color) {
+          const attrs = (span ? ` style="${span}"` : "") + (color ? ` data-c="${color}"` : "");
+          out += `<span${attrs}>${dentro}</span>`;
+        }
+        else if (tag === "br") out += "<br>";
+        else if (tag) out += `<${tag}>${dentro}</${tag}>`;
+        else out += dentro;  // etiqueta no permitida: se queda solo su contenido
+      }
+    }
+    return out;
+  }
+
+  editor.addEventListener("paste", (e) => {
+    e.preventDefault();
+    let html = e.clipboardData.getData("text/html");
+    // Windows envuelve lo copiado: <html><body><!--StartFragment-->…<!--EndFragment-->
+    const ini = html.indexOf("<!--StartFragment-->");
+    const fin = html.indexOf("<!--EndFragment-->");
+    if (ini !== -1 && fin > ini) html = html.slice(ini + "<!--StartFragment-->".length, fin);
+    if (html) {
+      const plantilla = document.createElement("template");
+      plantilla.innerHTML = html;
+      // Por copia: lo pegado puede traer párrafos con estilo (ver reemplazarRango).
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return;
+      cursorEnLetra(reemplazarRango(sel.getRangeAt(0), htmlLimpio(plantilla.content)));
+      sacarCursorDeRuby();
+    } else {
+      document.execCommand("insertText", false, sinAnclas(e.clipboardData.getData("text/plain")));
+    }
+  });
+
+  // --- Buscar y reemplazar (Fase 5) ---
+  // Se busca en el texto que se lee (sin las lecturas <rt>), así 漢字を se
+  // encuentra aunque 漢字 lleve furigana.
+
+  function nodosTexto(raiz) {
+    const walker = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => {
+        for (let p = n.parentNode; p && p !== raiz; p = p.parentNode) {
+          if (p.nodeName === "RT" || p.nodeName === "RP") return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    const nodos = [];
+    while (walker.nextNode()) nodos.push(walker.currentNode);
+    return nodos;
+  }
+
+  // «Ignorar ancho completo/medio» e «Ignorar hiragana/katakana» (Fase 6f).
+  // Las tablas las hace Python (conversion.tablas_busqueda, con tests) y se
+  // pasan al cargar: {ancho: {letra: texto}, kana: {letra: letra}}. Cada letra
+  // del documento se normaliza por separado, así se sabe de qué letra viene
+  // cada carácter normalizado (ｶﾞ son dos letras y ガ, una que da dos).
+  let TABLAS_BUSQUEDA = { ancho: {}, kana: {} };
+  function tablasBusqueda(tablas) {
+    TABLAS_BUSQUEDA = tablas;
+  }
+  function normalizarLetra(c, op) {
+    let s = op.ancho ? (TABLAS_BUSQUEDA.ancho[c] ?? c) : c;
+    if (op.kana) {
+      let k = "";
+      for (const x of s) k += TABLAS_BUSQUEDA.kana[x] ?? x;
+      s = k;
+    }
+    return s;
+  }
+  function normalizarTexto(texto, op) {
+    let out = "";
+    for (const c of texto) out += normalizarLetra(c, op);
+    return out;
+  }
+  const MARCA_SONORA = /[\u3099\u309a]/;
+
+  // Apariciones de texto dentro de raiz (sin contar anclas): [{r, i}], donde
+  // r es el rango exacto e i la posición (en letras visibles) donde empieza.
+  // op: {ancho, kana}; sin op (o con las dos a false), la búsqueda es exacta.
+  function coincidencias(texto, raiz, op) {
+    if (!texto) return [];
+    const letras = [];  // [nodo, offset] de cada carácter visible
+    for (const n of nodosTexto(raiz)) {
+      for (let k = 0; k < n.length; k++) if (n.data[k] !== ANCLA) letras.push([n, k]);
+    }
+    let todo, origen = null;  // origen[j]: letra de la que sale el carácter j de todo
+    if (op && (op.ancho || op.kana)) {
+      const partes = [];
+      origen = [];
+      letras.forEach(([n, k], i) => {
+        const s = normalizarLetra(n.data[k], op);
+        partes.push(s);
+        for (let j = 0; j < s.length; j++) origen.push(i);
+      });
+      todo = partes.join("");
+      texto = normalizarTexto(texto, op);
+    } else {
+      todo = letras.map(([n, k]) => n.data[k]).join("");
+    }
+    const out = [];
+    for (let i = todo.indexOf(texto); i !== -1; ) {
+      const a = i, b = i + texto.length - 1;  // primer y último carácter de todo
+      // Con la búsqueda normalizada, la coincidencia tiene que empezar y acabar
+      // en el borde de una letra, y no dejar fuera su marca de sonoro: buscando
+      // か no se encuentra el principio de が (か + ゙), ni カ en ｶﾞ.
+      const entera = !origen || ((a === 0 || origen[a - 1] !== origen[a]) &&
+        (b === todo.length - 1 || origen[b + 1] !== origen[b]) &&
+        !MARCA_SONORA.test(todo[b + 1] || ""));
+      if (!entera) { i = todo.indexOf(texto, i + 1); continue; }
+      const la = origen ? origen[a] : a, lb = origen ? origen[b] : b;
+      const [n1, o1] = letras[la];
+      const [n2, o2] = letras[lb];
+      const r = document.createRange();
+      r.setStart(n1, o1);
+      r.setEnd(n2, o2 + 1);
+      out.push({ r: r, i: la });
+      i = todo.indexOf(texto, i + texto.length);
+    }
+    return out;
+  }
+
+  // Las palabras con furigana son bloques: si una coincidencia empieza o
+  // acaba dentro de una, se resalta la palabra entera.
+  function expandirARubies(r) {
+    const x = r.cloneRange();
+    const a = rubyDe(x.startContainer), b = rubyDe(x.endContainer);
+    if (a) x.setStartBefore(a);
+    if (b) x.setEndAfter(b);
+    return x;
+  }
+
+  function seleccionar(r) {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    const el = r.startContainer.nodeType === Node.TEXT_NODE
+      ? r.startContainer.parentElement : r.startContainer;
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  function mismoRango(a, b) {
+    return a.compareBoundaryPoints(Range.START_TO_START, b) === 0 &&
+           a.compareBoundaryPoints(Range.END_TO_END, b) === 0;
+  }
+
+  // Selecciona la siguiente (o anterior) aparición desde la selección actual.
+  // Devuelve {total, indice} (indice empieza en 1; 0 si no hay ninguna).
+  function buscar(texto, haciaAtras, op) {
+    const rangos = coincidencias(texto, editor, op).map((c) => expandirARubies(c.r));
+    if (!rangos.length) return { total: 0, indice: 0 };
+    const sel = window.getSelection();
+    let i = haciaAtras ? rangos.length - 1 : 0;
+    if (sel.rangeCount && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      const actual = sel.getRangeAt(0);
+      // La coincidencia ya seleccionada no cuenta (si no, no se avanzaría).
+      const esActual = (r) => !actual.collapsed && mismoRango(r, actual);
+      if (haciaAtras) {
+        const ini = actual.cloneRange(); ini.collapse(true);
+        const previos = rangos.filter((r) => ini.comparePoint(r.endContainer, r.endOffset) <= 0 && !esActual(r));
+        i = previos.length ? rangos.indexOf(previos[previos.length - 1]) : rangos.length - 1;
+      } else {
+        const fin = actual.cloneRange(); fin.collapse(false);
+        const j = rangos.findIndex((r) => fin.comparePoint(r.startContainer, r.startOffset) >= 0 && !esActual(r));
+        i = j === -1 ? 0 : j;  // al llegar al final, vuelve al principio
+      }
+    }
+    seleccionar(rangos[i]);
+    return { total: rangos.length, indice: i + 1 };
+  }
+
+  function textoPlanoHTML(texto) {
+    const t = document.createElement("div");
+    t.textContent = texto;
+    return t.innerHTML;
+  }
+
+  // Reemplaza en copia (un clon del editor) la aparición número k, o todas si
+  // k es null. Las palabras con furigana que toca una coincidencia pierden la
+  // lectura (ya no correspondería). Devuelve cuántas se han reemplazado.
+  function reemplazarEn(copia, texto, nuevo, k, op) {
+    let cs = coincidencias(texto, copia, op);
+    const objetivo = k === null ? cs : cs.slice(k, k + 1);
+    const tocadas = new Set();
+    for (const c of objetivo) {
+      [rubyDe(c.r.startContainer), rubyDe(c.r.endContainer)].forEach((x) => x && tocadas.add(x));
+      copia.querySelectorAll("ruby").forEach((x) => { if (c.r.intersectsNode(x)) tocadas.add(x); });
+    }
+    tocadas.forEach((x) => x.replaceWith(document.createTextNode(baseDe(x))));
+    copia.normalize();
+    cs = coincidencias(texto, copia, op);
+    const elegidas = k === null ? cs : cs.slice(k, k + 1);
+    for (let j = elegidas.length - 1; j >= 0; j--) {
+      elegidas[j].r.deleteContents();
+      elegidas[j].r.insertNode(document.createTextNode(nuevo));
+    }
+    copia.normalize();
+    return elegidas.length;
+  }
+
+  // --- Cambios por copia (Fase 6e) ---
+  // insertHTML de Chromium no es de fiar cuando el trozo toca los límites de
+  // los párrafos (comprobado en la 6e; ver INSTRUCCIONES_UI_UX, 7.10): si el
+  // primer párrafo tiene clase, mete todo lo insertado dentro de él; si el
+  // trozo empieza en un párrafo que abre con una palabra con furigana, la
+  // borra y une el párrafo con el siguiente; con una selección de dos
+  // párrafos, los parte. Lo único que sale bien siempre (759 combinaciones
+  // probadas, con deshacer y rehacer) es sustituir el documento entero con un
+  // ancla invisible delante y otra detrás. Así que los cambios que pueden
+  // tocar párrafos se hacen en una copia con operaciones normales del DOM, que
+  // son exactas, y luego se vuelca la copia entera: un solo paso de deshacer.
+  // Cuesta poco: 36 ms en un texto de 44 páginas A4, 139 ms en uno de 130.
+
+  // Sustituye todo el documento por el de copia en un solo paso de deshacer.
+  // La vista no se mueve: quien llama pone después la selección que toque.
+  function volcarCopia(copia) {
+    const d = document.scrollingElement;
+    const scroll = [d.scrollLeft, d.scrollTop];
+    editor.focus();
+    editor.insertBefore(document.createTextNode(ANCLA), editor.firstChild);
+    editor.appendChild(document.createTextNode(ANCLA));
+    const r = document.createRange();
+    r.selectNodeContents(editor);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    const html = sinAnclas(copia.innerHTML);
+    if (html) document.execCommand("insertHTML", false, html);
+    else document.execCommand("delete");
+    quitarAnclasSueltas();
+    limpiarRubies();
+    anclarRubies();
+    [d.scrollLeft, d.scrollTop] = scroll;
+    repintarAnalisis();
+  }
+
+  // Quita las anclas que quedan sueltas en la raíz del editor, entre párrafos
+  // (las de volcarCopia vuelven con Ctrl+Z): se verían como una línea vacía.
+  // Las que van junto a una palabra con furigana de texto suelto se quedan.
+  function quitarAnclasSueltas() {
+    for (const n of Array.from(editor.childNodes)) {
+      if (n.nodeType !== Node.TEXT_NODE || sinAnclas(n.data)) continue;
+      const a = n.previousSibling, b = n.nextSibling;
+      if ((a && a.nodeName === "RUBY") || (b && b.nodeName === "RUBY")) continue;
+      n.remove();
+    }
+  }
+
+  // La selección como letras visibles (y la posición de la vista).
+  function seleccionEnLetras() {
+    const d = document.scrollingElement;
+    const out = { ini: 0, fin: 0, scroll: [d.scrollLeft, d.scrollTop] };
+    const sel = window.getSelection();
+    if (sel.rangeCount && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      const r = sel.getRangeAt(0);
+      out.ini = indiceLetra(editor, r.startContainer, r.startOffset);
+      out.fin = r.collapsed ? out.ini : indiceLetra(editor, r.endContainer, r.endOffset);
+    }
+    return out;
+  }
+
+  // ¿Ha dejado Chromium todo el documento seleccionado, o el cursor al final?
+  function saltoAlFinal() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return false;
+    const r = sel.getRangeAt(0);
+    const total = letras(editor).length;
+    if (!total) return false;
+    const fin = indiceLetra(editor, r.endContainer, r.endOffset);
+    if (fin < total) return false;
+    return r.collapsed || indiceLetra(editor, r.startContainer, r.startOffset) === 0;
+  }
+
+  // El nodo de copia que ocupa el mismo sitio que nodo en el editor (copia es
+  // un clon del editor sin tocar todavía: el camino de índices es el mismo).
+  function enCopia(copia, nodo) {
+    const camino = [];
+    for (let n = nodo; n !== editor; n = n.parentNode) {
+      camino.unshift(Array.prototype.indexOf.call(n.parentNode.childNodes, n));
+    }
+    let out = copia;
+    for (const i of camino) out = out.childNodes[i];
+    return out;
+  }
+
+  // El párrafo de primer nivel (<div> o <p>) de raiz que contiene al nodo, o
+  // null si el nodo es la raíz o va suelto en ella.
+  function parrafoEn(raiz, nodo) {
+    let out = null;
+    for (let n = nodo; n && n !== raiz; n = n.parentNode) {
+      if (n.parentNode === raiz && BLOQUES.has(n.nodeName)) out = n;
+    }
+    return out;
+  }
+
+  const esBloque = (n) => !!n && BLOQUES.has(n.nodeName);
+
+  // Sustituye el rango r del editor por html, que puede llevar párrafos (al
+  // poner furigana a una selección de varias líneas, al pegar). Como al pegar
+  // en Word, el primer párrafo de html se une al párrafo donde empieza r y el
+  // último al párrafo donde acaba (que conservan su estilo); los de en medio
+  // entran tal cual. Se hace en una copia y se vuelca: un paso de deshacer.
+  // Devuelve la letra en la que acaba lo insertado (para poner el cursor).
+  function reemplazarRango(r, html) {
+    const ini = indiceLetra(editor, r.startContainer, r.startOffset);
+    const copia = editor.cloneNode(true);
+    const rc = document.createRange();
+    rc.setStart(enCopia(copia, r.startContainer), r.startOffset);
+    rc.setEnd(enCopia(copia, r.endContainer), r.endOffset);
+    // Dentro de un salto de página no se escribe nada: si un extremo cae ahí,
+    // pasa detrás del salto.
+    const s1 = saltoDe(rc.startContainer, copia), s2 = saltoDe(rc.endContainer, copia);
+    if (s2) rc.setEndAfter(s2);
+    if (s1) rc.setStartAfter(s1);
+    const izq = parrafoEn(copia, rc.startContainer);
+    const der = parrafoEn(copia, rc.endContainer);
+    rc.deleteContents();
+    const plantilla = document.createElement("template");
+    plantilla.innerHTML = html;
+    const nuevas = letras(plantilla.content).length;
+    const nodos = Array.from(plantilla.content.childNodes);
+    if (!nodos.some(esBloque)) {
+      if (izq && izq !== der) {
+        // La selección salía del párrafo: lo nuevo va al final de él y, si
+        // acababa en otro, ese otro se une (sin párrafos nuevos, queda uno).
+        izq.append(...nodos);
+        if (der) { izq.append(...der.childNodes); der.remove(); }
+      } else {
+        rc.insertNode(plantilla.content);
+      }
+    } else {
+      let L = izq, R = der, partido = false;
+      if (L && L === R) {
+        // Dentro de un solo párrafo: se parte en dos por el punto de inserción.
+        const cola = document.createRange();
+        cola.setStart(rc.startContainer, rc.startOffset);
+        cola.setEnd(L, L.childNodes.length);
+        R = L.cloneNode(false);
+        R.append(cola.extractContents());
+        L.after(R);
+        partido = true;
+      }
+      // Un salto de página no se une a nada: entra entero, como párrafo propio.
+      if (L && nodos.length) {
+        if (esBloque(nodos[0]) && !esSalto(nodos[0])) L.append(...nodos.shift().childNodes);
+        else while (nodos.length && !esBloque(nodos[0])) L.append(nodos.shift());
+      }
+      if (R && nodos.length) {
+        const ultimo = nodos[nodos.length - 1];
+        if (esBloque(ultimo) && !esSalto(ultimo)) R.prepend(...nodos.pop().childNodes);
+        else {
+          const cola = [];
+          while (nodos.length && !esBloque(nodos[nodos.length - 1])) cola.unshift(nodos.pop());
+          R.prepend(...cola);
+        }
+      }
+      if (R || L) {
+        const ref = R || L.nextSibling;
+        for (const n of nodos) copia.insertBefore(n, ref);
+      } else {
+        const resto = document.createDocumentFragment();
+        resto.append(...nodos);
+        rc.insertNode(resto);
+      }
+      if (partido && !R.childNodes.length) R.remove();
+    }
+    // Un párrafo sin nada dentro no se ve: lleva su <br>, como los de Chromium.
+    for (const b of copia.children) {
+      if (esBloque(b) && !esSalto(b) && !b.childNodes.length) b.appendChild(document.createElement("br"));
+    }
+    volcarCopia(copia);
+    return ini + nuevas;
+  }
+
+  // Pone el cursor tras la letra visible número idx (0 = al principio).
+  function cursorEnLetra(idx) {
+    let cuenta = 0;
+    for (const n of nodosTexto(editor)) {
+      for (let k = 0; k < n.length; k++) {
+        if (n.data[k] === ANCLA) continue;
+        if (cuenta === idx) { ponerCursor(n, k); return; }
+        cuenta++;
+      }
+      if (cuenta === idx) { ponerCursor(n, n.length); return; }
+    }
+  }
+
+  // Reemplaza la aparición seleccionada (si lo está) y pasa a la siguiente.
+  function reemplazar(texto, nuevo, op) {
+    const sel = window.getSelection();
+    const cs = coincidencias(texto, editor, op);
+    const k = sel.rangeCount && !sel.isCollapsed
+      ? cs.findIndex((c) => mismoRango(expandirARubies(c.r), sel.getRangeAt(0))) : -1;
+    if (k !== -1) {
+      const pos = cs[k].i;
+      const copia = editor.cloneNode(true);
+      reemplazarEn(copia, texto, nuevo, k, op);
+      volcarCopia(copia);
+      cursorEnLetra(pos + nuevo.length);
+      sacarCursorDeRuby();
+    }
+    return buscar(texto, false, op);
+  }
+
+  // Reemplaza todas las apariciones en un solo paso de deshacer.
+  function reemplazarTodo(texto, nuevo, op) {
+    const antes = seleccionEnLetras();
+    const copia = editor.cloneNode(true);
+    const n = reemplazarEn(copia, texto, nuevo, null, op);
+    if (n) {
+      volcarCopia(copia);
+      cursorEnLetra(Math.min(antes.ini, letras(editor).length));
+      sacarCursorDeRuby();
+    }
+    return n;
+  }
+
+  // --- Vista (Fase 5): texto vertical ---
+  // La fuente y el tamaño ya no son de la vista, sino del documento (Fase 6c):
+  // se cambian con la barra de formato. Para ver el texto más grande o más
+  // pequeño sin tocar el documento está el zoom de la vista, que lo pone Qt
+  // (QWebEngineView.setZoomFactor), igual que el zoom de Word.
+  function aplicarVista(vertical) {
+    document.documentElement.classList.toggle("vertical", vertical);
+    editor.classList.toggle("vertical", vertical);
+    pedirMarcas();
+    // El modo página es solo horizontal (6h): en vertical se ve continuo.
+    if (modoPaginaPedido) ajustarModoPagina();
+  }
+
+  // --- Estilo y experiencia (Fase 6b) ---
+
+  // Tema: "claro", "sepia" u "oscuro" (Python resuelve «Según el sistema»).
+  function aplicarTema(nombre) {
+    const raiz = document.documentElement.classList;
+    raiz.toggle("tema-sepia", nombre === "sepia");
+    raiz.toggle("tema-oscuro", nombre === "oscuro");
+  }
+
+  // HTML actual sin tocar el DOM (para el recuento de caracteres: a
+  // diferencia de htmlDocumento, no limpia nada, así no molesta al IME).
+  function htmlActual() {
+    return sinAnclas(editor.innerHTML);
+  }
+
+  // Avisos a Python fuera del flujo de cambios ("f2:N" = editar lectura).
+  let pedidos = 0;
+  function pedir(que) {
+    document.title = que + ":" + (++pedidos);
+  }
+
+  // Aviso flotante junto a un rectángulo (o centrado arriba si no hay).
+  const aviso = document.getElementById("aviso");
+  // Fuera de <body>: con el zoom del modo página el cuerpo se amplía con
+  // transform, y un position: fixed dentro se colocaría respecto al cuerpo.
+  document.documentElement.appendChild(aviso);
+  let temporizadorAviso = 0;
+  function mostrarAviso(texto, rect) {
+    aviso.textContent = texto;
+    const ancho = aviso.offsetWidth, alto = aviso.offsetHeight;
+    let x = (window.innerWidth - ancho) / 2, y = 12;
+    if (rect) {
+      x = Math.min(Math.max(4, rect.left + (rect.width - ancho) / 2), window.innerWidth - ancho - 4);
+      y = rect.bottom + 6;
+      if (y + alto > window.innerHeight - 4) y = rect.top - alto - 6;
+    }
+    aviso.style.left = x + "px";
+    aviso.style.top = y + "px";
+    aviso.classList.add("visible");
+  }
+  function ocultarAviso() {
+    clearTimeout(temporizadorAviso);
+    aviso.classList.remove("visible");
+  }
+  function avisoTemporal(texto, ms) {
+    ocultarAviso();
+    mostrarAviso(texto, null);
+    temporizadorAviso = setTimeout(ocultarAviso, ms || 2500);
+  }
+
+  // Al escribir no se resalta nada bajo el ratón; al moverlo, sí.
+  document.addEventListener("keydown", (e) => {
+    document.body.classList.add("tecleando");
+    // Un atajo del editor que acaba de enseñar un aviso («Selecciona primero el
+    // texto…») ya ha hecho preventDefault: ese aviso no se esconde aquí.
+    if (!e.defaultPrevented) ocultarAviso();
+  });
+  document.addEventListener("mousemove", () => document.body.classList.remove("tecleando"));
+
+  // Ratón quieto sobre una palabra con furigana: tras un momento, la pista.
+  let rubyBajoRaton = null;
+  editor.addEventListener("mouseover", (e) => {
+    const ruby = rubyDe(e.target);
+    if (ruby === rubyBajoRaton) return;
+    rubyBajoRaton = ruby;
+    ocultarAviso();
+    if (!ruby) return;
+    temporizadorAviso = setTimeout(() => {
+      if (rubyBajoRaton === ruby && !document.body.classList.contains("tecleando")) {
+        mostrarAviso("Doble clic o F2: cambiar la lectura", ruby.getBoundingClientRect());
+      }
+    }, 700);
+  });
+  editor.addEventListener("mouseleave", () => { rubyBajoRaton = null; ocultarAviso(); });
+  window.addEventListener("scroll", ocultarAviso, true);
+
+  // Doble clic sobre una palabra con furigana: abre el diálogo de F2 en vez
+  // de seleccionar texto. El segundo mousedown no selecciona; el diálogo se
+  // pide en dblclick, ya con el botón suelto.
+  editor.addEventListener("mousedown", (e) => {
+    if (e.button === 0 && e.detail >= 2 && rubyDe(e.target)) e.preventDefault();
+  });
+  editor.addEventListener("dblclick", (e) => {
+    const ruby = rubyDe(e.target);
+    if (!ruby) return;
+    ocultarAviso();
+    rubyObjetivo = ruby;
+    pedir("f2");
+  });
+
+  // --- Formato del documento (Fase 6c) ---
+  // document.execCommand("bold") no sirve aquí: las palabras con furigana son
+  // <ruby> de solo lectura y Chromium se las salta (en 今日は天気がいい pondría
+  // en negrita solo «は» y «がいい»). Así que el formato se pone a mano, con
+  // dos reglas: la unidad mínima es el <ruby> entero —nunca se parte una
+  // palabra con furigana ni se queda la lectura sin el formato— y el resultado
+  // entra en el historial de deshacer de Chromium (Ctrl+Z deshace cada formato
+  // de una vez): se hace en una copia y se vuelca con volcarCopia (Fase 6e).
+  //
+  // Cada formato sabe reconocerse, crearse y quitarse. Negrita, subrayado,
+  // puntos de énfasis y tachado se activan y desactivan (true o false); la
+  // fuente, el tamaño, el espaciado, el color y el resaltado guardan un valor
+  // ("Yu Mincho", "12pt", "0.1em", "c1", "r2") o nada.
+  const BLOQUES = new Set(["DIV", "P"]);
+  const FORMATOS = {
+    negrita: {
+      es: (el) => el.nodeName === "B",
+      crear: () => document.createElement("b"),
+    },
+    subrayado: {
+      es: (el) => el.nodeName === "U",
+      crear: () => document.createElement("u"),
+    },
+    bouten: {
+      es: (el) => el.nodeName === "EM" && el.classList.contains("bouten"),
+      crear: () => {
+        const el = document.createElement("em");
+        el.className = "bouten";
+        return el;
+      },
+    },
+    fuente: {
+      propiedad: "font-family",
+      es: (el) => el.nodeName === "SPAN" && !!el.style.fontFamily,
+      valor: (el) => el.style.fontFamily,
+      limpiar: (el) => { el.style.fontFamily = ""; },
+      crear: (v) => crearSpan("font-family", v),
+    },
+    tamano: {
+      propiedad: "font-size",
+      es: (el) => el.nodeName === "SPAN" && !!el.style.fontSize,
+      valor: (el) => el.style.fontSize,
+      limpiar: (el) => { el.style.fontSize = ""; },
+      crear: (v) => crearSpan("font-size", v),
+    },
+    // Tachado (Fase 6e): <s>, que cualquier navegador ya dibuja tachado.
+    tachado: {
+      es: (el) => el.nodeName === "S",
+      crear: () => document.createElement("s"),
+    },
+    // Espaciado entre caracteres (文字間隔), en em: así va con el tamaño de la
+    // letra. Comparte el <span> con la fuente y el tamaño.
+    espaciado: {
+      propiedad: "letter-spacing",
+      es: (el) => el.nodeName === "SPAN" && !!el.style.letterSpacing,
+      valor: (el) => el.style.letterSpacing,
+      limpiar: (el) => { el.style.letterSpacing = ""; },
+      crear: (v) => crearSpan("letter-spacing", v),
+    },
+    // Color del texto con nombre (Fase 6e): como los resaltados, en el texto va
+    // solo el id (<span data-c="c1">) y los dos colores, el del tema claro y el
+    // del oscuro, están en la tabla del documento. Así se lee en los dos temas.
+    color: {
+      es: (el) => el.nodeName === "SPAN" && !!el.dataset.c,
+      valor: (el) => el.dataset.c || "",
+      limpiar: (el) => { el.removeAttribute("data-c"); },
+      crear: (v) => {
+        const el = document.createElement("span");
+        el.dataset.c = v;
+        return el;
+      },
+    },
+    // Un resaltado es un formato más: guarda el id del resaltado del documento
+    // (r1, r2…), no su color. El color y el nombre están en la tabla del
+    // documento, así que renombrarlo o cambiarle el color no toca el texto.
+    resaltado: {
+      es: (el) => el.nodeName === "MARK",
+      valor: (el) => el.dataset.r || "",
+      crear: (v) => {
+        const el = document.createElement("mark");
+        el.dataset.r = v;
+        return el;
+      },
+    },
+    // Cifras en horizontal dentro del texto vertical (縦中横, Fase 6f): un
+    // <span class="tcy"> aparte (con clase: envolver() no le añade fuente ni
+    // tamaño, y limpiarFormato() no lo quita al quitar otro formato).
+    tcy: {
+      es: (el) => el.nodeName === "SPAN" && el.classList.contains("tcy"),
+      crear: () => {
+        const el = document.createElement("span");
+        el.className = "tcy";
+        return el;
+      },
+    },
+  };
+
+  function crearSpan(propiedad, valor) {
+    const el = document.createElement("span");
+    el.style.setProperty(propiedad, valor);
+    return el;
+  }
+
+  // Cada letra visible, como [nodo, posición]: sin las lecturas (<rt>, que
+  // nodosTexto ya descarta) y sin las anclas. Es el mismo recuento que usa la
+  // búsqueda. Dar formato no cambia el texto, así que estos índices sirven
+  // para recuperar después la misma selección.
+  function letras(raiz) {
+    const out = [];
+    for (const n of nodosTexto(raiz)) {
+      for (let k = 0; k < n.length; k++) if (n.data[k] !== ANCLA) out.push([n, k]);
+    }
+    return out;
+  }
+
+  // Cuántas letras visibles hay antes de (nodo, offset).
+  function indiceLetra(raiz, nodo, offset) {
+    const punto = document.createRange();
+    punto.setStart(nodo, offset);
+    punto.collapse(true);
+    let i = 0;
+    for (const [n, k] of letras(raiz)) {
+      if (punto.comparePoint(n, k) >= 0) return i;  // esta letra ya no está antes
+      i++;
+    }
+    return i;
+  }
+
+  // Rango que cubre las letras visibles [ini, fin) de raiz.
+  function rangoLetras(raiz, ini, fin) {
+    const ls = letras(raiz);
+    if (ini < 0 || fin > ls.length || fin <= ini) return null;
+    const r = document.createRange();
+    r.setStart(ls[ini][0], ls[ini][1]);
+    r.setEnd(ls[fin - 1][0], ls[fin - 1][1] + 1);
+    // Los extremos no se quedan dentro de un <ruby>: son de solo lectura, y
+    // con la selección empezando ahí Chromium no mueve el cursor, así que las
+    // flechas dejarían de responder. Cubre las mismas letras igual, porque la
+    // palabra con furigana entra entera.
+    return expandirARubies(r);
+  }
+
+  // Letras de raiz que están dentro de r (una letra ocupa de k a k+1).
+  function letrasEnRango(raiz, r) {
+    return letras(raiz).filter(
+      ([n, k]) => r.comparePoint(n, k) >= 0 && r.comparePoint(n, k + 1) <= 0
+    );
+  }
+
+  // Valor del formato f en un nodo: true/false, o el texto del estilo.
+  function valorFormato(raiz, nodo, f) {
+    for (let p = nodo; p && p !== raiz; p = p.parentNode) {
+      if (p.nodeType === Node.ELEMENT_NODE && f.es(p)) return f.valor ? f.valor(p) : true;
+    }
+    return f.valor ? "" : false;
+  }
+
+  function quitarAnclasDe(raiz) {
+    const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+    const vacios = [];
+    while (w.nextNode()) {
+      const n = w.currentNode;
+      if (n.data.includes(ANCLA)) n.data = sinAnclas(n.data);
+      if (!n.data.length) vacios.push(n);
+    }
+    vacios.forEach((n) => n.remove());
+  }
+
+  function desenvolver(el) {
+    const padre = el.parentNode;
+    while (el.firstChild) padre.insertBefore(el.firstChild, el);
+    el.remove();
+  }
+
+  // Quita el formato f de toda la caja; luego se vuelve a poner donde toca.
+  // Un <span> pierde solo su propiedad (puede llevar fuente y tamaño a la vez)
+  // y desaparece si se queda sin nada.
+  function limpiarFormato(caja, f) {
+    for (const el of Array.from(caja.querySelectorAll("*"))) {
+      if (!f.es(el)) continue;
+      if (!f.limpiar) {
+        desenvolver(el);
+        continue;
+      }
+      f.limpiar(el);
+      if (!el.getAttribute("style")) el.removeAttribute("style");
+      if (el.nodeName === "SPAN" && !el.attributes.length) desenvolver(el);
+    }
+  }
+
+  // Los nodos a los que poner formato para cubrir las letras [a, b): nodos de
+  // texto, partidos por los bordes, y el <ruby> entero cuando la letra está
+  // dentro de una palabra con furigana.
+  function unidadesDeLetras(caja, a, b) {
+    let ls = letras(caja);
+    const [nFin, kFin] = ls[b - 1];
+    if (kFin + 1 < nFin.length) nFin.splitText(kFin + 1);
+    ls = letras(caja);
+    const [nIni, kIni] = ls[a];
+    if (kIni > 0) nIni.splitText(kIni);
+    ls = letras(caja);
+    const out = [];
+    for (let i = a; i < b; i++) {
+      const u = rubyDe(ls[i][0]) || ls[i][0];
+      if (out[out.length - 1] !== u) out.push(u);
+    }
+    return out;
+  }
+
+  // Envuelve las unidades, juntando en una sola etiqueta las que van seguidas
+  // (así no se llena el HTML de <span> sueltos uno detrás de otro).
+  function envolver(unidades, f, valor) {
+    for (let i = 0; i < unidades.length; ) {
+      let j = i;
+      while (j + 1 < unidades.length && unidades[j].nextSibling === unidades[j + 1]) j++;
+      const padre = unidades[i].parentNode;
+      // Si el grupo es justo todo lo que hay dentro de un <span> de estilo, se
+      // le añade la propiedad a ese <span> en vez de meter otro dentro: la
+      // fuente y el tamaño caben en el mismo y el HTML no crece de más.
+      if (f.propiedad && padre.nodeName === "SPAN" && !padre.className &&
+          padre.firstChild === unidades[i] && padre.lastChild === unidades[j]) {
+        padre.style.setProperty(f.propiedad, valor);
+      } else {
+        const el = f.crear(valor);
+        padre.insertBefore(el, unidades[i]);
+        for (let k = i; k <= j; k++) el.appendChild(unidades[k]);
+      }
+      i = j + 1;
+    }
+  }
+
+  // Pone el formato f en las letras [a, b) de la caja. valor null alterna
+  // (como en Word: si no está todo con ese formato, se pone a todo). Se quita
+  // el formato de la caja entera y se vuelve a poner por tramos seguidos del
+  // mismo valor, que es lo que deja el HTML más corto. Devuelve si cambia algo.
+  function ponerFormatoEnCaja(caja, f, valor, a, b) {
+    if (!f) return false;
+    const actual = letras(caja).map(([n]) => valorFormato(caja, n, f));
+    if (valor === null) {
+      // Estaba todo con formato -> se quita; si no -> se pone a todo.
+      let todas = true;
+      for (let i = a; i < b; i++) if (!actual[i]) { todas = false; break; }
+      valor = !todas;
+    }
+    const deseado = actual.slice();
+    for (let i = a; i < b; i++) deseado[i] = valor;
+    if (deseado.every((v, i) => v === actual[i])) return false;
+    limpiarFormato(caja, f);
+    for (let i = 0; i < deseado.length; ) {
+      if (!deseado[i]) { i++; continue; }
+      let j = i;
+      while (j + 1 < deseado.length && deseado[j + 1] === deseado[i]) j++;
+      envolver(unidadesDeLetras(caja, i, j + 1), f, deseado[i]);
+      i = j + 1;
+    }
+    return true;
+  }
+
+  // Aplica varios formatos a la selección de una vez (un solo paso de
+  // deshacer). cambios: [["negrita", null], ["fuente", '"Yu Mincho"'], …],
+  // donde null alterna, y false o "" quitan.
+  // Devuelve "ok", "sin-seleccion" o "sin-cambio".
+  //
+  // Se trabaja en una copia del documento, línea a línea (cada párrafo es su
+  // propia caja; el texto suelto, un <span> provisional), y se vuelca entera
+  // (volcarCopia): insertHTML falla cuando el trozo toca el principio de un
+  // párrafo o cruza de uno a otro, y así no hace falta tocarlos.
+  function formatearVarios(cambios) {
+    const sel = window.getSelection();
+    if (componiendo || !sel.rangeCount) return "sin-seleccion";
+    let r = sel.getRangeAt(0);
+    if (r.collapsed || !editor.contains(r.commonAncestorContainer)) return "sin-seleccion";
+    r = expandirARubies(r);  // la palabra con furigana entra entera
+    const ini = indiceLetra(editor, r.startContainer, r.startOffset);
+    const fin = indiceLetra(editor, r.endContainer, r.endOffset);
+    if (fin <= ini) return "sin-seleccion";
+    // null alterna mirando toda la selección, como en Word: si ya lo tiene
+    // entera, se quita; si no, se pone a todo.
+    const nodos = letras(editor).slice(ini, fin).map(([n]) => n);
+    const decididos = cambios.map(([tipo, valor]) => {
+      const f = FORMATOS[tipo];
+      return [f, valor === null ? !nodos.every((n) => valorFormato(editor, n, f)) : valor];
+    });
+    const copia = editor.cloneNode(true);
+    quitarAnclasDe(copia);
+    if (!formatearCopia(copia, decididos, ini, fin)) return "sin-cambio";
+    volcarCopia(copia);
+    // El texto no ha cambiado, así que las mismas letras siguen ahí: se
+    // devuelve la selección para poder aplicar otro formato encima.
+    const vuelta = rangoLetras(editor, ini, fin);
+    if (vuelta) seleccionar(vuelta);
+    return "ok";
+  }
+
+  // Pone los formatos decididos ([formato, valor]) en las letras [ini, fin)
+  // de la copia, línea a línea. Devuelve si cambia algo.
+  function formatearCopia(copia, decididos, ini, fin) {
+    let algo = false, cuenta = 0;
+    for (const linea of lineasDeNodos(copia)) {
+      if (cuenta >= fin) break;
+      const bloque = linea.length === 1 && esBloque(linea[0]);
+      // Texto suelto: un <span> provisional hace de caja. Lleva clase para que
+      // envolver() no le añada una propiedad (se perdería al quitarlo).
+      let caja = linea[0];
+      if (!bloque) {
+        caja = document.createElement("span");
+        caja.className = "linea-provisional";
+        linea[0].parentNode.insertBefore(caja, linea[0]);
+        caja.append(...linea);
+      }
+      const n = letras(caja).length;
+      const a = Math.max(ini - cuenta, 0), b = Math.min(fin - cuenta, n);
+      if (a < b) {
+        for (const [f, v] of decididos) if (ponerFormatoEnCaja(caja, f, v, a, b)) algo = true;
+      }
+      if (!bloque) desenvolver(caja);
+      cuenta += n;
+    }
+    return algo;
+  }
+
+  function formatear(tipo, valor) {
+    return formatearVarios([[tipo, valor === undefined ? null : valor]]);
+  }
+
+  // Deja la selección sin nada de formato, en un paso de deshacer.
+  function quitarFormato() {
+    return formatearVarios([
+      ["negrita", false], ["subrayado", false], ["bouten", false], ["tachado", false],
+      ["fuente", ""], ["tamano", ""], ["espaciado", ""], ["color", ""], ["resaltado", ""],
+      ["tcy", false],
+    ]);
+  }
+
+  // 縦中横 (Fase 6f): pone en horizontal de 2 a 4 cifras seleccionadas (en
+  // vertical ocupan una casilla); si ya lo están, lo quita. Un paso de
+  // deshacer (es un formato más). Devuelve "ok", "sin-seleccion",
+  // "sin-cambio" o "no-cifras".
+  const CIFRAS_TCY = /^[0-9０-９]{2,4}$/;
+  function cifrasEnHorizontal() {
+    const est = formatoSeleccion();
+    if (componiendo || !est || !est.seleccion) return "sin-seleccion";
+    if (est.tcy) return formatear("tcy", false);
+    const info = textoSeleccion();
+    if (!info || !CIFRAS_TCY.test(info.texto)) return "no-cifras";
+    return formatear("tcy", true);
+  }
+
+  // Pone el color con nombre id a la selección; si ya lo tiene entero, lo
+  // quita (vuelve al color del texto), como el resaltado.
+  function colorear(id) {
+    const est = formatoSeleccion();
+    return formatear("color", est && est.color === id ? "" : id);
+  }
+
+  // Resalta la selección con el resaltado id; si ya lo tiene entero, se quita
+  // (como el resaltado de Word al volver a pulsarlo con el mismo color).
+  function resaltar(id) {
+    const est = formatoSeleccion();
+    return formatear("resaltado", est && est.resaltado === id ? "" : id);
+  }
+
+  // El <style> de los datos del documento (hoy, los colores de los
+  // resaltados). Lo genera Python con document.css_de_datos, que es la misma
+  // función que escribe el <style> del archivo guardado: así la vista y el
+  // archivo no pueden acabar diciendo cosas distintas.
+  let estiloDatos = null;
+  function aplicarCSSDatos(css) {
+    if (!estiloDatos) {
+      estiloDatos = document.createElement("style");
+      estiloDatos.id = "furiedit-datos-css";
+      document.head.appendChild(estiloDatos);
+    }
+    estiloDatos.textContent = css;
+    pedirMarcas();  // el tamaño de la letra o del furigana mueve los ¶
+    invalidarPaginas(true);  // y las líneas de las hojas (6h)
+  }
+
+  // Estado de la selección para la barra de formato. Con selección, un formato
+  // está puesto solo si lo está en todas sus letras (como en Word); la fuente y
+  // el tamaño se dejan en blanco si los extremos no coinciden.
+  function formatoSeleccion() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return null;
+    const r = sel.getRangeAt(0);
+    if (!editor.contains(r.commonAncestorContainer)) return null;
+    const out = { seleccion: !r.collapsed, estilo: estiloSeleccion() };
+    const nodos = r.collapsed
+      ? [r.startContainer]
+      : letrasEnRango(editor, expandirARubies(r)).map(([n]) => n);
+    for (const tipo of ["negrita", "subrayado", "bouten", "tachado", "tcy"]) {
+      const f = FORMATOS[tipo];
+      out[tipo] = nodos.length > 0 && nodos.every((n) => valorFormato(editor, n, f));
+    }
+    // El resaltado se mira letra a letra (es una etiqueta, no un estilo
+    // heredado): si no es el mismo en toda la selección, no hay ninguno puesto.
+    const marcas = new Set(nodos.map((n) => valorFormato(editor, n, FORMATOS.resaltado)));
+    out.resaltado = marcas.size === 1 ? [...marcas][0] : "";
+    const colores = new Set(nodos.map((n) => valorFormato(editor, n, FORMATOS.color)));
+    out.color = colores.size === 1 ? [...colores][0] : "";
+    const extremos = nodos.length ? [nodos[0], nodos[nodos.length - 1]] : [];
+    const fuentes = new Set(extremos.map(fuenteVisible));
+    const tamanos = new Set(extremos.map(tamanoVisible));
+    out.fuente = fuentes.size === 1 ? [...fuentes][0] : "";
+    out.tamano = tamanos.size === 1 ? [...tamanos][0] : 0;
+    const espacios = new Set(extremos.map(espaciadoVisible));
+    out.espaciado = espacios.size === 1 ? [...espacios][0] : null;  // null: no es el mismo
+    return out;
+  }
+
+  // Espaciado entre caracteres que se ve, en em (0 = normal).
+  function espaciadoVisible(nodo) {
+    const el = elementoDe(nodo);
+    if (!el) return 0;
+    const s = getComputedStyle(el);
+    const px = parseFloat(s.letterSpacing) || 0;  // "normal" -> 0
+    return Math.round(px / (parseFloat(s.fontSize) || 1) * 100) / 100;
+  }
+
+  // Fuente y tamaño que se ven de verdad, los herede de donde los herede.
+  function elementoDe(nodo) {
+    return nodo.nodeType === Node.TEXT_NODE ? nodo.parentElement : nodo;
+  }
+
+  function fuenteVisible(nodo) {
+    const el = elementoDe(nodo);
+    if (!el) return "";
+    const primera = getComputedStyle(el).fontFamily.split(",")[0] || "";
+    return primera.trim().replace(/^["']|["']$/g, "");
+  }
+
+  function tamanoVisible(nodo) {
+    const el = elementoDe(nodo);
+    if (!el) return 0;
+    const px = parseFloat(getComputedStyle(el).fontSize) || 0;
+    return Math.round(px * 0.75 * 10) / 10;  // px -> puntos (1 pt = 4/3 px)
+  }
+
+  // --- Estilos de párrafo (Fase 6c) ---
+  // El estilo va en la clase del <div> de la línea: <div class="e-titulo1">, y
+  // lo que pinta cada clase está en el CSS que genera document.css_de_datos.
+  // No sirve document.execCommand("formatBlock"): con texto suelto mete un
+  // título vacío en vez de convertir la línea. Y el editor mezcla texto suelto
+  // y <div> por línea, así que la línea se envuelve antes en un <div>.
+
+  // Los hijos de raiz agrupados en líneas: un <div> o un <p> es una línea; el
+  // texto suelto forma líneas que corta el <br>.
+  function lineasDeNodos(raiz) {
+    const lineas = [];
+    let actual = null;
+    for (const n of Array.from(raiz.childNodes)) {
+      if (BLOQUES.has(n.nodeName)) {
+        lineas.push([n]);
+        actual = null;
+        continue;
+      }
+      if (!actual) { actual = []; lineas.push(actual); }
+      actual.push(n);
+      if (n.nodeName === "BR") actual = null;  // el <br> cierra la línea
+    }
+    return lineas;
+  }
+
+  // Las líneas del editor que toca el rango (con el cursor suelto, la suya).
+  function lineasDe(r) {
+    const todas = lineasDeNodos(editor);
+    const tocadas = todas.filter((linea) => linea.some((n) => r.intersectsNode(n)));
+    if (tocadas.length) return tocadas;
+    // El cursor justo entre dos párrafos no "toca" ninguno: se coge el de al lado.
+    if (r.startContainer === editor && editor.childNodes.length) {
+      const i = Math.min(r.startOffset, editor.childNodes.length - 1);
+      const linea = todas.find((l) => l.includes(editor.childNodes[i]));
+      if (linea) return [linea];
+    }
+    return [];
+  }
+
+  function claseEstilo(el) {
+    const clases = typeof el.className === "string" ? el.className : "";
+    const m = /(?:^|\s)e-([A-Za-z0-9_-]{1,32})(?:\s|$)/.exec(clases);
+    return m ? m[1] : "";
+  }
+
+  function estiloDeLinea(linea) {
+    const n = linea[0];
+    return (BLOQUES.has(n.nodeName) && claseEstilo(n)) || "normal";
+  }
+
+  function lineaDelCursor() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return null;
+    return lineasDe(sel.getRangeAt(0))[0] || null;
+  }
+
+  // Estilo de las líneas que toca la selección. Por defecto, "normal": es el
+  // que tiene un párrafo sin clase, y también lo que se enseña cuando no hay
+  // nada que mirar (documento vacío, o el cursor fuera del texto). El "" se
+  // reserva para cuando los párrafos de la selección no tienen el mismo.
+  function estiloSeleccion() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      return "normal";
+    }
+    const ids = new Set(lineasDe(sel.getRangeAt(0)).filter((l) => !esSalto(l[0])).map(estiloDeLinea));
+    if (!ids.size) return "normal";
+    return ids.size === 1 ? [...ids][0] : "";
+  }
+
+  // Pone el estilo a las líneas que toca la selección (o a la del cursor, sin
+  // necesidad de seleccionar nada, como en Word). "normal" quita la clase.
+  // Devuelve "ok", "sin-seleccion" o "sin-cambio".
+  //
+  // La clase se cambia en una copia del documento, que luego se vuelca
+  // (volcarCopia), así Ctrl+Z deshace el cambio de estilo (Fase 6e). Ni
+  // insertHTML sobre el párrafo (mete el nuevo <div> dentro del viejo si este
+  // ya tiene clase) ni formatBlock (destroza las palabras con furigana)
+  // servían; cambiar la clase a mano sí, pero no entraba en el historial.
+  function aplicarEstilo(id) {
+    const sel = window.getSelection();
+    if (componiendo || !sel.rangeCount) return "sin-seleccion";
+    const r = sel.getRangeAt(0);
+    if (!editor.contains(r.commonAncestorContainer)) return "sin-seleccion";
+    const lineas = lineasDe(r);
+    if (!lineas.length) return "sin-cambio";
+    const ini = indiceLetra(editor, r.startContainer, r.startOffset);
+    const fin = r.collapsed ? ini : indiceLetra(editor, r.endContainer, r.endOffset);
+    const cursor = r.collapsed ? cursorComoLinea() : null;
+    // Las mismas líneas en la copia (sin tocar, tiene la misma forma).
+    const todas = lineasDeNodos(editor);
+    const copia = editor.cloneNode(true);
+    const enLaCopia = lineasDeNodos(copia);
+    let algo = false;
+    for (const linea of lineas) {
+      const i = todas.findIndex((t) => t[0] === linea[0]);
+      if (i >= 0 && ponerEstiloALinea(enLaCopia[i], id)) algo = true;
+    }
+    if (!algo) return "sin-cambio";
+    volcarCopia(copia);
+    if (fin > ini) {
+      const vuelta = rangoLetras(editor, ini, fin);
+      if (vuelta) seleccionar(vuelta);
+    } else {
+      ponerCursorEnLinea(cursor);
+    }
+    return "ok";
+  }
+
+  // El cursor como (línea, letras desde el principio de la línea). A
+  // diferencia de las letras del documento, vale también en un párrafo
+  // vacío, que no tiene ninguna (el cursor no se iría al de arriba).
+  function cursorComoLinea() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return null;
+    const r = sel.getRangeAt(0);
+    const linea = lineasDe(r)[0];
+    if (!linea) return null;
+    const i = lineasDeNodos(editor).findIndex((t) => t[0] === linea[0]);
+    const base = inicioDeLinea(linea);
+    return { i: i, desde: indiceLetra(editor, r.startContainer, r.startOffset) - base };
+  }
+
+  function inicioDeLinea(linea) {
+    const n = linea[0];
+    return indiceLetra(editor, n.parentNode, Array.prototype.indexOf.call(n.parentNode.childNodes, n));
+  }
+
+  function ponerCursorEnLinea(pos) {
+    const linea = pos && lineasDeNodos(editor)[pos.i];
+    if (!linea) return;
+    const tiene = linea.some((n) => n.nodeType === Node.TEXT_NODE
+      ? sinAnclas(n.data).length > 0
+      : n.nodeType === Node.ELEMENT_NODE && letras(n).length > 0);
+    if (!tiene) {
+      // Párrafo vacío: el cursor dentro de él, delante de su <br>.
+      if (esBloque(linea[0])) ponerCursor(linea[0], 0);
+      else ponerCursor(linea[0].parentNode, Array.prototype.indexOf.call(linea[0].parentNode.childNodes, linea[0]));
+      return;
+    }
+    // Al principio de la línea, cursorEnLetra dejaría el cursor al final de la
+    // de antes (es la misma letra): se pone a mano (corregido en la 6g).
+    if (pos.desde <= 0) { cursorEnBordeDeLinea(linea, false); return; }
+    cursorEnLetra(inicioDeLinea(linea) + pos.desde);
+    sacarCursorDeRuby();
+  }
+
+  // Una línea pasa a llevar la clase del estilo (sin clase, si es Normal). Si
+  // la línea es texto suelto, se envuelve antes en un <div>. Devuelve si
+  // cambia algo.
+  function ponerEstiloALinea(linea, id) {
+    const clase = id === "normal" ? "" : "e-" + id;
+    const primero = linea[0];
+    if (esSalto(primero)) return false;  // el salto de página no tiene estilo
+    if (linea.length === 1 && BLOQUES.has(primero.nodeName)) {
+      if (claseEstilo(primero) === (id === "normal" ? "" : id)) return false;
+      if (clase) primero.className = clase;
+      else primero.removeAttribute("class");
+      return true;
+    }
+    const div = document.createElement("div");
+    if (clase) div.className = clase;
+    primero.parentNode.insertBefore(div, primero);
+    for (const n of linea) {
+      // El <br> del final ya no hace falta: el párrafo corta la línea igual.
+      if (n.nodeName === "BR" && n === linea[linea.length - 1]) n.remove();
+      else div.appendChild(n);
+    }
+    // Una línea vacía necesita su <br>: si no, el párrafo no se ve.
+    if (!div.childNodes.length) div.appendChild(document.createElement("br"));
+    return true;
+  }
+
+  // --- Borrar resaltados, estilos y colores (Fase 6e) ---
+  // El texto los nombra por su id, así que antes de quitarlos de la tabla del
+  // documento hay que quitárselos al texto: si no, quedarían huérfanos.
+
+  // Cuántas veces se usa cada id en el texto (para avisar antes de borrar).
+  function usosDatos() {
+    const contar = (sel, leer) => {
+      const out = {};
+      editor.querySelectorAll(sel).forEach((el) => {
+        const id = leer(el);
+        if (id) out[id] = (out[id] || 0) + 1;
+      });
+      return out;
+    };
+    return {
+      resaltados: contar("mark[data-r]", (el) => el.dataset.r),
+      colores: contar("span[data-c]", (el) => el.dataset.c),
+      estilos: contar("div, p", (el) => (el.parentNode === editor ? claseEstilo(el) : "")),
+    };
+  }
+
+  // Quita del texto los resaltados, colores y estilos con esos ids: el texto
+  // pierde el resaltado o el color, y el párrafo vuelve a Normal. En un paso
+  // de deshacer. Devuelve cuántas cosas ha quitado.
+  function olvidarDatos(resaltados, colores, estilos) {
+    const copia = editor.cloneNode(true);
+    let n = 0;
+    copia.querySelectorAll("mark[data-r]").forEach((el) => {
+      if (resaltados.includes(el.dataset.r)) { desenvolver(el); n++; }
+    });
+    copia.querySelectorAll("span[data-c]").forEach((el) => {
+      if (!colores.includes(el.dataset.c)) return;
+      el.removeAttribute("data-c");
+      if (!el.attributes.length) desenvolver(el);
+      n++;
+    });
+    for (const el of copia.children) {
+      if (esBloque(el) && estilos.includes(claseEstilo(el))) { el.removeAttribute("class"); n++; }
+    }
+    if (!n) return 0;
+    const antes = seleccionEnLetras();
+    volcarCopia(copia);
+    const r = antes.fin > antes.ini ? rangoLetras(editor, antes.ini, antes.fin) : null;
+    if (r) seleccionar(r); else { cursorEnLetra(antes.ini); sacarCursorDeRuby(); }
+    return n;
+  }
+
+  // --- Actualizar estilo según la selección (Fase 6e) ---
+  // Lo que la selección tiene distinto de su párrafo (fuente, tamaño, negrita,
+  // subrayado, puntos de énfasis, espaciado) pasa a ser del estilo del
+  // párrafo, como en Word. Se mira lo que se VE, venga de una etiqueta o del
+  // propio estilo: un título ya está en negrita sin llevar <b>.
+  function formatoParaEstilo() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !editor.contains(sel.getRangeAt(0).commonAncestorContainer)) return null;
+    const r = sel.getRangeAt(0);
+    const estilo = estiloSeleccion();
+    if (!estilo) return { estilo: "" };  // párrafos con estilos distintos
+    const linea = lineasDe(r)[0];
+    const bloque = linea && esBloque(linea[0]) ? linea[0] : editor;
+    const nodos = r.collapsed ? [] : letrasEnRango(editor, expandirARubies(r)).map(([n]) => n);
+    if (!nodos.length) return { estilo: estilo, cambios: {} };
+    const extremos = [nodos[0], nodos[nodos.length - 1]];
+    const unico = (valores) => (new Set(valores).size === 1 ? valores[0] : null);
+    const visto = {
+      fuente: unico(extremos.map(fuenteVisible)),
+      tamano: unico(extremos.map(tamanoVisible)),
+      espaciado: unico(extremos.map(espaciadoVisible)),
+      negrita: nodos.every((n) => pesoVisible(n) >= 600),
+      subrayado: nodos.every(subrayadoVisible),
+      bouten: nodos.every(boutenVisible),
+    };
+    const delParrafo = {
+      fuente: fuenteVisible(bloque),
+      tamano: tamanoVisible(bloque),
+      espaciado: espaciadoVisible(bloque),
+      negrita: pesoVisible(bloque) >= 600,
+      subrayado: subrayadoVisible(bloque),
+      bouten: boutenVisible(bloque),
+    };
+    const cambios = {};
+    for (const k of Object.keys(visto)) {
+      if (visto[k] !== null && visto[k] !== delParrafo[k]) cambios[k] = visto[k];
+    }
+    return { estilo: estilo, cambios: cambios };
+  }
+
+  function pesoVisible(nodo) {
+    const el = elementoDe(nodo);
+    return el ? parseInt(getComputedStyle(el).fontWeight, 10) || 400 : 400;
+  }
+
+  // El subrayado no se hereda en el estilo calculado (se dibuja desde el
+  // antepasado que lo lleva): hay que subir hasta el editor.
+  function subrayadoVisible(nodo) {
+    for (let el = elementoDe(nodo); el && el !== document.body; el = el.parentElement) {
+      if (getComputedStyle(el).textDecorationLine.includes("underline")) return true;
+      if (el === editor) break;
+    }
+    return false;
+  }
+
+  function boutenVisible(nodo) {
+    const el = elementoDe(nodo);
+    if (!el) return false;
+    const s = getComputedStyle(el);
+    const marca = s.webkitTextEmphasisStyle || s.textEmphasisStyle || "none";
+    return marca !== "none";
+  }
+
+  // Intro al final de un título: Chromium copia la clase al párrafo nuevo y,
+  // como en Word, el siguiente tiene que ser Normal. Se reconoce porque el
+  // párrafo nuevo queda vacío y con la misma clase que el de arriba; al partir
+  // un título por la mitad, el nuevo lleva texto y conserva el estilo.
+  editor.addEventListener("input", (e) => {
+    if (e.inputType !== "insertParagraph" || componiendo) return;
+    const linea = lineaDelCursor();
+    if (!linea) return;
+    const div = linea[0];
+    if (!BLOQUES.has(div.nodeName) || !claseEstilo(div)) return;
+    if (sinAnclas(div.textContent).trim()) return;
+    const ant = div.previousElementSibling;
+    if (ant && claseEstilo(ant) === claseEstilo(div)) div.removeAttribute("class");
+  });
+
+  // Atajos del formato. Hay que interceptarlos: Chromium aplica Ctrl+B y
+  // Ctrl+U él solo con execCommand y se saltaría las palabras con furigana.
+  // Ctrl+I se intercepta para que no meta cursiva, que la barra no ofrece.
+  // (Los atajos viven aquí y no en acciones de Qt justamente porque, con el
+  // editor enfocado, Chromium se queda estas teclas antes que Qt.)
+  const TECLAS_FORMATO = { KeyB: "negrita", KeyU: "subrayado" };
+  const TECLAS_FORMATO_MAYUS = { KeyP: "bouten", KeyX: "tachado" };
+  editor.addEventListener("keydown", (e) => {
+    if (componiendo || e.isComposing || !e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === "KeyI" && !e.shiftKey) { e.preventDefault(); return; }
+    // Ctrl+Intro: salto de página (Fase 6g), como en Word.
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      insertarSalto();
+      return;
+    }
+    // Ctrl+Mayús+8: mostrar u ocultar las marcas de formato, como en Word (en
+    // el teclado español es Ctrl+( ). Se mira la tecla física (e.code), así
+    // vale con cualquier distribución. Lo hace Python, que recuerda el estado.
+    if (e.code === "Digit8" && e.shiftKey) {
+      e.preventDefault();
+      pedir("marcas");
+      return;
+    }
+    // Ctrl+Espacio: quitar formato, como en Word.
+    if (e.code === "Space" && !e.shiftKey) {
+      e.preventDefault();
+      if (quitarFormato() === "sin-seleccion") {
+        avisoTemporal("Selecciona primero el texto al que quieres quitar el formato");
+      }
+      return;
+    }
+    const tipo = e.shiftKey
+      ? TECLAS_FORMATO_MAYUS[e.code] || null
+      : TECLAS_FORMATO[e.code] || null;
+    if (!tipo) return;
+    e.preventDefault();
+    if (formatear(tipo, null) === "sin-seleccion") {
+      avisoTemporal("Selecciona primero el texto al que quieres dar formato");
+    }
+  });
+
+  // Al moverse la selección se avisa a Python ("sel:N") para que la barra de
+  // formato refleje lo que hay. Se juntan los avisos en 100 ms: selectionchange
+  // salta con cada tecla y con cada movimiento del cursor.
+  let temporizadorSel = 0;
+  document.addEventListener("selectionchange", () => {
+    clearTimeout(temporizadorSel);
+    temporizadorSel = setTimeout(() => pedir("sel"), 100);
+  });
+
+  // --- Furigana automático al escribir (Fase 5+) ---
+  // Al confirmar el IME un texto con kanji (compositionend), se apunta ese
+  // trozo y se avisa a Python (título "furi:N"); Python lo analiza y llama a
+  // aplicarPendiente(N, html), que sustituye solo ese trozo.
+  let autoFurigana = false;
+  let pendiente = null;
+  let idPendiente = 0;
+  const HAY_KANJI = /[\u3400-\u4dbf\u4e00-\u9fff々〆ヶ]/;
+
+  function activarAutoFurigana(activo) {
+    autoFurigana = activo;
+  }
+
+  // Lectura desde el IME: mientras se compone, el texto está en kana (lo que el
+  // usuario teclea: からい) hasta que lo convierte (辛い). Se guarda el último
+  // texto sin kanji de la composición: es la lectura exacta de lo confirmado.
+  // Python comprueba que encaja; si no, usa el diccionario como antes.
+  let kanaTecleado = "";
+  editor.addEventListener("compositionstart", () => { kanaTecleado = ""; });
+  editor.addEventListener("compositionupdate", (e) => {
+    if (e.data && !HAY_KANJI.test(e.data)) {
+      // «にほn» + Espacio: el IME convierte la n suelta en ん al convertir.
+      kanaTecleado = e.data.replace(/[nｎ]$/, "ん");
+    }
+  });
+
+  editor.addEventListener("compositionend", (e) => {
+    if (!autoFurigana || !e.data || !HAY_KANJI.test(e.data)) return;
+    const kana = kanaTecleado;
+    // Se espera a que Chromium termine de insertar el texto confirmado.
+    setTimeout(() => apuntarPendiente(e.data, kana), 0);
+  });
+
+  function apuntarPendiente(texto, kana) {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return;
+    const nodo = sel.focusNode, fin = sel.focusOffset;
+    if (nodo.nodeType !== Node.TEXT_NODE || fin < texto.length || rubyDe(nodo)) return;
+    if (nodo.data.slice(fin - texto.length, fin) !== texto) return;
+    const r = document.createRange();
+    r.setStart(nodo, fin - texto.length);
+    r.setEnd(nodo, fin);
+    apuntarRango(r, texto, kana);
+  }
+
+  // kana: lo tecleado en el IME, o nada si el trozo no viene del IME (p. ej. al borrar).
+  function apuntarRango(r, texto, kana) {
+    pendiente = { rango: r, texto: texto, kana: kana || "", id: ++idPendiente };
+    document.title = "furi:" + pendiente.id;
+  }
+
+  function textoPendiente(id) {
+    return pendiente && pendiente.id === id
+      ? { texto: pendiente.texto, kana: pendiente.kana } : null;
+  }
+
+  function aplicarPendiente(id, html) {
+    if (!pendiente || pendiente.id !== id) return;
+    const p = pendiente;
+    pendiente = null;
+    // Si se está componiendo otra palabra o el texto ha cambiado, no se toca.
+    if (componiendo || p.rango.toString() !== p.texto) return;
+    // El cursor se recuerda en letras: la palabra con furigana tiene las mismas
+    // letras visibles que el texto que sustituye, así que no se mueve (y sirve
+    // también si el cambio va por copia y los nodos son otros).
+    const sel = window.getSelection();
+    const cursor = sel.rangeCount ? sel.getRangeAt(0) : null;
+    const cursorAlFinal = cursor && cursor.collapsed &&
+      cursor.startContainer === p.rango.endContainer &&
+      cursor.startOffset === p.rango.endOffset;
+    const antes = seleccionEnLetras();
+    sel.removeAllRanges();
+    sel.addRange(p.rango);
+    insertarHTML(html);  // el cursor queda justo detrás de lo insertado
+    if (cursor && !cursorAlFinal) {
+      const r = antes.fin > antes.ini ? rangoLetras(editor, antes.ini, antes.fin) : null;
+      if (r) { sel.removeAllRanges(); sel.addRange(r); } else cursorEnLetra(antes.ini);
+    }
+    sacarCursorDeRuby();
+  }
+
+  // --- Análisis gramatical (Fase 6d) ---
+  // Colorea cada palabra según su categoría con la API de resaltados de CSS
+  // (CSS.highlights + ::highlight(g-verbo)), que pinta rangos de texto SIN
+  // tocar el DOM: no se guarda, no entra en deshacer, no rompe los <ruby> ni
+  // molesta al IME. Python analiza (gramatica.py) y aquí solo se pinta.
+  // Los colores los genera Python (gramatica.css_analisis), dentro de
+  // @media screen: el PDF sale sin análisis.
+  const ANALISIS = new Map();     // categoría -> Highlight
+  let categoriasVisibles = null;  // null = todas
+
+  function analisisDisponible() {
+    return typeof CSS !== "undefined" && !!CSS.highlights && typeof Highlight === "function";
+  }
+
+  // Lo que necesita Python para analizar: el texto visible (las mismas letras
+  // que letras(), sin lecturas ni anclas), dónde empieza cada línea (para no
+  // juntar el final de un párrafo con el siguiente) y la versión del texto.
+  function datosAnalisis() {
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.nodeName === "RT" || n.nodeName === "RP")
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    });
+    const partes = [], cortes = [];
+    let cuenta = 0, bloque = null, salto = false;
+    while (walker.nextNode()) {
+      const n = walker.currentNode;
+      if (n.nodeType !== Node.TEXT_NODE) {
+        if (n.nodeName === "BR") salto = true;
+        continue;
+      }
+      const texto = n.data.split(ANCLA).join("");
+      if (!texto) continue;
+      let b = n.parentNode;
+      while (b !== editor && !BLOQUES.has(b.nodeName)) b = b.parentNode;
+      if (cuenta > 0 && (salto || b !== bloque)) cortes.push(cuenta);
+      salto = false;
+      bloque = b;
+      partes.push(texto);
+      cuenta += texto.length;
+    }
+    return { texto: partes.join(""), cortes: cortes, version: cambios };
+  }
+
+  // Pinta los tramos [inicio, fin, categoría] (en letras visibles) que ha
+  // devuelto Python. Si el texto ha cambiado desde datosAnalisis, no pinta
+  // nada (las posiciones ya no valdrían) y devuelve false.
+  // letras() se calcula UNA vez: rangoLetras la recalcula en cada llamada y
+  // con miles de palabras sería lentísimo. Cada palabra se parte en un Range
+  // por nodo de texto, así la lectura (<rt>) no se colorea, solo el texto.
+  // Lo último que se pintó, para volver a pintarlo tras un cambio que no toca
+  // el texto (dar formato, cambiar un estilo, poner furigana): esos cambios
+  // sustituyen los nodos (volcarCopia) y los rangos del análisis se pierden.
+  let ultimoAnalisis = null;
+
+  function pintarAnalisis(version, tramos) {
+    if (version !== cambios) return false;
+    pintarTramos(tramos);
+    ultimoAnalisis = { texto: datosAnalisis().texto, tramos: tramos };
+    return true;
+  }
+
+  function repintarAnalisis() {
+    if (!ultimoAnalisis || !analisisDisponible()) return;
+    if (datosAnalisis().texto === ultimoAnalisis.texto) pintarTramos(ultimoAnalisis.tramos);
+  }
+
+  function pintarTramos(tramos) {
+    quitarResaltadosAnalisis();
+    const ls = letras(editor);
+    for (const [ini, fin, cat] of tramos) {
+      if (!(ini >= 0 && fin <= ls.length && fin > ini)) continue;
+      if (!ANALISIS.has(cat)) ANALISIS.set(cat, new Highlight());
+      const h = ANALISIS.get(cat);
+      for (let i = ini; i < fin;) {
+        const [n, k] = ls[i];
+        let j = i + 1;
+        while (j < fin && ls[j][0] === n && ls[j][1] === ls[j - 1][1] + 1) j++;
+        const r = document.createRange();
+        r.setStart(n, k);
+        r.setEnd(n, ls[j - 1][1] + 1);
+        h.add(r);
+        i = j;
+      }
+    }
+    aplicarVisibles();
+  }
+
+  function aplicarVisibles() {
+    for (const [cat, h] of ANALISIS) {
+      if (!categoriasVisibles || categoriasVisibles.includes(cat)) CSS.highlights.set("g-" + cat, h);
+      else CSS.highlights.delete("g-" + cat);
+    }
+  }
+
+  // Categorías que se ven (lista de claves; null = todas). Se recuerda para
+  // el próximo análisis.
+  function mostrarCategorias(lista) {
+    categoriasVisibles = lista;
+    aplicarVisibles();
+  }
+
+  // "fondo" o "subrayado" (el subrayado no choca con los resaltados manuales).
+  function modoAnalisis(modo) {
+    document.documentElement.classList.toggle("analisis-subrayado", modo === "subrayado");
+  }
+
+  // Solo quita los resaltados del análisis (g-…), por si algún día hay otros.
+  function borrarAnalisis() {
+    ultimoAnalisis = null;
+    quitarResaltadosAnalisis();
+  }
+
+  function quitarResaltadosAnalisis() {
+    if (!analisisDisponible()) return;
+    for (const cat of ANALISIS.keys()) CSS.highlights.delete("g-" + cat);
+    ANALISIS.clear();
+  }
+
+  let estiloAnalisis = null;
+  function aplicarCSSAnalisis(css) {
+    if (!estiloAnalisis) {
+      estiloAnalisis = document.createElement("style");
+      estiloAnalisis.id = "furiedit-analisis-css";
+      document.head.appendChild(estiloAnalisis);
+    }
+    estiloAnalisis.textContent = css;
+  }
+
+  // --- Tipo de carácter (文字種変換, Fase 6f) ---
+  // Python convierte (conversion.py, con tests) y aquí solo se cambia el
+  // texto. Va en dos pasos: textosParaConvertir() da los trozos de texto de la
+  // selección y aplicarConversion(nuevos) los sustituye, por copia y en un
+  // solo paso de deshacer. Las palabras con furigana no se tocan (ni la base
+  // ni la lectura): se saltan y Python avisa de cuántas eran.
+  let conversionPendiente = null;
+
+  // Los trozos de texto de las letras [ini, fin) de raiz: letras seguidas del
+  // mismo nodo de texto, fuera de las palabras con furigana. [{a, b, texto}],
+  // con a y b en letras visibles.
+  function tramosDeTexto(raiz, ini, fin) {
+    const ls = letras(raiz);
+    const out = [];
+    let actual = null;
+    for (let i = ini; i < fin; i++) {
+      const [n, k] = ls[i];
+      if (rubyDe(n)) { actual = null; continue; }
+      if (actual && ls[i - 1][0] === n && ls[i - 1][1] === k - 1) {
+        actual.b = i + 1;
+        actual.texto += n.data[k];
+      } else {
+        actual = { a: i, b: i + 1, texto: n.data[k] };
+        out.push(actual);
+      }
+    }
+    return out;
+  }
+
+  function textosParaConvertir() {
+    conversionPendiente = null;
+    const sel = window.getSelection();
+    if (componiendo || !sel.rangeCount) return null;
+    let r = sel.getRangeAt(0);
+    if (r.collapsed || !editor.contains(r.commonAncestorContainer)) return null;
+    r = expandirARubies(r);
+    const ini = indiceLetra(editor, r.startContainer, r.startOffset);
+    const fin = indiceLetra(editor, r.endContainer, r.endOffset);
+    if (fin <= ini) return null;
+    const tramos = tramosDeTexto(editor, ini, fin);
+    const rubies = Array.from(editor.querySelectorAll("ruby")).filter((x) => r.intersectsNode(x)).length;
+    conversionPendiente = { ini: ini, fin: fin, version: cambios, tramos: tramos };
+    return { textos: tramos.map((t) => t.texto), rubies: rubies };
+  }
+
+  // nuevos: el texto convertido de cada trozo, en el mismo orden. Devuelve
+  // "ok", "sin-cambio" o "cambiado" (el documento cambió entre los dos pasos).
+  function aplicarConversion(nuevos) {
+    const p = conversionPendiente;
+    conversionPendiente = null;
+    if (!p || p.version !== cambios || componiendo || nuevos.length !== p.tramos.length) return "cambiado";
+    const copia = editor.cloneNode(true);
+    const ls = letras(copia);  // la copia sin tocar tiene las mismas letras
+    let diferencia = 0, algo = false;
+    // De atrás adelante: así no se mueven las posiciones de los trozos de delante.
+    for (let j = p.tramos.length - 1; j >= 0; j--) {
+      const t = p.tramos[j];
+      if (nuevos[j] === t.texto) continue;
+      const [n, k] = ls[t.a];
+      const kFin = ls[t.b - 1][1] + 1;
+      n.data = n.data.slice(0, k) + nuevos[j] + n.data.slice(kFin);
+      diferencia += nuevos[j].length - t.texto.length;
+      algo = true;
+    }
+    if (!algo) return "sin-cambio";
+    volcarCopia(copia);
+    // ｶﾞ (dos letras) pasa a ガ (una): la selección se devuelve con el largo nuevo.
+    const vuelta = rangoLetras(editor, p.ini, p.fin + diferencia);
+    if (vuelta) seleccionar(vuelta);
+    return "ok";
+  }
+
+  // --- Símbolos (menú Insertar, Fase 6f) ---
+  // Un símbolo suelto se escribe como si se tecleara (insertText: queda dentro
+  // del formato donde esté el cursor y es un paso de deshacer). Una pareja
+  // (「」, 『』…) sin selección se escribe entera con el cursor en medio; con
+  // selección, la envuelve, por copia y en un paso de deshacer.
+  function insertarSimbolo(abre, cierra) {
+    if (componiendo) return "componiendo";
+    editor.focus();
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !editor.contains(sel.getRangeAt(0).commonAncestorContainer)) return "sin-cursor";
+    const r = sel.getRangeAt(0);
+    if (cierra && !r.collapsed) return envolverConSimbolos(r, abre, cierra);
+    document.execCommand("insertText", false, abre + (cierra || ""));
+    if (cierra) sel.modify("move", "backward", "character");
+    sacarCursorDeRuby();
+    return "ok";
+  }
+
+  function envolverConSimbolos(r0, abre, cierra) {
+    const r = expandirARubies(r0);  // la palabra con furigana entra entera
+    const ini = indiceLetra(editor, r.startContainer, r.startOffset);
+    const fin = indiceLetra(editor, r.endContainer, r.endOffset);
+    const copia = editor.cloneNode(true);
+    const punto = (nodo, offset) => {
+      const p = document.createRange();
+      p.setStart(enCopia(copia, nodo), offset);
+      return p;
+    };
+    // Primero el de cierre: así no se mueve el punto de apertura.
+    punto(r.endContainer, r.endOffset).insertNode(document.createTextNode(cierra));
+    punto(r.startContainer, r.startOffset).insertNode(document.createTextNode(abre));
+    copia.normalize();
+    volcarCopia(copia);
+    const vuelta = rangoLetras(editor, ini + abre.length, fin + abre.length);
+    if (vuelta) seleccionar(vuelta);
+    return "ok";
+  }
+
+  // --- Líneas: letras y cursor (Fase 6g) ---
+
+  // Las letras visibles de una línea de lineasDeNodos ([nodo, posición]), sin
+  // lecturas ni anclas. La línea puede ser un párrafo o texto suelto.
+  function letrasDeLinea(linea) {
+    const out = [];
+    for (const n of linea) {
+      if (n.nodeType === Node.TEXT_NODE) {
+        for (let k = 0; k < n.length; k++) if (n.data[k] !== ANCLA) out.push([n, k]);
+      } else if (n.nodeType === Node.ELEMENT_NODE) {
+        if (n.nodeName === "RUBY") {
+          for (const t of nodosTexto(n)) for (let k = 0; k < t.length; k++) if (t.data[k] !== ANCLA) out.push([t, k]);
+        } else {
+          out.push(...letras(n));
+        }
+      }
+    }
+    return out;
+  }
+
+  // Cursor al principio (o al final) de una línea. Con letras, junto a la
+  // primera (o tras la última) y fuera de una palabra con furigana; sin
+  // letras (párrafo vacío), dentro del párrafo, delante de su <br>.
+  function cursorEnBordeDeLinea(linea, alFinal) {
+    const ls = letrasDeLinea(linea);
+    if (ls.length) {
+      const [n, k] = ls[alFinal ? ls.length - 1 : 0];
+      ponerCursor(n, alFinal ? k + 1 : k);
+      sacarCursorDeRuby();
+    } else if (esBloque(linea[0])) {
+      ponerCursor(linea[0], 0);
+    } else {
+      ponerCursor(linea[0].parentNode, Array.prototype.indexOf.call(linea[0].parentNode.childNodes, linea[0]));
+    }
+  }
+
+  // --- Salto de página (Fase 6g) ---
+  // Ctrl+Intro pone un <div class="salto"> vacío entre dos párrafos: el
+  // párrafo del cursor se parte en dos (como con Intro) y el salto va en
+  // medio. Por copia y en un paso de deshacer (7.10). No es texto: el
+  // recuento, las estadísticas, el texto plano y la búsqueda no lo ven. Es de
+  // solo lectura (CSS): no se escribe dentro y el cursor lo salta; Retroceso
+  // al principio del párrafo de después (o Supr al final del de antes) lo
+  // borra, como en Word.
+
+  function esSalto(n) {
+    return !!n && n.nodeType === Node.ELEMENT_NODE && n.nodeName === "DIV" && n.classList.contains("salto");
+  }
+
+  // El salto de página que contiene al nodo (o el propio nodo), o null.
+  function saltoDe(nodo, raiz) {
+    for (let n = nodo; n && n !== (raiz || editor); n = n.parentNode) if (esSalto(n)) return n;
+    return null;
+  }
+
+  // Un punto (nodo, posición) en la raíz del editor pasado a un nodo de
+  // dentro, si se puede: así no se mueve al envolver las líneas sueltas.
+  function puntoNoRaiz(nodo, offset) {
+    if (nodo !== editor) return [nodo, offset];
+    const antes = editor.childNodes[offset - 1], despues = editor.childNodes[offset];
+    if (antes && antes.nodeType === Node.TEXT_NODE) return [antes, antes.length];
+    if (despues && despues.nodeType === Node.TEXT_NODE) return [despues, 0];
+    if (esBloque(despues) && !esSalto(despues)) return [despues, 0];
+    if (esBloque(antes) && !esSalto(antes)) return [antes, antes.childNodes.length];
+    return [nodo, offset];
+  }
+
+  // El hijo de raiz que contiene al nodo.
+  function hijoDeRaiz(raiz, nodo) {
+    let n = nodo;
+    while (n && n.parentNode !== raiz) n = n.parentNode;
+    return n;
+  }
+
+  const tieneLetras = (el) => letras(el).length > 0;
+
+  // Inserta un salto de página en el cursor (con selección, la sustituye,
+  // como en Word). Devuelve "ok" o "sin-cursor".
+  function insertarSalto() {
+    const sel = window.getSelection();
+    if (componiendo || !sel.rangeCount) return "sin-cursor";
+    let r = sel.getRangeAt(0);
+    if (!editor.contains(r.startContainer) || !editor.contains(r.endContainer)) return "sin-cursor";
+    r = expandirARubies(r);  // nunca se parte una palabra con furigana
+    const a = puntoNoRaiz(r.startContainer, r.startOffset);
+    const b = r.collapsed ? a : puntoNoRaiz(r.endContainer, r.endOffset);
+    const copia = editor.cloneNode(true);
+    const pa = [enCopia(copia, a[0]), a[1]], pb = [enCopia(copia, b[0]), b[1]];
+    // El salto va entre párrafos: una línea de texto suelto se envuelve antes
+    // en un <div> (como hace el estilo de párrafo).
+    for (const [nodo] of [pa, pb]) {
+      if (nodo === copia) continue;
+      const arriba = hijoDeRaiz(copia, nodo);
+      if (esBloque(arriba)) continue;
+      const linea = lineasDeNodos(copia).find((l) => l.includes(arriba));
+      if (linea) ponerEstiloALinea(linea, "normal");
+    }
+    const rc = document.createRange();
+    rc.setStart(pa[0], pa[1]);
+    rc.setEnd(pb[0], pb[1]);
+    const s1 = saltoDe(rc.startContainer, copia), s2 = saltoDe(rc.endContainer, copia);
+    if (s2) rc.setEndAfter(s2);
+    if (s1) rc.setStartAfter(s1);
+    const izq = parrafoEn(copia, rc.startContainer), der = parrafoEn(copia, rc.endContainer);
+    if (!rc.collapsed) rc.deleteContents();
+    const salto = document.createElement("div");
+    salto.className = "salto";
+    if (!izq) {
+      rc.insertNode(salto);  // entre dos párrafos (o en un sitio raro de la raíz)
+    } else {
+      let derecha = der && der !== izq ? der : null;
+      let nuevo = false;
+      if (!derecha) {
+        // Se parte el párrafo por el cursor, como con Intro: la segunda mitad
+        // conserva su estilo y su formato (extractContents parte las etiquetas).
+        const cola = document.createRange();
+        cola.setStart(rc.startContainer, rc.startOffset);
+        cola.setEnd(izq, izq.childNodes.length);
+        derecha = izq.cloneNode(false);
+        derecha.append(cola.extractContents());
+        izq.after(derecha);
+        nuevo = true;
+      }
+      izq.after(salto);
+      // El cursor estaba al principio: no queda un párrafo vacío delante del salto.
+      if (!tieneLetras(izq)) izq.remove();
+      // Estaba al final: detrás queda un párrafo vacío, Normal (como Intro tras un título).
+      if (!tieneLetras(derecha)) {
+        derecha.replaceChildren(document.createElement("br"));
+        if (nuevo) derecha.removeAttribute("class");
+      }
+    }
+    // Siempre hay un párrafo detrás del salto, para seguir escribiendo.
+    if (!salto.nextSibling || esSalto(salto.nextSibling)) {
+      const vacio = document.createElement("div");
+      vacio.appendChild(document.createElement("br"));
+      salto.after(vacio);
+    }
+    const k = Array.from(copia.querySelectorAll(":scope > .salto")).indexOf(salto);
+    volcarCopia(copia);
+    const nuevoSalto = editor.querySelectorAll(":scope > .salto")[k];
+    const lineas = lineasDeNodos(editor);
+    const i = lineas.findIndex((l) => l[0] === nuevoSalto);
+    if (lineas[i + 1]) cursorEnBordeDeLinea(lineas[i + 1], false);
+    return "ok";
+  }
+
+  // El salto de página pegado al cursor: justo delante de su línea si
+  // haciaAtras (y el cursor está al principio de la línea) o justo detrás (y
+  // el cursor está al final). Si no, null.
+  function saltoJuntoAlCursor(haciaAtras) {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0);
+    const linea = lineasDe(r)[0];
+    if (!linea || esSalto(linea[0])) return null;
+    let vecino = haciaAtras ? linea[0].previousSibling : linea[linea.length - 1].nextSibling;
+    // Las anclas sueltas entre párrafos no cuentan.
+    while (vecino && vecino.nodeType === Node.TEXT_NODE && !sinAnclas(vecino.data)) {
+      vecino = haciaAtras ? vecino.previousSibling : vecino.nextSibling;
+    }
+    if (!esSalto(vecino)) return null;
+    const antes = letrasDeLinea(linea).filter(([n, k]) => r.comparePoint(n, k) < 0).length;
+    const total = letrasDeLinea(linea).length;
+    return (haciaAtras ? antes === 0 : antes === total) ? vecino : null;
+  }
+
+  // Quita un salto de página, por copia (un paso de deshacer). El cursor se
+  // queda donde estaba.
+  function quitarSalto(salto) {
+    const lineas = lineasDeNodos(editor);
+    const iSalto = lineas.findIndex((l) => l[0] === salto);
+    const r = window.getSelection().getRangeAt(0);
+    const delCursor = lineasDe(r)[0];
+    const iCursor = lineas.findIndex((l) => l[0] === delCursor[0]);
+    const ls = letrasDeLinea(lineas[iCursor]);
+    const alFinal = ls.length > 0 && ls.every(([n, k]) => r.comparePoint(n, k) < 0);
+    const copia = editor.cloneNode(true);
+    enCopia(copia, salto).remove();
+    volcarCopia(copia);
+    const linea = lineasDeNodos(editor)[iCursor > iSalto ? iCursor - 1 : iCursor];
+    if (linea) cursorEnBordeDeLinea(linea, alFinal);
+  }
+
+  editor.addEventListener("beforeinput", (e) => {
+    if (componiendo || e.defaultPrevented) return;
+    const atras = e.inputType === "deleteContentBackward";
+    if (!atras && e.inputType !== "deleteContentForward") return;
+    const salto = saltoJuntoAlCursor(atras);
+    if (salto) { e.preventDefault(); quitarSalto(salto); }
+  });
+
+  // El cursor nunca se queda junto a un salto, entre párrafos: con las
+  // flechas, Chromium lo deja ahí y lo que se escribiera quedaría suelto.
+  // La flecha que avanza una letra (→ en horizontal, ↓ en vertical) al final
+  // del párrafo de antes salta al principio del de después, y la que
+  // retrocede, al revés. Se hace en keydown, antes de que Chromium mueva el
+  // cursor: si se arreglara después (selectionchange llega un poco más tarde),
+  // una letra tecleada muy deprisa podría caer entre medias.
+  editor.addEventListener("keydown", (e) => {
+    if (componiendo || e.isComposing || e.defaultPrevented || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    const vertical = editor.classList.contains("vertical");
+    const avanza = vertical ? "ArrowDown" : "ArrowRight";
+    const retrocede = vertical ? "ArrowUp" : "ArrowLeft";
+    if (e.key !== avanza && e.key !== retrocede) return;
+    const salto = saltoJuntoAlCursor(e.key === retrocede);
+    if (!salto) return;
+    e.preventDefault();
+    cursorJuntoASalto(salto, e.key === avanza);
+  });
+
+  // Pone el cursor en el párrafo de después del salto (al principio) o en el
+  // de antes (al final), saltando otros saltos seguidos.
+  function cursorJuntoASalto(salto, adelante) {
+    let t = adelante ? salto.nextSibling : salto.previousSibling;
+    while (t && (esSalto(t) || (t.nodeType === Node.TEXT_NODE && !sinAnclas(t.data)))) {
+      t = adelante ? t.nextSibling : t.previousSibling;
+    }
+    if (!t) return false;  // no hay nada a ese lado
+    const linea = lineasDeNodos(editor).find((l) => l.includes(t));
+    if (linea) cursorEnBordeDeLinea(linea, !adelante);
+    return !!linea;
+  }
+
+  // Y si aun así acaba ahí (un clic, ↑ ↓ entre líneas), se coloca igual: si
+  // llega desde delante, al principio del párrafo de después; desde detrás,
+  // al final del de antes.
+  document.addEventListener("selectionchange", () => {
+    const sel = window.getSelection();
+    if (componiendo || !sel.rangeCount || !sel.isCollapsed) return;
+    const n = sel.focusNode, o = sel.focusOffset;
+    let salto = null, adelante = true;
+    if (n === editor) {
+      if (esSalto(editor.childNodes[o])) salto = editor.childNodes[o];
+      else if (esSalto(editor.childNodes[o - 1])) { salto = editor.childNodes[o - 1]; adelante = false; }
+    } else if (editor.contains(n)) {
+      salto = saltoDe(n);
+    }
+    if (salto) cursorJuntoASalto(salto, adelante);
+  });
+
+  // --- Marcas de formato (Fase 6g) ---
+  // Ver → Mostrar marcas de formato: ¶ al final de cada párrafo y el espacio
+  // de ancho completo (　) sombreado. Sin tocar el documento: el 　 con
+  // CSS.highlights (como el análisis gramatical) y los ¶ en una capa aparte
+  // (#marcas), colocados midiendo dónde acaba cada línea. Se recolocan tras
+  // cada cambio (una vez por fotograma), al cambiar el tamaño de la ventana o
+  // el zoom y al cargar las fuentes.
+  let marcasVisibles = false;
+  let marcasPedidas = 0;
+  const capaMarcas = document.getElementById("marcas");
+
+  function mostrarMarcas(visibles) {
+    marcasVisibles = !!visibles;
+    return pintarMarcas();
+  }
+
+  function pedirMarcas() {
+    if (!marcasVisibles || marcasPedidas) return;
+    marcasPedidas = requestAnimationFrame(() => { marcasPedidas = 0; pintarMarcas(); });
+  }
+  editor.addEventListener("input", pedirMarcas);
+  window.addEventListener("resize", pedirMarcas);
+  if (document.fonts) document.fonts.addEventListener("loadingdone", pedirMarcas);
+
+  // Dónde acaba una línea: el rectángulo de su última letra (o de su <br> si
+  // está vacía) y el tamaño de su letra. null si no hay nada que medir.
+  function finDeLinea(linea) {
+    const ls = letrasDeLinea(linea);
+    if (ls.length) {
+      const [n, k] = ls[ls.length - 1];
+      const r = document.createRange();
+      r.setStart(n, k);
+      r.setEnd(n, k + 1);
+      const rects = r.getClientRects();
+      const rect = rects[rects.length - 1];
+      return rect ? { rect: rect, vacia: false, el: n.parentElement } : null;
+    }
+    const br = esBloque(linea[0]) ? linea[0].querySelector("br") : linea.find((x) => x.nodeName === "BR");
+    if (!br) return null;
+    return { rect: br.getBoundingClientRect(), vacia: true, el: br.parentElement };
+  }
+
+  // Pinta (o borra) las marcas. Devuelve cuántos ¶ ha puesto.
+  function pintarMarcas() {
+    const raiz = document.documentElement.classList;
+    raiz.add("sin-zoom");  // se colocan en px del documento (zoom del modo página)
+    try { return pintarMarcasSinZoom(); } finally { raiz.remove("sin-zoom"); }
+  }
+  function pintarMarcasSinZoom() {
+    capaMarcas.replaceChildren();
+    const hay = analisisDisponible();
+    if (hay) CSS.highlights.delete("marca-espacio");
+    if (!marcasVisibles) return 0;
+    if (hay) {
+      const h = new Highlight();
+      for (const n of nodosTexto(editor)) {
+        for (let k = n.data.indexOf("　"); k !== -1; k = n.data.indexOf("　", k + 1)) {
+          const r = document.createRange();
+          r.setStart(n, k);
+          r.setEnd(n, k + 1);
+          h.add(r);
+        }
+      }
+      CSS.highlights.set("marca-espacio", h);
+    }
+    const origen = capaMarcas.getBoundingClientRect();
+    const vertical = editor.classList.contains("vertical");
+    const marcas = document.createDocumentFragment();
+    for (const linea of lineasDeNodos(editor)) {
+      if (esSalto(linea[0])) continue;
+      const fin = finDeLinea(linea);
+      if (!fin) continue;
+      const { rect } = fin;
+      const tamano = parseFloat(getComputedStyle(fin.el).fontSize) || 16;
+      const m = document.createElement("span");
+      m.textContent = "¶";
+      m.style.fontSize = tamano + "px";
+      if (vertical) {
+        // Debajo de la última letra, centrado en la columna.
+        m.style.left = (rect.left - origen.left) + "px";
+        m.style.width = Math.max(rect.width, tamano) + "px";
+        m.style.textAlign = "center";
+        m.style.lineHeight = "1";
+        m.style.top = ((fin.vacia ? rect.top : rect.bottom) - origen.top) + "px";
+      } else {
+        // Detrás de la última letra, a su altura.
+        m.style.left = ((fin.vacia ? rect.left : rect.right) - origen.left + 1) + "px";
+        m.style.top = (rect.top - origen.top) + "px";
+        m.style.lineHeight = rect.height + "px";
+      }
+      marcas.appendChild(m);
+    }
+    capaMarcas.appendChild(marcas);
+    return capaMarcas.childElementCount;
+  }
+
+  // --- Panel de navegación (Fase 6g) ---
+  // Los títulos del documento (estilos Título 1 y Título 2), con el número de
+  // su línea en lineasDeNodos para saltar a ellos.
+  const NIVELES_ESQUEMA = { titulo1: 1, titulo2: 2 };
+  // El texto de un título para el panel: sin lecturas ni anclas, en una línea
+  // y corto. Los espacios normales se juntan; el de ancho completo (　) se
+  // queda, que es parte del texto.
+  function textoDeTitulo(el) {
+    return sinAnclas(textoPlano(el)).replace(/[ \t\r\n\u00a0]+/g, " ").trim().slice(0, 80);
+  }
+  function esquema() {
+    const out = [];
+    lineasDeNodos(editor).forEach((linea, i) => {
+      const n = linea[0];
+      if (linea.length !== 1 || !esBloque(n)) return;
+      const nivel = NIVELES_ESQUEMA[claseEstilo(n)];
+      if (!nivel) return;
+      const texto = textoDeTitulo(n);
+      if (texto) out.push({ nivel: nivel, texto: texto, linea: i });
+    });
+    return out;
+  }
+
+  // Lleva el cursor al principio del título de la línea i y lo enseña arriba.
+  // Si el documento ha cambiado y en la línea i ya no está ese título, lo
+  // busca por su texto. Devuelve false si no lo encuentra.
+  function irATitulo(i, texto) {
+    const lineas = lineasDeNodos(editor);
+    const delTitulo = (l) => l && l.length === 1 && esBloque(l[0]) && NIVELES_ESQUEMA[claseEstilo(l[0])] &&
+      textoDeTitulo(l[0]) === texto;
+    let linea = delTitulo(lineas[i]) ? lineas[i] : lineas.find(delTitulo);
+    if (!linea) return false;
+    editor.focus();
+    cursorEnBordeDeLinea(linea, false);
+    linea[0].scrollIntoView({ block: "start", inline: "nearest" });
+    return true;
+  }
+
+  // --- Página (Fase 6g) ---
+  // Las medidas de la página fija de la v1 (A4 vertical, 15 mm). Las da
+  // Python (pagina.py, las mismas que usa el PDF); el modo página de la 6h
+  // calcula con ellas dónde empieza cada hoja (altoUtilPx: el alto nominal).
+  let PAGINA = { anchoMm: 210, altoMm: 297, margenMm: 15 };  // hasta que llegue la de Python
+  function configurarPagina(p) {
+    PAGINA = p;
+    const raiz = document.documentElement.style;
+    raiz.setProperty("--hoja-ancho", p.anchoMm + "mm");
+    raiz.setProperty("--hoja-alto", p.altoMm + "mm");
+    raiz.setProperty("--hoja-margen", p.margenMm + "mm");
+    raiz.setProperty("--util-ancho", (p.anchoMm - 2 * p.margenMm) + "mm");
+    invalidarPaginas();
+  }
+
+  // --- Modo página (Fase 6h) ---
+  // Ver → Modo página: hojas del tamaño real con su número, sin tocar el
+  // documento (el HTML guardado no lleva páginas). Es el enfoque B de la 6h.1
+  // (docs/INSTRUCCIONES_UI_UX.md, final de 10.5): se mide dónde cae cada línea
+  // y se reparten en hojas con las reglas de Chromium al imprimir, así el PDF
+  // sale con las mismas páginas. En el Chromium de PySide6 el alto útil que
+  // coincide con el PDF es el NOMINAL, calculado desde los mm:
+  //   ALTO_UTIL_PX = (297 - 2 * 15) * 96 / 25.4 = 1009,13 px
+  // (sin restar nada «por si acaso»: en A4 el nominal queda a 0,5 px del borde
+  // de abajo de la ventana que coincide). Tras actualizar PySide6 hay que
+  // repetir tests/prueba_paginas_qt.py.
+  //
+  // Cómo se ve sin tocar el DOM:
+  // - Las hojas, sus sombras y los números van en una capa detrás (#hojas).
+  // - El hueco entre hojas lo abren reglas CSS generadas (<style id="franjas"
+  //   media="screen">: al imprimir no existen). Si la hoja empieza con un
+  //   párrafo, relleno arriba de ese párrafo. Si empieza dentro de un párrafo,
+  //   una «franja»: un ::before flotante del ancho del texto cuya forma
+  //   (shape-outside) es solo una franja; la línea que la toca baja hasta
+  //   debajo y las demás no se mueven. Un párrafo puede llevar varias. El texto
+  //   suelto de la raíz (sin <div>) usa #editor::before.
+  // - Las reglas se cambian una a una (CSSOM) y solo las que cambian: reescribir
+  //   la hoja de estilo entera rehace el estilo de todo el documento (≈ 65 ms
+  //   con 130 páginas aunque no cambie nada; una regla, ≈ 0,5 ms).
+  //
+  // Cómo se mide con las reglas puestas: las líneas de cada párrafo se guardan
+  // en coordenadas del propio párrafo y sin empujes (cacheLineas); de un párrafo
+  // que no ha cambiado basta su caja, y lo que empujan sus reglas se resta (el
+  // relleno se lee; lo de las franjas es lo que ha crecido el párrafo). Un
+  // párrafo que ha cambiado (lo dice un MutationObserver) pierde antes sus
+  // reglas y se mide de nuevo. Se recalcula PAUSA_PAGINAS después del último
+  // cambio, nunca mientras el IME compone, y la vista no se mueve.
+  //
+  // Las reglas se atan al párrafo por su posición: :nth-child si está antes
+  // del cursor, :nth-last-child si está en él o detrás. Así Intro, pegar o
+  // borrar párrafos donde está el cursor no las mueve de párrafo.
+  const PX_POR_MM = 96 / 25.4;
+  const HUECO_HOJAS = 24;     // = --hueco-hojas
+  const PAUSA_PAGINAS = 300;  // ms tras el último cambio
+  const EPS_PAGINA = 1 / 64;  // unidad de maquetación de Chromium
+  let modoPaginaPedido = false;   // lo que dice el menú
+  let modoPaginaActivo = false;   // lo que se ve (en vertical, nunca)
+  let cacheLineas = new WeakMap(); // párrafo → sus líneas medidas, sin empujes
+  let reglasPagina = new Map();    // párrafo (o editor) → {base, clave, selectores}
+  let resultadoPaginas = null;    // el último reparto (para la barra de estado)
+  let temporizadorPaginas = 0;
+  let fotogramaPaginas = 0;
+  const capaHojas = document.getElementById("hojas");
+  const estiloFranjas = document.createElement("style");
+  estiloFranjas.id = "franjas";
+  estiloFranjas.media = "screen";
+  document.head.appendChild(estiloFranjas);
+
+  function medidasHoja() {
+    const p = PAGINA;
+    return {
+      alto: p.altoMm * PX_POR_MM,
+      margen: p.margenMm * PX_POR_MM,
+      util: (p.altoMm - 2 * p.margenMm) * PX_POR_MM,  // el alto nominal (arriba)
+    };
+  }
+
+  // Zoom de la vista en modo página (lo pone Python; en modo continuo es el de
+  // Qt). Ver el CSS: se amplía todo con transform y el texto no cambia.
+  let zoomPagina = 1;
+  function ponerZoomVista(z) {
+    const ancla = anclaDeVista();
+    zoomPagina = z;
+    aplicarZoomVista();
+    ajustarRecorte();
+    devolverVista(ancla);
+    pedirMarcas();
+    return zoomEfectivo();
+  }
+  function zoomEfectivo() {
+    return modoPaginaActivo ? zoomPagina : 1;
+  }
+  function aplicarZoomVista() {
+    const z = zoomEfectivo();
+    const raiz = document.documentElement;
+    raiz.style.setProperty("--zoom-vista", String(z));
+    raiz.classList.toggle("con-zoom", z !== 1);
+  }
+  // Con menos del 100 %, lo que sobra abajo (el cuerpo ocupa su alto sin escalar).
+  function ajustarRecorte() {
+    const z = zoomEfectivo();
+    const raiz = document.documentElement.style;
+    if (z < 1) raiz.setProperty("--recorte-zoom", (-(1 - z) * document.body.offsetHeight).toFixed(1) + "px");
+    else raiz.removeProperty("--recorte-zoom");
+  }
+
+  // Ver → Modo página (true) o continuo (false). Devuelve si se ve en modo
+  // página y cuántas hojas hay. En vertical se queda en continuo (la v1 del
+  // modo página es solo horizontal), pero se recuerda lo pedido.
+  function modoPagina(pedido) {
+    modoPaginaPedido = !!pedido;
+    return ajustarModoPagina();
+  }
+
+  function ajustarModoPagina() {
+    const activo = modoPaginaPedido && !editor.classList.contains("vertical");
+    const ancla = anclaDeVista();
+    modoPaginaActivo = activo;
+    document.documentElement.classList.toggle("modo-pagina", activo);
+    quitarTodasLasReglas();
+    capaHojas.replaceChildren();
+    resultadoPaginas = null;
+    cacheLineas = new WeakMap();
+    aplicarZoomVista();
+    if (activo) paginar(null);
+    ajustarRecorte();
+    devolverVista(ancla);
+    pedirMarcas();
+    return { activo: activo, paginas: resultadoPaginas ? resultadoPaginas.p0.length : 0 };
+  }
+
+  // Olvida todas las líneas medidas (cambió la letra, el zoom, la página…).
+  let invalidaciones = 0;  // cuántas veces se ha olvidado todo (para las pruebas)
+  function invalidarPaginas(pronto) {
+    invalidaciones++;
+    cacheLineas = new WeakMap();
+    pedirPaginas(!!pronto);
+  }
+
+  // Pide un recálculo: pronto = en el fotograma siguiente; si no, tras la pausa.
+  function pedirPaginas(pronto) {
+    if (!modoPaginaActivo) return;
+    if (pronto) {
+      clearTimeout(temporizadorPaginas);
+      temporizadorPaginas = 0;
+      if (!fotogramaPaginas) {
+        fotogramaPaginas = requestAnimationFrame(() => { fotogramaPaginas = 0; paginar(); });
+      }
+    } else if (!fotogramaPaginas) {
+      clearTimeout(temporizadorPaginas);
+      temporizadorPaginas = setTimeout(() => { temporizadorPaginas = 0; paginar(); }, PAUSA_PAGINAS);
+    }
+  }
+
+  // Qué párrafos han cambiado. Solo cuenta lo que mueve las líneas: el texto,
+  // los nodos y las clases o estilos (no el contenteditable que pone y quita
+  // insertarHTML en todos los <ruby>, que obligaría a medirlo todo).
+  new MutationObserver((registros) => {
+    if (!modoPaginaActivo) return;
+    for (const r of registros) {
+      if (r.target === editor) continue;  // párrafos que entran o salen: ya no tienen caché
+      let n = r.target;
+      while (n && n.parentNode !== editor) n = n.parentNode;
+      if (n && n.nodeType === Node.ELEMENT_NODE) cacheLineas.delete(n);
+    }
+    pedirPaginas(false);
+  }).observe(editor, {
+    childList: true, characterData: true, subtree: true,
+    attributes: true, attributeFilter: ["class", "style", "lang"],
+  });
+  editor.addEventListener("compositionend", () => pedirPaginas(false));
+  window.addEventListener("resize", () => invalidarPaginas());  // también el zoom
+  if (document.fonts) document.fonts.addEventListener("loadingdone", () => invalidarPaginas(true));
+
+  // Un punto de la vista que debe quedarse quieto al recolocar las hojas: el
+  // cursor si se ve; si no, el primer párrafo visible.
+  function anclaDeVista() {
+    const d = document.scrollingElement;
+    const ancla = { scroll: [d.scrollLeft, d.scrollTop], nodo: null, y: 0 };
+    const sel = window.getSelection();
+    if (sel.rangeCount && editor.contains(sel.focusNode)) {
+      // La letra de detrás del cursor (o la de delante): un cursor suelto en el
+      // borde entre dos líneas puede pintarse al final de una o al principio
+      // de la otra, y si la hoja cambia entre medias la vista saltaría.
+      const r = document.createRange();
+      const n = sel.focusNode, o = sel.focusOffset;
+      if (n.nodeType === Node.TEXT_NODE && o < n.length) { r.setStart(n, o); r.setEnd(n, o + 1); }
+      else if (n.nodeType === Node.TEXT_NODE && o > 0) { r.setStart(n, o - 1); r.setEnd(n, o); }
+      else r.setStart(n, o);
+      const rect = rectDe(r, sel.focusNode);
+      if (rect && rect.bottom > 0 && rect.top < window.innerHeight) {
+        ancla.nodo = r;
+        ancla.y = rect.top;
+        return ancla;
+      }
+    }
+    for (const n of editor.children) {
+      const rect = n.getBoundingClientRect();
+      if (rect.bottom > 0) {
+        ancla.nodo = n;
+        ancla.y = rect.top;
+        break;
+      }
+    }
+    return ancla;
+  }
+
+  function rectDe(rango, nodo) {
+    const rects = rango.getClientRects();
+    if (rects.length) return rects[0];
+    const el = nodo.nodeType === Node.TEXT_NODE ? nodo.parentElement : nodo;
+    return el ? el.getBoundingClientRect() : null;
+  }
+
+  function devolverVista(ancla) {
+    const d = document.scrollingElement;
+    [d.scrollLeft, d.scrollTop] = ancla.scroll;
+    if (!ancla.nodo) return;
+    const rect = ancla.nodo instanceof Range ? rectDe(ancla.nodo, ancla.nodo.startContainer)
+      : (ancla.nodo.isConnected ? ancla.nodo.getBoundingClientRect() : null);
+    if (rect) d.scrollTop += rect.top - ancla.y;
+  }
+
+  // Recalcula las páginas y las dibuja. ancla: el punto de la vista que no
+  // debe moverse (por defecto, el cursor o el primer párrafo visible; null:
+  // no tocar la vista).
+  function paginar(ancla) {
+    clearTimeout(temporizadorPaginas);
+    temporizadorPaginas = 0;
+    if (!modoPaginaActivo) return null;
+    if (componiendo) { pedirPaginas(false); return null; }
+    const t0 = performance.now();
+    if (ancla === undefined) ancla = anclaDeVista();
+    const t1 = performance.now();
+    const raiz = document.documentElement.classList;
+    raiz.add("sin-zoom");  // medir en px del documento (zoom del modo página)
+    let calc;
+    try {
+      calc = calcularPaginas();
+    } finally {
+      raiz.remove("sin-zoom");
+    }
+    const t2 = performance.now();
+    dibujarPaginas(calc);
+    ajustarRecorte();
+    const t3 = performance.now();
+    if (ancla) devolverVista(ancla);
+    pedirMarcas();
+    calc.ms = performance.now() - t0;
+    // Por partes (para las pruebas): la vista antes, medir y repartir, poner
+    // las reglas y las hojas, y la vista después (la maquetación con las reglas
+    // nuevas se paga aquí, al leer dónde ha quedado el cursor).
+    calc.partes = { ancla: t1 - t0, calcular: t2 - t1, dibujar: t3 - t2, vista: performance.now() - t3 };
+    resultadoPaginas = calc;
+    return calc;
+  }
+
+  // --- Las reglas generadas (una o dos por párrafo: relleno y franjas) ---
+
+  // (Una a una: las metidas con insertRule no están en el texto del <style>,
+  // así que vaciar su texto, si ya estaba vacío, no las quitaría.)
+  function quitarTodasLasReglas() {
+    const hoja = estiloFranjas.sheet;
+    while (hoja.cssRules.length) hoja.deleteRule(hoja.cssRules.length - 1);
+    reglasPagina = new Map();
+  }
+
+  function quitarReglas(el) {
+    const r = reglasPagina.get(el);
+    if (!r) return;
+    const hoja = estiloFranjas.sheet;
+    for (let i = hoja.cssRules.length - 1; i >= 0; i--) {
+      if (r.selectores.includes(hoja.cssRules[i].selectorText)) hoja.deleteRule(i);
+    }
+    reglasPagina.delete(el);
+  }
+
+  // Selector del párrafo el (sin pseudo): por su posición desde delante si
+  // está antes del cursor, desde detrás si no (ver arriba).
+  function selectorDe(el, cursor) {
+    const hijos = editor.children;
+    let i = 0;
+    while (hijos[i] !== el) i++;
+    return i < cursor ? `#editor > :nth-child(${i + 1})` : `#editor > :nth-last-child(${hijos.length - i})`;
+  }
+
+  // Índice (entre los hijos-elemento del editor) del párrafo del cursor.
+  function indiceCursor() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !editor.contains(sel.focusNode)) return 0;
+    let n = sel.focusNode === editor ? editor.childNodes[sel.focusOffset] || null : sel.focusNode;
+    while (n && n.parentNode !== editor) n = n.parentNode;
+    let i = 0;
+    for (let m = n ? n.previousSibling : editor.lastChild; m; m = m.previousSibling) {
+      if (m.nodeType === Node.ELEMENT_NODE) i++;
+    }
+    return i;
+  }
+
+  // Pone las reglas de el ({relleno, franjas}); si son las mismas que ya
+  // tiene, no hace nada (cambiarlas obliga a Chromium a maquetar el párrafo).
+  function ponerReglas(el, quiere, cursor) {
+    const fmt = (v) => v.toFixed(3);
+    const clave = (quiere.relleno === null ? "" : fmt(quiere.relleno)) + "|" +
+      quiere.franjas.map((f) => fmt(f.y) + "+" + fmt(f.alto)).join(",");
+    const antes = reglasPagina.get(el);
+    if (antes && antes.clave === clave) return;
+    const base = antes ? antes.base : (el === editor ? "#editor" : selectorDe(el, cursor));
+    quitarReglas(el);
+    const hoja = estiloFranjas.sheet;
+    const selectores = [];
+    const meter = (selector, cuerpo) => {
+      const i = hoja.insertRule(`${selector} { ${cuerpo} }`, hoja.cssRules.length);
+      selectores.push(hoja.cssRules[i].selectorText);
+    };
+    if (quiere.relleno !== null) meter(base, `padding-block-start: ${fmt(quiere.relleno)}px !important;`);
+    if (quiere.franjas.length) meter(base + "::before", reglaFranjas(quiere.franjas));
+    reglasPagina.set(el, { base: base, clave: clave, selectores: selectores, empujeRelleno: quiere.empujeRelleno,
+                           empujeFranjas: quiere.franjas.reduce((s, f) => s + f.alto, 0) });
+  }
+
+  // Un ::before flotante del ancho del texto cuya forma son solo las franjas
+  // (cada una de y a y + alto). La franja empieza medio píxel por debajo de la
+  // línea que empieza hoja: la de antes no la toca y esa sí, y baja entera
+  // hasta debajo de la franja. Lo que no es franja no aparta el texto. Sin
+  // pointer-events: un clic en el hueco va a la línea más cercana (con ellos,
+  // al principio del párrafo).
+  function reglaFranjas(lista) {
+    const px = (v) => v.toFixed(3) + "px";
+    const puntos = [];
+    for (const f of lista) {
+      puntos.push(`0 ${px(f.y + 0.5)}`, `100% ${px(f.y + 0.5)}`, `100% ${px(f.y + f.alto)}`, `0 ${px(f.y + f.alto)}`);
+    }
+    const ultima = lista[lista.length - 1];
+    return `content: ""; float: left; inline-size: 100%; block-size: ${px(ultima.y + ultima.alto)}; ` +
+      `pointer-events: none; shape-outside: polygon(${puntos.join(", ")});`;
+  }
+
+  // --- Medir ---
+
+  // Las «unidades» del flujo: cada párrafo (<div>/<p>) y cada grupo de texto
+  // suelto entre párrafos (para Chromium es un bloque anónimo).
+  function unidadesDelFlujo() {
+    const out = [];
+    let suelta = null;
+    for (const n of Array.from(editor.childNodes)) {
+      if (BLOQUES.has(n.nodeName)) {
+        out.push({ el: n });
+        suelta = null;
+      } else if (n.nodeType === Node.TEXT_NODE || n.nodeType === Node.ELEMENT_NODE) {
+        if (!suelta) { suelta = { el: null, nodos: [] }; out.push(suelta); }
+        suelta.nodos.push(n);
+      }
+    }
+    return out;
+  }
+
+  // Trozos de texto de las raíces dadas, uno por línea y nodo: búsqueda
+  // binaria de la última letra que sigue en la línea de la primera (6h.1).
+  // Los <br> cuentan como un trozo vacío (una línea vacía no tiene letras).
+  function trozosDe(raices) {
+    const rango = document.createRange();
+    const trozos = [];
+    const rectLetra = (nodo, i) => {
+      rango.setStart(nodo, i);
+      rango.setEnd(nodo, i + 1);
+      return rango.getBoundingClientRect();
+    };
+    const deTexto = (nodo) => {
+      const n = nodo.length;
+      let i = 0;
+      while (i < n) {
+        const r0 = rectLetra(nodo, i);
+        let lo = i, hi = n - 1;
+        while (lo < hi) {
+          const m = (lo + hi + 1) >> 1;
+          if (rectLetra(nodo, m).top < r0.bottom - 1) lo = m; else hi = m - 1;
+        }
+        rango.setStart(nodo, i);
+        rango.setEnd(nodo, lo + 1);
+        const r = rango.getBoundingClientRect();
+        trozos.push({ texto: nodo.data.slice(i, lo + 1), arriba: r.top, abajo: r.bottom, nodo: nodo, ini: i });
+        i = lo + 1;
+      }
+    };
+    const deBr = (br) => {
+      const r = br.getBoundingClientRect();
+      if (r.height > 0) trozos.push({ texto: "", arriba: r.top, abajo: r.bottom, nodo: br, ini: 0 });
+    };
+    for (const raiz of raices) {
+      if (raiz.nodeType === Node.TEXT_NODE) { deTexto(raiz); continue; }
+      if (raiz.nodeName === "BR") { deBr(raiz); continue; }
+      const paseo = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+        acceptNode: (n) => {
+          if (n.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+          if (n.nodeName === "RT" || n.nodeName === "RP") return NodeFilter.FILTER_REJECT;
+          return n.nodeName === "BR" ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        },
+      });
+      for (let n; (n = paseo.nextNode());) {
+        if (n.nodeType === Node.TEXT_NODE) deTexto(n); else deBr(n);
+      }
+    }
+    return trozos;
+  }
+
+  // Líneas de una unidad entre T y B (arriba y abajo de su contenido), en
+  // coordenadas de la propia unidad (0 = T). Como en la 6h.1: los trozos de
+  // una misma línea se juntan; entre dos líneas el límite va a medio camino,
+  // y si todas miden casi lo mismo se reparte el alto a partes iguales, que
+  // es exacto (a medio camino falla por medio píxel).
+  function lineasLocales(raices, T, B) {
+    const grupos = [];
+    for (const t of trozosDe(raices)) {
+      const g = grupos[grupos.length - 1];
+      if (g && (t.arriba + t.abajo) / 2 < g.abajo) {
+        g.texto += t.texto;
+        g.arriba = Math.min(g.arriba, t.arriba);
+        g.abajo = Math.max(g.abajo, t.abajo);
+      } else {
+        grupos.push({ ...t });
+      }
+    }
+    if (!grupos.length) return B - T > 0.5 ? [{ a: 0, b: B - T, texto: "", nodo: null, ini: 0 }] : [];
+    const ls = grupos.map((g, i) => ({
+      texto: g.texto, nodo: g.nodo, ini: g.ini,
+      a: (i ? (grupos[i - 1].abajo + g.arriba) / 2 : T) - T,
+      b: (i + 1 < grupos.length ? (g.abajo + grupos[i + 1].arriba) / 2 : B) - T,
+    }));
+    const alto = (B - T) / ls.length;
+    if (ls.every((l) => Math.abs(l.b - l.a - alto) < 2)) {
+      ls.forEach((l, i) => { l.a = i * alto; l.b = (i + 1) * alto; });
+    }
+    return ls;
+  }
+
+  // Caja del contenido de un párrafo (T y B, en px de la ventana) y lo que
+  // tiene encima de él dentro de su caja (borde y relleno propios).
+  // Lo que es suyo y no cambia mientras no cambie el párrafo: borde y relleno
+  // de arriba (sin el del modo página) y de abajo. Se guarda en la caché: leer
+  // el estilo calculado de cientos de párrafos en cada recálculo cuesta.
+  function bordesDe(el, empujeRelleno) {
+    const s = getComputedStyle(el);
+    return {
+      relleno: (parseFloat(s.paddingTop) || 0) - empujeRelleno,
+      bordeArriba: parseFloat(s.borderTopWidth) || 0,
+      abajo: (parseFloat(s.borderBottomWidth) || 0) + (parseFloat(s.paddingBottom) || 0),
+    };
+  }
+
+  // Todas las líneas del documento (en px desde arriba del editor y sin
+  // empujes) y el reparto en páginas: {lineas, paginas (índice de la primera
+  // línea de cada hoja), p0 (dónde empieza el texto de cada hoja), unidades}.
+  function calcularPaginas(repetir) {
+    // Fuera las reglas que ya no valen: las del texto suelto (nunca se guarda),
+    // las de los párrafos que han cambiado o se han ido, y las que ahora caen
+    // en otro párrafo (cambió el número de párrafos lejos del cursor).
+    for (const [el, r] of Array.from(reglasPagina)) {
+      if (el === editor || !el.isConnected || el.parentNode !== editor || !cacheLineas.has(el) ||
+          !el.matches(r.base)) quitarReglas(el);
+    }
+    const caja = editor.getBoundingClientRect();
+    const origen = caja.top;
+    const unidades = unidadesDelFlujo();
+    const est = getComputedStyle(editor);
+    const reglasRaiz = { huerfanas: parseInt(est.orphans) || 1, viudas: parseInt(est.widows) || 1 };
+
+    // Párrafos: caja medida y, restando lo que empujan las reglas de encima y
+    // las suyas, la caja sin empujes (T y B, desde arriba del editor).
+    let empujado = 0;
+    let medidos = 0;  // párrafos que se han tenido que medir (no estaban en la caché)
+    const dudosos = [];
+    for (const u of unidades) {
+      u.empujado = empujado;  // lo que empujan las reglas de encima
+      if (!u.el) continue;
+      const r = reglasPagina.get(u.el);
+      const relleno = r ? r.empujeRelleno : 0;
+      let d = cacheLineas.get(u.el);
+      const b = (d && d.bordes) || bordesDe(u.el, relleno);
+      const caja = u.el.getBoundingClientRect();
+      const c = { T: caja.top + b.bordeArriba + b.relleno + relleno, B: caja.bottom - b.abajo };
+      u.relleno = b.relleno;  // el suyo, sin el del modo página
+      u.bordeArriba = b.bordeArriba;
+      u.abajo = b.abajo;
+      u.T = c.T - origen - empujado - relleno;
+      if (r) {
+        // Lo que empujan sus franjas es lo que ha crecido (las líneas, sin
+        // empujes, están guardadas: si tiene reglas, no ha cambiado).
+        const franjas = (c.B - c.T) - d.alto;
+        if (Math.abs(franjas - r.empujeFranjas) > 0.5) dudosos.push(u.el);
+        u.B = c.B - origen - empujado - relleno - franjas;
+        empujado += relleno + franjas;
+      } else {
+        u.B = c.B - origen - empujado;
+        if (!esSalto(u.el) && (!d || Math.abs(d.alto - (c.B - c.T)) > 0.5)) {
+          const s = getComputedStyle(u.el);
+          d = {
+            alto: c.B - c.T,
+            lineas: lineasLocales([u.el], c.T, c.B),
+            margen: parseFloat(s.marginTop) || 0,
+            margenAbajo: parseFloat(s.marginBottom) || 0,
+            huerfanas: parseInt(s.orphans) || 1,
+            viudas: parseInt(s.widows) || 1,
+            bordes: b,
+          };
+          cacheLineas.set(u.el, d);
+          medidos++;
+        }
+      }
+      u.datos = d;
+    }
+    // Un párrafo con franjas que no ha crecido lo que debía (una franja que no
+    // cae en el borde de una línea): se mide otra vez sin sus reglas.
+    if (dudosos.length && !repetir) {
+      for (const el of dudosos) { quitarReglas(el); cacheLineas.delete(el); }
+      return calcularPaginas(true);
+    }
+
+    const lineas = [];
+    let forzado = false;
+    unidades.forEach((u, iu) => {
+      if (u.el && esSalto(u.el)) { forzado = true; return; }
+      let ls, margen = 0, reglas = reglasRaiz;
+      if (u.el) {
+        ls = u.datos.lineas;
+        margen = u.datos.margen;
+        reglas = u.datos;
+      } else {
+        // Texto suelto (no tiene reglas: se acaban de quitar): de debajo del
+        // párrafo de antes (y su margen) a encima del de después (y el suyo);
+        // sin vecinos, los bordes del editor. Se mide donde está ahora.
+        const antes = unidades[iu - 1], despues = unidades[iu + 1];
+        const m = (x) => (x && x.datos ? x.datos : { margen: 0, margenAbajo: 0 });
+        const T = antes ? antes.B + antes.abajo + m(antes).margenAbajo : 0;
+        const B = despues ? despues.T - despues.relleno - despues.bordeArriba - m(despues).margen
+          : caja.bottom - origen - empujado;
+        // En px de la ventana para medir: lo de encima está empujado lo mismo
+        // que el párrafo de antes (el texto suelto no lleva reglas).
+        const desplaza = origen + u.empujado;
+        u.T = T;
+        u.B = B;
+        ls = lineasLocales(u.nodos, T + desplaza, B + desplaza);
+      }
+      ls.forEach((l, i) => lineas.push({
+        texto: l.texto, nodo: l.nodo, ini: l.ini, bloque: iu, i: i, n: ls.length,
+        arriba: u.T + l.a, abajo: u.T + l.b,
+        forzado: forzado && i === 0, margen: i === 0 ? margen : 0,
+        huerfanas: reglas.huerfanas, viudas: reglas.viudas,
+      }));
+      forzado = false;
+    });
+
+    // Reparto en páginas (6h.1, reglas de 10.5): tras un salto natural la
+    // hoja empieza arriba de la caja de línea (se pierde el margen de antes
+    // del párrafo); en la primera hoja y tras un salto manual se conserva.
+    // Huérfanas primero; las viudas, solo si no dejan una huérfana.
+    const alto = medidasHoja().util;
+    const paginas = [], p0 = [];
+    let inicio = null;
+    for (let k = 0; k < lineas.length; k++) {
+      const l = lineas[k];
+      if (inicio === null || l.forzado) {
+        inicio = l.arriba - l.margen;
+        paginas.push(k);
+        p0.push(inicio);
+      } else if (l.abajo - inicio > alto + EPS_PAGINA) {
+        const primera = k - l.i;
+        let quedan = l.i;
+        if (quedan > 0) {
+          if (quedan < l.huerfanas) quedan = 0;
+          else if (l.n - quedan < l.viudas && l.n - l.viudas >= l.huerfanas) quedan = l.n - l.viudas;
+          if (quedan === 0 && paginas[paginas.length - 1] === primera) quedan = l.i;
+        }
+        k = primera + quedan;
+        inicio = lineas[k].arriba;
+        paginas.push(k);
+        p0.push(inicio);
+      }
+    }
+    if (!p0.length) p0.push(0);  // documento vacío: una hoja
+    // Dónde está la capa de las hojas respecto al editor (no la mueven las reglas).
+    const desde = origen - capaHojas.getBoundingClientRect().top;
+    return { lineas: lineas, paginas: paginas, p0: p0, unidades: unidades, desde: desde, medidos: medidos };
+  }
+
+  // Las reglas que abren el hueco entre hojas y la capa con las hojas.
+  // Hoja k: su texto empieza en p0[k] (sin empujes) y debe quedar k hojas y k
+  // huecos por debajo del de la primera; lo que falta es lo que se empuja la
+  // línea que la empieza. Una línea empujada por una franja cae en el píxel
+  // entero siguiente al final de la franja (medido en Chromium), así que la
+  // franja acaba en un píxel entero y el empuje es el que sale; el redondeo
+  // (menos de 1 px) lo absorbe el hueco y no se acumula: cada hoja se coloca
+  // respecto a la primera.
+  function dibujarPaginas(calc) {
+    const hoja = medidasHoja();
+    const { lineas, paginas, p0, unidades } = calc;
+    const quiere = new Map();  // párrafo (o editor) → {relleno, empujeRelleno, franjas}
+    const acumulado = [0];     // empuje total hasta la hoja k (incluida)
+    for (let k = 1; k < p0.length; k++) {
+      const objetivo = p0[0] + k * (hoja.alto + HUECO_HOJAS);
+      let empuje = Math.max(0, objetivo - (p0[k] + acumulado[k - 1]));
+      const l = lineas[paginas[k]];
+      const u = unidades[l.bloque];
+      const el = u.el || editor;
+      if (!quiere.has(el)) quiere.set(el, { relleno: null, empujeRelleno: 0, franjas: [] });
+      const q = quiere.get(el);
+      if (u.el && l.i === 0) {
+        // Hoja que empieza con un párrafo: relleno arriba (no una franja: si la
+        // línea empieza por el ancla invisible de un <ruby>, el ancla, que no
+        // ocupa nada, «cabe» junto a la franja y se quedaría arriba sola).
+        q.relleno = u.relleno + empuje;
+        q.empujeRelleno = empuje;
+      } else {
+        // El ::before de un párrafo empieza arriba de su contenido y lo mueven
+        // las franjas de antes del mismo párrafo; el de #editor (texto suelto),
+        // arriba del editor y lo mueven todos los empujes de antes.
+        const y = u.el
+          ? (l.arriba - u.T) + q.franjas.reduce((s, f) => s + f.alto, 0)
+          : l.arriba + acumulado[k - 1];
+        empuje = Math.ceil(y + empuje - 1e-6) - y;
+        q.franjas.push({ y: y, alto: empuje });
+      }
+      acumulado.push(acumulado[k - 1] + empuje);
+    }
+    const t0 = performance.now();
+    for (const el of Array.from(reglasPagina.keys())) if (!quiere.has(el)) quitarReglas(el);
+    const t1 = performance.now();
+    const cursor = indiceCursor();
+    const t2 = performance.now();
+    for (const [el, q] of quiere) ponerReglas(el, q, cursor);
+    const t3 = performance.now();
+
+    // Las hojas: arriba de la hoja k = donde empieza su texto (con los
+    // empujes) menos el margen de la página. Se aprovechan las que ya hay y
+    // solo se cambia lo que cambia (rehacerlas todas obliga a maquetar la capa).
+    const hojas = capaHojas.children;
+    let fin = capaHojas.querySelector(".fin");
+    if (!fin) {  // deja ver el hueco tras la última hoja
+      fin = document.createElement("div");
+      fin.className = "fin";
+      capaHojas.appendChild(fin);
+    }
+    while (hojas.length - 1 > p0.length) fin.previousElementSibling.remove();
+    while (hojas.length - 1 < p0.length) {
+      const div = document.createElement("div");
+      div.className = "hoja";
+      capaHojas.insertBefore(div, fin);
+    }
+    let fondo = 0;
+    for (let k = 0; k < p0.length; k++) {
+      const div = hojas[k];
+      const arriba = calc.desde + p0[k] + acumulado[k] - hoja.margen;
+      const top = arriba.toFixed(3) + "px";
+      if (div.style.top !== top) div.style.top = top;
+      const numero = textoNumeroPagina(k);
+      const clase = "numero " + NUMERACION.posicion.replace("-", " ");
+      const s = div.firstElementChild;
+      if (!numero) {
+        if (s) s.remove();
+      } else if (!s) {
+        const n = document.createElement("span");
+        n.className = clase;
+        n.textContent = numero;
+        div.appendChild(n);
+      } else {
+        if (s.className !== clase) s.className = clase;
+        if (s.textContent !== numero) s.textContent = numero;
+      }
+      fondo = arriba + hoja.alto;
+    }
+    const top = fondo.toFixed(3) + "px";
+    if (fin.style.top !== top) fin.style.top = top;
+    calc.partesDibujar = { quitar: t1 - t0, cursor: t2 - t1, reglas: t3 - t2, hojas: performance.now() - t3 };
+    calc.acumulado = acumulado;
+  }
+
+  // --- Numeración (la llena la 6h.3 con los datos del documento) ---
+  // posicion: abajo-centro, abajo-derecha, abajo-izquierda, arriba-centro o
+  // arriba-derecha; formato: arabe (1), ancho (１) o kanji (一, como
+  // japanese-informal); inicio: el número de la primera hoja; primera: si la
+  // primera hoja lleva número; prefijo y sufijo: texto alrededor.
+  let NUMERACION = { activa: false, posicion: "abajo-centro", formato: "arabe", inicio: 1,
+                     primera: true, prefijo: "", sufijo: "" };
+  function configurarNumeracion(n) {
+    NUMERACION = Object.assign({}, NUMERACION, n || {});
+    if (modoPaginaActivo && resultadoPaginas) dibujarPaginas(resultadoPaginas);
+  }
+
+  function textoNumeroPagina(k) {
+    const n = NUMERACION;
+    if (!n.activa || (k === 0 && !n.primera)) return "";
+    return n.prefijo + numeroConFormato(n.inicio + k, n.formato) + n.sufijo;
+  }
+
+  function numeroConFormato(v, formato) {
+    if (formato === "ancho") return String(v).replace(/[0-9]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xFEE0));
+    if (formato === "kanji") return numeroKanji(v);
+    return String(v);
+  }
+
+  // Como counter(page, japanese-informal): 一 … 十 十一 … 二十 … 百 … 千 (sin
+  // 一 delante de 十, 百 y 千), hasta 9999; más allá, en cifras.
+  function numeroKanji(v) {
+    if (v <= 0 || v > 9999) return String(v);
+    const D = "〇一二三四五六七八九";
+    let s = "";
+    for (const [valor, signo] of [[1000, "千"], [100, "百"], [10, "十"]]) {
+      const c = Math.floor(v / valor) % 10;
+      if (c) s += (c > 1 ? D[c] : "") + signo;
+    }
+    return s + (v % 10 ? D[v % 10] : "");
+  }
+
+  // Lo que necesita Python (barra de estado, Ir a página, Estadísticas).
+  function infoPaginas() {
+    return { activo: modoPaginaActivo, paginas: resultadoPaginas ? resultadoPaginas.p0.length : 0,
+             ms: resultadoPaginas ? resultadoPaginas.ms : 0 };
+  }
+
+  // --- Recuento y estadísticas (Fase 6f) ---
+  // El HTML de la selección, sin tocarla (a diferencia de htmlSeleccion, que
+  // sin selección selecciona todo). Las palabras con furigana entran enteras.
+  function htmlDeLaSeleccion() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || sel.isCollapsed) return "";
+    const r = sel.getRangeAt(0);
+    if (!editor.contains(r.commonAncestorContainer)) return "";
+    const div = document.createElement("div");
+    div.appendChild(expandirARubies(r).cloneContents());
+    return sinAnclas(div.innerHTML);
+  }
+
+  // Lo que necesita Python para el recuento de la barra de estado y para
+  // Estadísticas (export.estadisticas): el documento y la selección.
+  function datosEstadisticas() {
+    return { documento: htmlActual(), seleccion: htmlDeLaSeleccion() };
+  }
+
+  // HTML del documento para guardar.
+  function htmlDocumento() {
+    limpiarRubies();
+    return sinAnclas(editor.innerHTML);
+  }
+
+  editor.focus();
+</script>
+</body>
+</html>

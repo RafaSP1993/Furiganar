@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.idea/
+.vscode/
+tests/datos/lecturas_informe.txt
+tests/datos/rendimiento.txt
+ml/datos/
+tests/datos/modelo_comparacion.tsv
+tests/datos/modelo_informe.txt
+tests/datos/modelo_cambios.txt
+
+# Respaldos de antes de cada fase (con Git ya no hacen falta)
+respaldos/
+
+# Pruebas sueltas en la raíz
+/test*.html
+/test*.pdf
+/prueba_tema_oscuro*.pdf
+
+# PDF que generan las pruebas de Qt (se rehacen al ejecutarlas)
+tests/datos/*.pdf

@@ -1,0 +1,587 @@
+"""Fase 6h: modo página en el editor (Playwright + Chrome, sin Qt).
+
+Lo que se comprueba (tarea 2, modo página en pantalla):
+
+1. El cálculo de la app da las mismas páginas que el script del estudio
+   (`JS_PAGINAS` de `prueba_paginas.py`) en los seis textos, y que el PDF de
+   Chrome en A4 con 15 mm (en Chrome el alto nominal coincide en A4; en Qt lo
+   comprueba `prueba_6h_qt.py`).
+2. Lo que se ve: cada línea cae dentro de la caja de texto de su hoja, las
+   hojas están separadas por el hueco, el texto suelto y los párrafos que
+   cruzan varias hojas también.
+3. El documento no cambia: el HTML es el mismo, al volver al modo continuo todo
+   está donde estaba, y el PDF sale igual con el modo página que sin él.
+4. Escribir: tras la pausa, el cálculo por partes (con la caché) da lo mismo que
+   uno entero; con letras, Intro, Retroceso, pegar, Ctrl+Z, Ctrl+Y, el IME
+   (simulado con CDP), en un párrafo que empieza hoja y en uno que la cruza.
+   La pausa (no se recalcula en cada tecla ni mientras se compone).
+5. Clic en el hueco, flechas entre hojas, marcas de formato, furigana al 60 %,
+   vertical (vuelve a continuo y recuerda el modo).
+6. Tiempos con un texto de más de 100 páginas.
+
+Carga `editor.html` a pelo en Chrome (sin Qt). Lo de Qt (menú, botón,
+QSettings, el PDF de printToPdf, el zoom) lo prueba `tests/prueba_6h_qt.py` en
+el PC, que usa de aquí `JS_VISTA` (por eso Playwright se importa en `main`).
+
+Uso:  python tests/prueba_6h.py [ruta/editor.html]
+Sale con 0 si todo está bien, con 1 si alguna comprobación falla.
+"""
+import pathlib
+import random
+import sys
+
+RAIZ = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / "src"))
+sys.path.insert(0, str(RAIZ / "tests"))
+
+import prueba_paginas as pp  # noqa: E402  (textos, script del estudio y comparación)
+
+from furiedit import conversion, pagina  # noqa: E402
+from furiedit.document import DATOS_POR_DEFECTO, css_de_datos  # noqa: E402
+
+POR_DEFECTO = RAIZ / "src/furiedit/ui/editor.html"
+CHROME = "/usr/bin/google-chrome"  # en Windows no existe: se usa el Chrome instalado
+ALTO_NOMINAL = (297 - 2 * 15) * 96 / 25.4
+RESULTADOS = []
+
+
+def anota(nombre, ok, detalle=""):
+    RESULTADOS.append((nombre, ok))
+    print(("  OK    " if ok else "  FALLO ") + nombre + (f" — {detalle}" if detalle else ""))
+
+
+def preparar(page, html, datos=None, modo=True):
+    """El documento html con los datos dados, y el modo página puesto."""
+    page.evaluate(
+        """([html, css, tablas, pag]) => {
+            modoPagina(false);
+            mostrarMarcas(false);
+            aplicarVista(false);
+            editor.innerHTML = html;
+            anclarRubies();
+            aplicarCSSDatos(css);
+            tablasBusqueda(tablas);
+            aplicarTema('claro');
+            configurarPagina(pag);
+            document.scrollingElement.scrollTop = 0;
+            editor.focus();
+        }""",
+        [html, css_de_datos(datos or DATOS_POR_DEFECTO), conversion.tablas_busqueda(), pagina.para_editor()],
+    )
+    page.evaluate("() => document.fonts.ready")
+    if modo:
+        page.evaluate("() => modoPagina(true)")
+
+
+def esperar(page):
+    """Espera a que pase la pausa y se haya recalculado."""
+    page.wait_for_timeout(420)
+    page.wait_for_function("() => !temporizadorPaginas && !fotogramaPaginas")
+
+
+def calculo(page):
+    """El último reparto, en la forma de JS_PAGINAS (para pp.comparar)."""
+    return page.evaluate("""() => {
+        const c = resultadoPaginas;
+        return {paginas: c.paginas, p0: c.p0, ms: c.ms,
+                lineas: c.lineas.map((l) => ({texto: l.texto, bloque: l.bloque}))};
+    }""")
+
+
+def igual_que_entero(page):
+    """¿El reparto actual es el mismo que uno hecho desde cero?"""
+    return page.evaluate("""() => {
+        const a = resultadoPaginas;
+        const pa = a.paginas.slice(), p0a = a.p0.slice();
+        invalidarPaginas(); const b = paginar();
+        const igual = pa.length === b.paginas.length && pa.every((x, i) => x === b.paginas[i]) &&
+          p0a.every((x, i) => Math.abs(x - b.p0[i]) < 0.02);
+        return {igual, antes: pa.length, despues: b.paginas.length,
+                peor: Math.max(0, ...p0a.map((x, i) => Math.abs(x - (b.p0[i] ?? 1e9))))};
+    }""")
+
+
+# Lo que se ve: ¿cae cada línea en la caja de texto de su hoja? ¿Están las hojas
+# separadas por el hueco? (Cada línea se mide por su primera letra, o su <br>.)
+JS_VISTA = """() => {
+  // Con zoom (modo página) las cajas de la pantalla están ampliadas.
+  const c = resultadoPaginas, z = zoomEfectivo(), m0 = medidasHoja();
+  const m = {margen: m0.margen * z, util: m0.util * z};
+  const hojas = [...document.querySelectorAll('#hojas .hoja')].map((h) => h.getBoundingClientRect());
+  const inicio = c.paginas.concat([c.lineas.length]);
+  let malas = 0, peor = 0, ejemplo = '';
+  for (let k = 0; k < c.paginas.length; k++) {
+    const arriba = hojas[k].top + m.margen, abajo = arriba + m.util;
+    for (let j = inicio[k]; j < inicio[k + 1]; j++) {
+      const l = c.lineas[j];
+      if (!l.nodo) continue;
+      let r;
+      if (l.nodo.nodeName === 'BR') r = l.nodo.getBoundingClientRect();
+      else { const g = document.createRange(); g.setStart(l.nodo, l.ini); g.setEnd(l.nodo, l.ini + 1); r = g.getBoundingClientRect(); }
+      const fuera = Math.max(arriba - r.top, r.bottom - abajo);
+      if (fuera > 0.5) { malas++; if (fuera > peor) { peor = fuera; ejemplo = `hoja ${k + 1}, «${l.texto.slice(0, 8)}»`; } }
+    }
+  }
+  const huecos = hojas.slice(1).map((h, k) => h.top - hojas[k].bottom);
+  return {hojas: hojas.length, calculadas: c.p0.length, malas, peor, ejemplo,
+          huecos: huecos.every((h) => Math.abs(h - HUECO_HOJAS * z) < 1.01 * z),
+          primera: hojas.length ? hojas[0].top + document.scrollingElement.scrollTop : null};
+}"""
+
+
+def vista_bien(page, que):
+    v = page.evaluate(JS_VISTA)
+    anota(f"{que}: cada línea en la caja de su hoja, hojas separadas por el hueco",
+          v["malas"] == 0 and v["huecos"] and v["hojas"] == v["calculadas"],
+          f"{v['hojas']} hojas, {v['malas']} líneas fuera (peor {v['peor']:.1f} px, {v['ejemplo']})")
+    return v
+
+
+def html_doc(page):
+    return page.evaluate("() => sinAnclas(editor.innerHTML)")
+
+
+# ---------------------------------------------------------------------------
+
+
+def prueba_calculo(page, nav, url):
+    print("\n== 1. El cálculo, el del estudio y el PDF de Chrome (A4, 15 mm) ==")
+    for nombre, html in pp.textos().items():
+        preparar(page, html)
+        app = calculo(page)
+        ref_pagina = nav.new_page(viewport={"width": 1100, "height": 800})
+        pp.preparar(ref_pagina, url, html, 210, 15)
+        ref = ref_pagina.evaluate(pp.JS_PAGINAS, [ALTO_NOMINAL, False])
+        ref_pagina.close()
+        anota(f"{nombre}: las mismas páginas que el script del estudio",
+              app["paginas"] == ref["paginas"], f"{len(app['paginas'])} y {len(ref['paginas'])}")
+        page.evaluate("() => editor.classList.add('sin-furigana')")  # el PDF, sin lecturas: solo el texto base
+        textos = pp.textos_de_pdf(pp.pdf_de(page, 210, 297, 15))
+        page.evaluate("() => editor.classList.remove('sin-furigana')")
+        r = pp.comparar(app, textos)
+        anota(f"{nombre}: las mismas páginas que el PDF de Chrome (con el modo página puesto)",
+              r["coincide"] and r["integro"], f"{r['paginas_calc']}/{r['paginas_pdf']}, desvío {r['desvio_max']}")
+        vista_bien(page, nombre)
+
+
+def prueba_documento(page):
+    print("\n== 2. El documento no cambia ==")
+    html = pp.textos()["con títulos"] + pp.textos()["con furigana"]
+    preparar(page, html, modo=False)
+    antes = page.evaluate("""() => ({html: editor.innerHTML, doc: htmlDocumento(),
+        caja: JSON.stringify(editor.getBoundingClientRect()),
+        ultima: editor.lastElementChild.getBoundingClientRect().top})""")
+    pdf_continuo = pp.textos_de_pdf(pp.pdf_de(page, 210, 297, 15))
+    page.evaluate("() => modoPagina(true)")
+    en_pagina = page.evaluate("() => ({html: editor.innerHTML, doc: htmlDocumento()})")
+    anota("con el modo página el HTML del editor y el que se guarda son los mismos",
+          en_pagina["html"] == antes["html"] and en_pagina["doc"] == antes["doc"])
+    anota("el HTML guardado no lleva nada de las páginas",
+          not any(x in en_pagina["doc"] for x in ("hoja", "franja", "modo-pagina", "padding")))
+    pdf_pagina = pp.textos_de_pdf(pp.pdf_de(page, 210, 297, 15))
+    anota("el PDF sale igual con el modo página que sin él (las reglas son solo de pantalla)",
+          pdf_pagina == pdf_continuo, f"{len(pdf_pagina)} y {len(pdf_continuo)} páginas")
+    hay = page.evaluate("() => estiloFranjas.sheet.cssRules.length")
+    anota("hay reglas de franjas y relleno mientras se ve en modo página", hay > 0, f"{hay} reglas")
+    page.evaluate("() => modoPagina(false)")
+    despues = page.evaluate("""() => ({html: editor.innerHTML,
+        caja: JSON.stringify(editor.getBoundingClientRect()),
+        ultima: editor.lastElementChild.getBoundingClientRect().top,
+        reglas: estiloFranjas.sheet.cssRules.length, hojas: document.querySelectorAll('#hojas *').length,
+        clase: document.documentElement.classList.contains('modo-pagina')})""")
+    anota("al volver al modo continuo todo está donde estaba (caja del editor y último párrafo)",
+          despues["caja"] == antes["caja"] and abs(despues["ultima"] - antes["ultima"]) < 0.01)
+    anota("al volver al modo continuo no queda ninguna regla ni hoja",
+          despues["reglas"] == 0 and despues["hojas"] == 0 and not despues["clase"]
+          and despues["html"] == antes["html"])
+
+
+def prueba_formas(page, nav):
+    print("\n== 3. Texto suelto, párrafos que cruzan varias hojas, furigana al 60 %, documento vacío ==")
+    azar = random.Random(7)
+    largo = "".join(azar.choice(pp.FRASES) for _ in range(160))
+    # Texto suelto (la primera línea de un documento nuevo no lleva <div>) de
+    # más de una hoja, y un párrafo de casi tres hojas.
+    preparar(page, largo + "<div>" + largo + largo + "</div><div>おわり</div>")
+    c = calculo(page)
+    anota("texto suelto y un párrafo de tres hojas: varias hojas", len(c["paginas"]) >= 4, f"{len(c['paginas'])} hojas")
+    raiz = page.evaluate("() => [...estiloFranjas.sheet.cssRules].some((r) => r.selectorText === '#editor::before')")
+    varias = page.evaluate("""() => [...estiloFranjas.sheet.cssRules].some((r) =>
+        (r.style.shapeOutside.match(/polygon/g) && r.style.shapeOutside.split(',').length >= 8))""")
+    anota("el texto suelto lleva su franja en #editor::before; el párrafo largo, dos franjas", raiz and varias)
+    vista_bien(page, "texto suelto y párrafo de tres hojas")
+    r = igual_que_entero(page)
+    anota("texto suelto: el cálculo con las reglas puestas es el mismo que desde cero", r["igual"], repr(r))
+
+    datos = dict(DATOS_POR_DEFECTO, furigana=60)
+    html = pp.textos()["con furigana"]
+    preparar(page, html, datos=datos)
+    app = calculo(page)
+    ref_pagina = nav.new_page(viewport={"width": 1100, "height": 800})
+    ref_pagina.goto(page.url)
+    ref_pagina.evaluate("""([html, css, modo]) => {
+        editor.innerHTML = html; anclarRubies(); aplicarCSSDatos(css); aplicarTema('claro');
+        const st = document.createElement('style'); st.textContent = modo; document.head.append(st);
+        editor.blur(); }""", [html, css_de_datos(datos), pp.css_modo_pagina(210, 15)])
+    ref_pagina.evaluate("() => document.fonts.ready")
+    ref = ref_pagina.evaluate(pp.JS_PAGINAS, [ALTO_NOMINAL, False])
+    ref_pagina.close()
+    anota("furigana al 60 %: las mismas páginas que el script del estudio",
+          app["paginas"] == ref["paginas"], f"{len(app['paginas'])} y {len(ref['paginas'])}")
+    vista_bien(page, "furigana al 60 %")
+
+    preparar(page, "")
+    v = page.evaluate("() => ({n: resultadoPaginas.p0.length, hojas: document.querySelectorAll('#hojas .hoja').length})")
+    anota("documento vacío: una hoja", v["n"] == 1 and v["hojas"] == 1, repr(v))
+
+
+def cursor_en_hoja(page, k, final=False, dentro=0):
+    """Cursor al principio de la primera línea de la hoja k (dentro: tantas
+    letras más allá); con final, delante de la última letra de la hoja k−1."""
+    page.evaluate("""([k, final, dentro]) => {
+        const c = resultadoPaginas; const l = c.lineas[c.paginas[k]];
+        const r = document.createRange();
+        r.setStart(l.nodo, Math.min(l.ini + dentro, l.nodo.length || 0));
+        r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); editor.focus();
+        if (final) s.modify('move', 'backward', 'character');
+    }""", [k, final, dentro])
+
+
+def hoja_del_cursor(page):
+    """La hoja en la que se ve el cursor (-1 si cae fuera de las hojas)."""
+    return page.evaluate("""() => {
+        const s = getSelection(); const r = s.getRangeAt(0).cloneRange();
+        const rect = rectDe(r, s.focusNode);
+        const y = (rect.top + rect.bottom) / 2;
+        const hojas = [...document.querySelectorAll('#hojas .hoja')].map((h) => h.getBoundingClientRect());
+        return hojas.findIndex((h) => y >= h.top && y <= h.bottom);
+    }""")
+
+
+def prueba_escribir(page, cdp):
+    print("\n== 4. Escribir en modo página ==")
+    html = pp.textos()["largo (informativo)"]
+    preparar(page, html)
+    c = calculo(page)
+    hojas = len(c["paginas"])
+
+    # Una hoja que empieza con un párrafo (relleno) y otra dentro de un párrafo (franja).
+    tipos = page.evaluate("""() => { const c = resultadoPaginas;
+        return c.paginas.map((k) => c.lineas[k].i === 0 ? 'p' : 'f'); }""")
+    k_parrafo = next((k for k, t in enumerate(tipos) if k and t == "p"), None)
+    k_franja = next((k for k, t in enumerate(tipos) if k and t == "f"), None)
+    anota("el texto largo tiene hojas que empiezan con párrafo y dentro de un párrafo",
+          k_parrafo is not None and k_franja is not None, "".join(tipos))
+
+    # La pausa: justo después de escribir no se recalcula; tras la pausa, sí.
+    cursor_en_hoja(page, k_franja)
+    page.evaluate("() => { resultadoPaginas.marca = 1; }")
+    page.keyboard.type("あ")
+    sigue = page.evaluate("() => resultadoPaginas.marca === 1 && !!temporizadorPaginas")
+    esperar(page)
+    nuevo = page.evaluate("() => resultadoPaginas.marca === undefined")
+    anota("al escribir no se recalcula enseguida; tras la pausa (~300 ms), sí", sigue and nuevo)
+
+    pruebas = [
+        ("una letra al principio de la hoja que empieza dentro de un párrafo", lambda: (cursor_en_hoja(page, k_franja), page.keyboard.type("い"))),
+        ("una letra al principio de la hoja que empieza con un párrafo", lambda: (cursor_en_hoja(page, k_parrafo), page.keyboard.type("う"))),
+        ("una línea más (40 letras) al final de la hoja anterior", lambda: (cursor_en_hoja(page, k_parrafo, final=True), page.keyboard.type("か" * 40))),
+        ("Intro al final de una hoja", lambda: (cursor_en_hoja(page, k_franja, final=True), page.keyboard.press("Enter"))),
+        ("Intro y texto en la primera hoja", lambda: (cursor_en_hoja(page, 0), page.keyboard.press("Enter"), page.keyboard.type("はじめに"))),
+        ("Retroceso al principio de la hoja que empieza con un párrafo (une párrafos)", lambda: (cursor_en_hoja(page, k_parrafo), page.keyboard.press("Backspace"))),
+        ("pegar tres párrafos en medio", lambda: (cursor_en_hoja(page, 3), page.evaluate(
+            "() => document.execCommand('insertHTML', false, '<div>一</div><div>二</div><div>三</div>')"))),
+        ("Ctrl+Z", lambda: page.keyboard.press("Control+z")),
+        ("Ctrl+Z otra vez", lambda: page.keyboard.press("Control+z")),
+        ("Ctrl+Y", lambda: page.keyboard.press("Control+y")),
+        ("borrar media hoja seleccionada", lambda: (page.evaluate("""() => { const c = resultadoPaginas;
+            const a = c.lineas[c.paginas[2] - 3], b = c.lineas[c.paginas[2] + 8];
+            const r = document.createRange(); r.setStart(a.nodo, a.ini); r.setEnd(b.nodo, b.ini);
+            const s = getSelection(); s.removeAllRanges(); s.addRange(r); }"""), page.keyboard.press("Delete"))),
+    ]
+    for nombre, hacer in pruebas:
+        hacer()
+        esperar(page)
+        r = igual_que_entero(page)
+        v = page.evaluate(JS_VISTA)
+        anota(f"{nombre}: el cálculo por partes es igual que uno entero y todo cae en su hoja",
+              r["igual"] and v["malas"] == 0 and v["huecos"],
+              f"{r['despues']} hojas; {v['malas']} líneas fuera" + ("" if r["igual"] else f"; {r}"))
+
+    # IME: mientras compone no se recalcula; al confirmar, sí.
+    cursor_en_hoja(page, k_franja)
+    page.evaluate("() => { resultadoPaginas.marca = 2; }")
+    cdp.send("Input.imeSetComposition", {"text": "かんじ", "selectionStart": 3, "selectionEnd": 3})
+    page.wait_for_timeout(450)
+    quieto = page.evaluate("() => componiendo && resultadoPaginas.marca === 2")
+    cdp.send("Input.insertText", {"text": "漢字"})
+    esperar(page)
+    r = igual_que_entero(page)
+    anota("IME: mientras compone no se recalcula; al confirmar, sí, y bien",
+          quieto and r["igual"] and "漢字" in html_doc(page))
+    vista_bien(page, "tras escribir con el IME")
+
+    # La vista no salta: con el cursor a la vista, se añaden líneas al
+    # principio del documento (sin mover el cursor) y, tras recalcular, el
+    # cursor sigue en el mismo sitio de la pantalla.
+    k = page.evaluate("""() => { const c = resultadoPaginas;
+        return c.paginas.findIndex((j, k) => k >= 3 && c.lineas[j].nodo && c.lineas[j].nodo.length > c.lineas[j].ini + 8); }""")
+    cursor_en_hoja(page, k, dentro=3)
+    letra = """() => { const s = getSelection(); const r = document.createRange();
+        r.setStart(s.focusNode, s.focusOffset); r.setEnd(s.focusNode, s.focusOffset + 1);
+        return r.getBoundingClientRect().top; }"""
+    page.evaluate("() => getSelection().focusNode.parentElement.scrollIntoView({block: 'center'})")
+    y0 = page.evaluate(letra)
+    page.evaluate("""() => { for (let i = 0; i < 3; i++) {
+        const d = document.createElement('div'); d.textContent = '前書き'; editor.prepend(d); } }""")
+    esperar(page)
+    y1 = page.evaluate(letra)
+    anota("tras recalcular, la vista no salta (el cursor no se mueve en la pantalla)", abs(y1 - y0) < 2,
+          f"{y0:.1f} → {y1:.1f}")
+    anota(f"el texto largo sigue con unas {hojas} hojas", abs(len(calculo(page)["paginas"]) - hojas) <= 2)
+
+
+def prueba_cursor(page):
+    print("\n== 5. Clic en el hueco, flechas, marcas y vertical ==")
+    preparar(page, pp.textos()["largo (informativo)"])
+    tipos = page.evaluate("() => resultadoPaginas.paginas.map((k) => resultadoPaginas.lineas[k].i === 0 ? 'p' : 'f')")
+    for tipo, nombre in (("f", "dentro de un párrafo"), ("p", "con un párrafo")):
+        k = next(k for k, t in enumerate(tipos) if k and t == tipo)
+        # Clic en el hueco entre las hojas k−1 y k, a media altura.
+        pos = page.evaluate("""(k) => {
+            const hs = [...document.querySelectorAll('#hojas .hoja')];
+            const a = hs[k - 1].getBoundingClientRect(), b = hs[k].getBoundingClientRect();
+            const y = (a.bottom + b.top) / 2;
+            document.scrollingElement.scrollTop += y - innerHeight / 2;
+            const e = editor.getBoundingClientRect();
+            return [e.left + 200, innerHeight / 2];
+        }""", k)
+        page.mouse.click(*pos)
+        hoja = hoja_del_cursor(page)
+        anota(f"clic en el hueco antes de una hoja que empieza {nombre}: el cursor va a una de las dos hojas",
+              hoja in (k - 1, k) and page.evaluate("() => editor.contains(getSelection().focusNode)"), f"hoja {hoja + 1}")
+        antes = html_doc(page)
+        page.keyboard.type("ん")
+        anota(f"…y se escribe ahí (hoja que empieza {nombre})", html_doc(page) != antes and "ん" in html_doc(page))
+        page.keyboard.press("Backspace")
+        esperar(page)
+        # Flechas: del final de la hoja k−1 a la hoja k y vuelta.
+        cursor_en_hoja(page, k, final=True)
+        h1 = hoja_del_cursor(page)
+        page.keyboard.press("ArrowDown")
+        h2 = hoja_del_cursor(page)
+        page.keyboard.press("ArrowUp")
+        h3 = hoja_del_cursor(page)
+        anota(f"↓ y ↑ pasan de una hoja a la siguiente y vuelven (hoja que empieza {nombre})",
+              (h1, h2, h3) == (k - 1, k, k - 1), f"{h1 + 1} → {h2 + 1} → {h3 + 1}")
+        # ← al principio de la hoja: a la anterior; → → (la primera deja el
+        # cursor al final de la línea de arriba, como en modo continuo): vuelve.
+        cursor_en_hoja(page, k)
+        page.keyboard.press("ArrowLeft")
+        h4 = hoja_del_cursor(page)
+        page.keyboard.press("ArrowRight")
+        page.keyboard.press("ArrowRight")
+        h5 = hoja_del_cursor(page)
+        anota(f"← al principio de la hoja vuelve a la anterior y → → regresa (hoja que empieza {nombre})",
+              (h4, h5) == (k - 1, k), f"{h4 + 1} → {h5 + 1}")
+
+    # Marcas de formato: un ¶ por párrafo, junto a la última letra, también tras las franjas.
+    page.evaluate("() => mostrarMarcas(true)")
+    page.wait_for_timeout(50)
+    m = page.evaluate("""() => {
+        const marcas = [...document.querySelectorAll('#marcas span')].map((s) => s.getBoundingClientRect());
+        const fines = lineasDeNodos(editor).filter((l) => !esSalto(l[0])).map((l) => finDeLinea(l)).filter(Boolean);
+        let mal = 0;
+        fines.forEach((f, i) => { const s = marcas[i]; if (!s || Math.abs(s.top - f.rect.top) > 1 || Math.abs(s.left - (f.rect.right + 1)) > 1.5) mal++; });
+        return {n: marcas.length, fines: fines.length, mal};
+    }""")
+    anota("marcas de formato en modo página: cada ¶ junto a la última letra de su párrafo",
+          m["n"] == m["fines"] and m["mal"] == 0, repr(m))
+    page.evaluate("() => mostrarMarcas(false)")
+
+    # Vertical: el modo página es solo horizontal; vuelve al pasar a horizontal.
+    v = page.evaluate("""() => { aplicarVista(true);
+        const r = {clase: document.documentElement.classList.contains('modo-pagina'), activo: modoPaginaActivo,
+                   reglas: estiloFranjas.sheet.cssRules.length, hojas: document.querySelectorAll('#hojas .hoja').length,
+                   info: infoPaginas()};
+        aplicarVista(false);
+        r.vuelve = modoPaginaActivo && document.querySelectorAll('#hojas .hoja').length > 1;
+        return r; }""")
+    anota("en vertical se ve continuo (sin hojas ni reglas) y al volver a horizontal vuelve el modo página",
+          not v["clase"] and not v["activo"] and v["reglas"] == 0 and v["hojas"] == 0 and v["vuelve"], repr(v))
+    v = page.evaluate("() => { modoPagina(false); aplicarVista(true); const r = modoPagina(true); aplicarVista(false); return r; }")
+    anota("pedir el modo página en vertical no lo enciende (devuelve activo: false)", v["activo"] is False, repr(v))
+    page.evaluate("() => modoPagina(false)")
+
+
+def prueba_numeros(page):
+    print("\n== 6. Números en la capa (los datos los pone la 6h.3) ==")
+    preparar(page, pp.textos()["con títulos"])
+    hay = page.evaluate("() => document.querySelectorAll('#hojas .numero').length")
+    anota("sin numeración no hay números", hay == 0)
+    casos = [
+        ({"activa": True}, ["1", "2", "3"]),
+        ({"activa": True, "formato": "ancho", "inicio": 9}, ["９", "１０", "１１"]),
+        ({"activa": True, "formato": "kanji", "inicio": 9}, ["九", "十", "十一"]),
+        ({"activa": True, "formato": "arabe", "inicio": 1, "primera": False, "prefijo": "- ", "sufijo": " -"},
+         ["", "- 2 -", "- 3 -"]),
+    ]
+    for n, esperado in casos:
+        r = page.evaluate("""(n) => { configurarNumeracion(n);
+            return [...document.querySelectorAll('#hojas .hoja')].slice(0, 3).map((h) => h.textContent); }""", n)
+        anota(f"numeración {n}: {' · '.join(e or '∅' for e in esperado)}", r == esperado, repr(r))
+    kanji = page.evaluate("() => [1, 10, 11, 20, 99, 100, 101, 110, 1000, 1234, 2005].map(numeroKanji).join(' ')")
+    anota("números en kanji como japanese-informal", kanji == "一 十 十一 二十 九十九 百 百一 百十 千 千二百三十四 二千五", kanji)
+    for posicion in ("abajo-centro", "abajo-derecha", "abajo-izquierda", "arriba-centro", "arriba-derecha"):
+        r = page.evaluate("""(p) => { configurarNumeracion({activa: true, posicion: p, formato: 'arabe', inicio: 1, primera: true, prefijo: '', sufijo: ''});
+            const h = document.querySelector('#hojas .hoja').getBoundingClientRect();
+            const n = document.querySelector('#hojas .numero'); const g = document.createRange(); g.selectNodeContents(n);
+            const r = g.getBoundingClientRect(); const m = medidasHoja().margen;
+            return {abajo: r.top > h.bottom - m, arriba: r.bottom < h.top + m,
+                    x: (r.left + r.right) / 2 - h.left, ancho: h.width}; }""", posicion)
+        vertical_ok = r["abajo"] if posicion.startswith("abajo") else r["arriba"]
+        x_ok = {"centro": abs(r["x"] - r["ancho"] / 2) < 3, "derecha": r["x"] > r["ancho"] * 0.8,
+                "izquierda": r["x"] < r["ancho"] * 0.2}[posicion.split("-")[1]]
+        anota(f"número en {posicion}", vertical_ok and x_ok, repr(r))
+    page.evaluate("() => configurarNumeracion({activa: false})")
+
+
+def prueba_tiempos(page):
+    print("\n== 7. Tiempos con más de 100 páginas ==")
+    azar = random.Random(3)
+    html = "".join(pp._largo(azar) for _ in range(3))
+    preparar(page, html, modo=False)
+    t = page.evaluate("() => { const t0 = performance.now(); const r = modoPagina(true); return [performance.now() - t0, r.paginas]; }")
+    print(f"        entrar en modo página: {t[0]:.0f} ms con {t[1]} hojas")
+    anota("más de 100 hojas", t[1] > 100, f"{t[1]}")
+    anota("entrar en modo página con más de 100 hojas tarda menos de 1 s", t[0] < 1000, f"{t[0]:.0f} ms")
+    tiempos = {}
+    cursor_en_hoja(page, t[1] - 1)
+    page.keyboard.type("あ")
+    esperar(page)
+    tiempos["una letra en la última hoja"] = calculo(page)["ms"]
+    cursor_en_hoja(page, 50)
+    page.keyboard.type("あ")
+    esperar(page)
+    tiempos["una letra en la hoja 51"] = calculo(page)["ms"]
+    cursor_en_hoja(page, 50, final=True)
+    page.keyboard.type("か" * 40)
+    esperar(page)
+    tiempos["una línea más en la hoja 50 (mueve las hojas de detrás)"] = calculo(page)["ms"]
+    cursor_en_hoja(page, 1)
+    page.keyboard.press("Enter")
+    esperar(page)
+    tiempos["Intro en la hoja 2 (mueve todas las hojas)"] = calculo(page)["ms"]
+    for k, v in tiempos.items():
+        print(f"        recalcular tras {k}: {v:.0f} ms")
+    anota("recalcular tras escribir sin cambiar de línea: menos de 20 ms",
+          tiempos["una letra en la hoja 51"] < 20 and tiempos["una letra en la última hoja"] < 20)
+    anota("recalcular cuando se mueven todas las hojas de detrás: menos de 200 ms",
+          max(tiempos.values()) < 200, f"{max(tiempos.values()):.0f} ms")
+    # Lo que cuesta cada tecla: con el modo página, lo mismo que sin él (el
+    # MutationObserver solo apunta; se recalcula en la pausa).
+    def teclas():
+        return page.evaluate("""() => { const t0 = performance.now();
+            for (let i = 0; i < 40; i++) { document.execCommand('insertText', false, 'あ'); editor.getBoundingClientRect(); }
+            return performance.now() - t0; }""")
+    # Lo mejor de tres (la máquina hace otras cosas a la vez).
+    con = []
+    for _ in range(3):
+        cursor_en_hoja(page, 50, dentro=2)
+        con.append(teclas())
+        esperar(page)
+    cursor_en_hoja(page, 50, dentro=2)
+    page.evaluate("() => modoPagina(false)")
+    sin = min(teclas() for _ in range(3))
+    con = min(con)
+    print(f"        40 letras seguidas: {con:.0f} ms con el modo página, {sin:.0f} ms sin él")
+    # Cada tecla cuesta algo más en modo página (Chromium tiene en cuenta los
+    # flotantes de las franjas al maquetar la línea), pero muy por debajo de lo
+    # que se nota: menos de 8 ms por tecla, con la maquetación incluida.
+    anota("escribir en modo página: menos de 8 ms por tecla (40 letras con su maquetación)", con < 320,
+          f"{con / 40:.1f} ms por tecla ({sin / 40:.1f} sin el modo página)")
+
+
+def prueba_zoom(page):
+    print("\n== 8. Zoom en modo página (se amplía la vista; el texto no cambia) ==")
+    preparar(page, pp.textos()["largo (informativo)"])
+    base = calculo(page)["paginas"]
+    html0 = html_doc(page)
+    pdf0 = pp.textos_de_pdf(pp.pdf_de(page, 210, 297, 15))
+    for z in (0.5, 0.9, 1.3, 2.0):
+        r = page.evaluate("(z) => ponerZoomVista(z)", z)
+        page.evaluate("() => { invalidarPaginas(); paginar(); }")  # desde cero, con el zoom puesto
+        c = calculo(page)
+        v = page.evaluate(JS_VISTA)
+        anota(f"zoom {round(z * 100)} %: las mismas hojas que al 100 % y cada línea en su hoja",
+              r == z and c["paginas"] == base and v["malas"] == 0 and v["huecos"],
+              f"{len(c['paginas'])} hojas, {v['malas']} fuera")
+        caja = page.evaluate("""() => { const h = document.querySelector('#hojas .hoja').getBoundingClientRect();
+            const d = document.scrollingElement;
+            return {ancho: h.width, alto: d.scrollHeight, ultima: [...document.querySelectorAll('#hojas .hoja')].pop()
+                    .getBoundingClientRect().bottom + d.scrollTop}; }""")
+        anota(f"zoom {round(z * 100)} %: la hoja mide {round(z * 100)} % y el documento acaba tras la última hoja",
+              abs(caja["ancho"] - 793.7 * z) < 1 and caja["alto"] - caja["ultima"] < 60 * max(z, 1),
+              f"hoja {caja['ancho']:.0f} px; sobra {caja['alto'] - caja['ultima']:.0f} px abajo")
+    # Con zoom: clic sobre una letra, escribir, marcas y el PDF (sin zoom).
+    page.evaluate("() => ponerZoomVista(1.3)")
+    pos = page.evaluate("""() => { const c = resultadoPaginas; const l = c.lineas[c.paginas[2] + 3];
+        const g = document.createRange(); g.setStart(l.nodo, l.ini + 5); g.setEnd(l.nodo, l.ini + 6);
+        l.nodo.parentElement.scrollIntoView({block: 'center'});
+        const r = g.getBoundingClientRect(); return [r.left + 2, (r.top + r.bottom) / 2, l.nodo.data[l.ini + 5]]; }""")
+    page.mouse.click(pos[0], pos[1])
+    page.keyboard.type("ゑ")
+    anota("zoom 130 %: un clic sobre una letra pone el cursor delante de ella y se escribe ahí",
+          ("ゑ" + pos[2]) in html_doc(page), pos[2])
+    page.keyboard.press("Backspace")
+    page.evaluate("() => mostrarMarcas(true)")
+    m = page.evaluate("""() => { const marcas = [...document.querySelectorAll('#marcas span')].map((s) => s.getBoundingClientRect());
+        const fines = lineasDeNodos(editor).filter((l) => !esSalto(l[0])).map((l) => finDeLinea(l)).filter(Boolean);
+        let mal = 0; fines.forEach((f, i) => { const s = marcas[i]; if (!s || Math.abs(s.top - f.rect.top) > 1.5 ||
+            Math.abs(s.left - f.rect.right) > 3) mal++; }); return {n: marcas.length, mal}; }""")
+    anota("zoom 130 %: cada ¶ junto a la última letra de su párrafo", m["mal"] == 0, repr(m))
+    page.evaluate("() => mostrarMarcas(false)")
+    esperar(page)
+    anota("zoom 130 %: el documento no cambia y el PDF sale igual (al 100 %)",
+          html_doc(page) == html0 and pp.textos_de_pdf(pp.pdf_de(page, 210, 297, 15)) == pdf0)
+    v = page.evaluate("() => { ponerZoomVista(1.3); modoPagina(false); const r = {z: zoomEfectivo(), clase: "
+                      "document.documentElement.classList.contains('con-zoom')}; return r; }")
+    anota("al volver a continuo el zoom del editor se quita (lo vuelve a hacer Qt)", v["z"] == 1 and not v["clase"], repr(v))
+    page.evaluate("() => { modoPagina(true); ponerZoomVista(1); modoPagina(false); }")
+
+
+def main(ruta):
+    # Aquí y no arriba: prueba_6h_qt.py usa JS_VISTA y no necesita Playwright.
+    from playwright.sync_api import sync_playwright
+
+    url = pathlib.Path(ruta).resolve().as_uri()
+    print(f"Editor: {url}")
+    with sync_playwright() as p:
+        chrome = {"executable_path": CHROME} if pathlib.Path(CHROME).exists() else {"channel": "chrome"}
+        nav = p.chromium.launch(**chrome)
+        print(f"Chrome {nav.version}")
+        page = nav.new_page(viewport={"width": 1100, "height": 760})
+        errores = []
+        page.on("pageerror", lambda e: errores.append(str(e)))
+        page.goto(url)
+        cdp = page.context.new_cdp_session(page)
+        prueba_calculo(page, nav, url)
+        prueba_documento(page)
+        prueba_formas(page, nav)
+        prueba_escribir(page, cdp)
+        prueba_cursor(page)
+        prueba_numeros(page)
+        prueba_tiempos(page)
+        prueba_zoom(page)
+        anota("ningún error de JavaScript", not errores, "; ".join(errores[:3]))
+        nav.close()
+
+    fallos = [n for n, ok in RESULTADOS if not ok]
+    print(f"\n== {len(RESULTADOS) - len(fallos)}/{len(RESULTADOS)} comprobaciones OK ==")
+    for n in fallos:
+        print("  FALLO:", n)
+    return 1 if fallos else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else POR_DEFECTO))
