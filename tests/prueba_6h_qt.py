@@ -15,6 +15,10 @@ Construye la ventana de verdad (oculta) y comprueba lo que Playwright no puede:
 5. Escribir: tras la pausa, el cálculo por partes es igual que uno entero y
    cada línea cae en su hoja.
 6. Tiempos con más de 100 páginas.
+7. Numeración (RF-41, tarea 3): Formato → Numeración de páginas…, el diálogo
+   (con la casilla marcada en un documento sin numeración), los datos del
+   documento, que se guardan, marcan el documento como cambiado y numeran las
+   hojas sin tocar el texto.
 
 Escribe el resultado en `tests/datos/prueba_6h_qt.md`.
 
@@ -423,5 +427,98 @@ def test_tiempos(ventana):
     ok &= anota("RNF-02: recalcular tras una letra: menos de 300 ms", medidas["recalcular tras una letra en la hoja 51"] < 300)
     ok &= anota("RNF-02: recalcular cuando se mueven todas las hojas de detrás: menos de 300 ms",
                 medidas["recalcular tras una línea más en la hoja 50"] < 300)
+    modo_pagina(v, False)
+    assert ok
+
+
+def _accion(v, menu, texto):
+    m = next(a.menu() for a in v.menuBar().actions() if a.text().replace("&", "") == menu)
+    return next((a for a in m.actions() if a.text().replace("&", "") == texto), None)
+
+
+def test_numeracion(ventana, monkeypatch):
+    """RF-41 (tarea 3): el diálogo y la clave numeracion de los datos."""
+    v = ventana
+    from furiedit.ui import main_window as mw
+
+    accion = _accion(v, "Formato", "Numeración de páginas…")
+    ok = anota("RF-41: Formato → Numeración de páginas…", accion is not None)
+    poner(v, pp.textos()["con títulos"])
+    modo_pagina(v, True)
+    v.dirty = False
+    vistos = []
+
+    class Dialogo(mw.DialogoNumeracion):
+        respuesta = None  # None = Cancelar; si no, lo que se elige
+
+        def exec(self):
+            vistos.append({"activa": self.activa.isChecked(), "previa": self.previa.text(),
+                           "posicion": self.posicion.currentData(), "formato": self.formato.currentData(),
+                           "inicio": self.inicio.value()})
+            if Dialogo.respuesta is None:
+                return 0
+            r = Dialogo.respuesta
+            self.posicion.setCurrentIndex(self.posicion.findData(r["posicion"]))
+            self.formato.setCurrentIndex(self.formato.findData(r["formato"]))
+            self.inicio.setValue(r["inicio"])
+            self.primera.setChecked(r["primera"])
+            self.prefijo.setText(r["prefijo"])
+            self.sufijo.setText(r["sufijo"])
+            self.total.setChecked(r["total"])
+            vistos[-1]["previa_despues"] = self.previa.text()
+            return 1
+
+    monkeypatch.setattr(mw, "DialogoNumeracion", Dialogo)
+    antes = js(v, "htmlDocumento()")
+    accion.trigger()
+    ok &= anota("RF-41: en un documento sin numeración el diálogo abre con la casilla marcada, abajo al centro, 1 2 3",
+                vistos[-1]["activa"] and vistos[-1]["posicion"] == "abajo-centro" and vistos[-1]["formato"] == "arabe"
+                and vistos[-1]["inicio"] == 1, repr(vistos[-1]))
+    ok &= anota("RF-41: Cancelar no cambia nada", not v.datos["numeracion"]["activa"] and not v.dirty)
+
+    Dialogo.respuesta = {"posicion": "abajo-derecha", "formato": "kanji", "inicio": 9, "primera": False,
+                         "prefijo": "- ", "sufijo": " -", "total": True}
+    accion.trigger()
+    _pausa(200)
+    esperado = {"activa": True, **Dialogo.respuesta}
+    ok &= anota("RF-41: la vista previa del diálogo usa las opciones elegidas",
+                vistos[-1]["previa_despues"].startswith("—") and "- 十 / 十二 -" in vistos[-1]["previa_despues"],
+                vistos[-1]["previa_despues"])
+    ok &= anota("RF-41: Aceptar pone la numeración en los datos del documento", v.datos["numeracion"] == esperado,
+                repr(v.datos["numeracion"]))
+    ok &= anota("RF-41: cambiar la numeración marca el documento como cambiado", v.dirty)
+    ok &= anota("RF-41: cambiar la numeración no toca el texto", js(v, "htmlDocumento()") == antes)
+    total = js(v, "resultadoPaginas.p0.length")
+    numeros = js(v, "[...document.querySelectorAll('#hojas .hoja')].map((h) => h.textContent)")
+    ok &= anota("RF-41: las hojas llevan los números de los datos",
+                numeros == [document.texto_numero(esperado, k, total) for k in range(total)], f"{numeros[:3]} …")
+    clase = js(v, "document.querySelector('#hojas .numero').className")
+    ok &= anota("RF-41: en la posición elegida", clase == "numero abajo derecha", clase)
+
+    # Se guarda con el documento y vuelve al abrirlo.
+    ruta = TEMPORAL / "numerado.html"
+    _esperar(lambda fin: v._write(ruta, fin))
+    html, datos = document.load(str(ruta))
+    ok &= anota("RF-41: se guarda en el archivo (clave numeracion)", datos["numeracion"] == esperado)
+    v._set_content("", None)
+    _pausa(300)
+    ok &= anota("RF-41: un documento nuevo no tiene numeración",
+                not v.datos["numeracion"]["activa"] and js(v, "document.querySelectorAll('#hojas .numero').length") == 0)
+    v._set_content(html, ruta, datos)
+    _pausa(300)
+    _esperar_paginas(v)
+    numeros = js(v, "[...document.querySelectorAll('#hojas .hoja')].map((h) => h.textContent)")
+    ok &= anota("RF-41: al abrirlo, las hojas vuelven a llevar sus números",
+                numeros == [document.texto_numero(esperado, k, total) for k in range(total)], f"{numeros[:3]} …")
+    # Quitarla.
+    Dialogo.respuesta = None
+    monkeypatch.setattr(Dialogo, "exec", lambda self: (self.activa.setChecked(False), 1)[1])
+    v.dirty = False
+    accion.trigger()
+    _pausa(200)
+    ok &= anota("RF-41: desmarcar la casilla quita los números (y marca el documento como cambiado)",
+                not v.datos["numeracion"]["activa"] and v.dirty
+                and js(v, "document.querySelectorAll('#hojas .numero').length") == 0)
+    v.dirty = False
     modo_pagina(v, False)
     assert ok

@@ -60,6 +60,7 @@ from .dialogos import (
     DialogoDiccionario,
     DialogoEstilos,
     DialogoLectura,
+    DialogoNumeracion,
     DialogoResaltados,
     icono_color,
     icono_letra,
@@ -413,6 +414,12 @@ class MainWindow(QMainWindow):
             grupo_furi.addAction(accion)
             menu_furigana.addAction(accion)
             self.acciones_furigana.append((accion, pct))
+        # Fase 6h (RF-41): numeración de las páginas, del documento (sale en el
+        # PDF). Sin atajo: Word no trae ninguno.
+        accion = QAction("&Numeración de páginas…", self)
+        accion.setToolTip("Número de página en cada hoja del modo página y del PDF")
+        accion.triggered.connect(lambda _=False: self.edit_page_numbers())
+        menu_fmt.addAction(accion)
         menu_fmt.setToolTipsVisible(True)
         menu_fmt.addSeparator()
         for item in [
@@ -909,6 +916,28 @@ class MainWindow(QMainWindow):
         self._marcar_modificado()
         self._aviso(f"Furigana al {self.datos['furigana']} % de la letra.")
 
+    def edit_page_numbers(self) -> None:
+        """Formato → Numeración de páginas… (RF-41): cambia los datos del
+        documento, no el texto. Como el tamaño del furigana, marca el documento
+        como modificado y no entra en Ctrl+Z."""
+        dialogo = DialogoNumeracion(self, self.datos["numeracion"])
+        aceptado = dialogo.exec()
+        self.view.setFocus()
+        if not aceptado:
+            return
+        nuevos = document.normalizar({**self.datos, "numeracion": dialogo.numeracion()})
+        if nuevos["numeracion"] == self.datos["numeracion"]:
+            return
+        self.datos = nuevos
+        self._aplicar_datos()
+        self._marcar_modificado()
+        if not self.datos["numeracion"]["activa"]:
+            self._aviso("Páginas sin numerar.")
+        elif self.acc_pagina.isChecked() and self.acc_pagina.isEnabled():
+            self._aviso("Páginas numeradas.")
+        else:
+            self._aviso("Páginas numeradas: los números se ven en modo página (Ctrl+Alt+P) y en el PDF.")
+
     def _aplicar_marcas(self, visibles: bool) -> None:
         """Ver → Mostrar marcas de formato (es de la vista: se recuerda, no se guarda)."""
         self._js(f"mostrarMarcas({'true' if visibles else 'false'})")
@@ -1011,6 +1040,8 @@ class MainWindow(QMainWindow):
         guardado, así que lo que se ve y lo que se guarda no se separan.
         """
         self._js(f"aplicarCSSDatos({json.dumps(document.css_de_datos(self.datos))})")
+        # Los números de las hojas del modo página (RF-41); no toca el texto.
+        self._js(f"configurarNumeracion({json.dumps(self.datos['numeracion'])})")
         self._llenar_menu_resaltados()
         self._llenar_menu_colores()
         self._llenar_combo_estilos()

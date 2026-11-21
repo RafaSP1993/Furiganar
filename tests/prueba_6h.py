@@ -18,6 +18,9 @@ Lo que se comprueba (tarea 2, modo página en pantalla):
 5. Clic en el hueco, flechas entre hojas, marcas de formato, furigana al 60 %,
    vertical (vuelve a continuo y recuerda el modo).
 6. Tiempos con un texto de más de 100 páginas.
+7. Numeración desde los datos del documento (RF-41, tarea 3): los números de
+   la pantalla son los de `document.texto_numero`, con el total; cambiarla no
+   toca el texto, ni el reparto, ni el cursor, ni avisa de un cambio.
 
 Carga `editor.html` a pelo en Chrome (sin Qt). Lo de Qt (menú, botón,
 QSettings, el PDF de printToPdf, el zoom) lo prueba `tests/prueba_6h_qt.py` en
@@ -37,7 +40,7 @@ sys.path.insert(0, str(RAIZ / "tests"))
 import prueba_paginas as pp  # noqa: E402  (textos, script del estudio y comparación)
 
 from furiedit import conversion, pagina  # noqa: E402
-from furiedit.document import DATOS_POR_DEFECTO, css_de_datos  # noqa: E402
+from furiedit.document import DATOS_POR_DEFECTO, css_de_datos, normalizar, texto_numero  # noqa: E402
 
 POR_DEFECTO = RAIZ / "src/furiedit/ui/editor.html"
 CHROME = "/usr/bin/google-chrome"  # en Windows no existe: se usa el Chrome instalado
@@ -446,6 +449,65 @@ def prueba_numeros(page):
     page.evaluate("() => configurarNumeracion({activa: false})")
 
 
+def numeros_en_pantalla(page):
+    return page.evaluate("() => [...document.querySelectorAll('#hojas .hoja')].map((h) => h.textContent)")
+
+
+def prueba_numeracion_datos(page):
+    print("\n== 9. Numeración desde los datos del documento (RF-41) ==")
+    preparar(page, pp.textos()["con títulos"])
+    total = page.evaluate("() => resultadoPaginas.p0.length")
+    casos = [
+        {"activa": True},
+        {"activa": True, "total": True},
+        {"activa": True, "formato": "kanji", "inicio": 9, "total": True},
+        {"activa": True, "formato": "ancho", "primera": False, "prefijo": "- ", "sufijo": " -"},
+        {"activa": True, "posicion": "arriba-derecha", "inicio": 9999, "formato": "kanji"},
+        {"activa": False, "total": True},
+    ]
+    for crudo in casos:
+        n = normalizar({"numeracion": crudo})["numeracion"]
+        page.evaluate("(n) => configurarNumeracion(n)", n)
+        esperado = [texto_numero(n, k, total) for k in range(total)]
+        r = numeros_en_pantalla(page)
+        anota(f"RF-41: los datos {crudo} numeran la pantalla como texto_numero de Python",
+              r == esperado, f"{r[:3]} … de {len(r)}")
+    page.evaluate("(n) => configurarNumeracion(n)", normalizar({"numeracion": {"activa": True, "total": True}})["numeracion"])
+    r = numeros_en_pantalla(page)
+    anota("RF-41: el total es el número de hojas («1 / N»)",
+          r[0] == f"1 / {total}" and r[-1] == f"{total} / {total}", f"{r[0]} … {r[-1]}")
+
+    # Cambiar la numeración no toca nada más.
+    cursor_en_hoja(page, 2, dentro=3)
+    page.evaluate("() => { resultadoPaginas.marca = 'numeracion'; }")  # sigue ahí si no se recalcula
+    antes = page.evaluate("""() => ({html: sinAnclas(editor.innerHTML), cambios, marca: resultadoPaginas.marca,
+        p0: resultadoPaginas.p0.slice(), sel: [getSelection().focusNode.textContent, getSelection().focusOffset],
+        titulo: document.title})""")
+    for crudo in casos:
+        page.evaluate("(n) => configurarNumeracion(n)", normalizar({"numeracion": crudo})["numeracion"])
+    despues = page.evaluate("""() => ({html: sinAnclas(editor.innerHTML), cambios, marca: resultadoPaginas.marca,
+        p0: resultadoPaginas.p0.slice(), sel: [getSelection().focusNode.textContent, getSelection().focusOffset],
+        titulo: document.title, pendiente: !!temporizadorPaginas})""")
+    anota("RF-41: cambiar la numeración no toca el texto", despues["html"] == antes["html"])
+    anota("RF-41: cambiar la numeración no avisa de un cambio del texto (ni entra en Ctrl+Z)",
+          despues["cambios"] == antes["cambios"] and despues["titulo"] == antes["titulo"])
+    anota("RF-41: cambiar la numeración no recalcula las hojas ni mueve el cursor",
+          despues["marca"] == antes["marca"] and despues["p0"] == antes["p0"] and despues["sel"] == antes["sel"]
+          and not despues["pendiente"], f"marca {antes['marca']} → {despues['marca']}")
+    # Escribir con numeración: los números siguen a las hojas.
+    page.evaluate("(n) => configurarNumeracion(n)", normalizar({"numeracion": {"activa": True, "total": True}})["numeracion"])
+    cursor_en_hoja(page, 1)
+    page.keyboard.press("Enter")
+    for _ in range(25):
+        page.keyboard.press("Enter")
+    esperar(page)
+    total2 = page.evaluate("() => resultadoPaginas.p0.length")
+    r = numeros_en_pantalla(page)
+    anota("RF-41: al añadir hojas escribiendo, los números y el total se rehacen",
+          total2 > total and r == [f"{k + 1} / {total2}" for k in range(total2)], f"{total} → {total2} hojas; {r[-1]}")
+    page.evaluate("() => configurarNumeracion({activa: false, total: false})")
+
+
 def prueba_tiempos(page):
     print("\n== 7. Tiempos con más de 100 páginas ==")
     azar = random.Random(3)
@@ -573,6 +635,7 @@ def main(ruta):
         prueba_numeros(page)
         prueba_tiempos(page)
         prueba_zoom(page)
+        prueba_numeracion_datos(page)
         anota("ningún error de JavaScript", not errores, "; ".join(errores[:3]))
         nav.close()
 

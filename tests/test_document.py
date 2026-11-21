@@ -514,3 +514,89 @@ def test_el_texto_importado_se_guarda_y_se_lee_igual(tmp_path):
     f.write_bytes(original.encode("cp932", errors="ignore"))
     html, _ = importar_texto(str(f))
     assert to_text(html) == original
+
+
+# ---------- numeración de las páginas (Fase 6h, RF-41) ----------
+
+from furiedit.document import NUMERACION_POR_DEFECTO, numero_con_formato, texto_numero  # noqa: E402
+
+
+def test_rf41_sin_la_clave_no_hay_numeracion(tmp_path):
+    """Un documento antiguo (sin la clave) y uno nuevo se abren sin numeración."""
+    assert DATOS_POR_DEFECTO["numeracion"] == NUMERACION_POR_DEFECTO
+    assert NUMERACION_POR_DEFECTO["activa"] is False
+    f = tmp_path / "doc.html"
+    save(str(f), "texto", {"resaltados": OTROS_DATOS["resaltados"]})
+    crudo = f.read_text(encoding="utf-8")
+    json_crudo = crudo.split('id="furiedit-datos">', 1)[1].split("</script>", 1)[0]
+    datos = json.loads(json_crudo)
+    datos.pop("numeracion")  # como los de antes de la 6h
+    f.write_text(crudo.replace(json_crudo, json.dumps(datos, ensure_ascii=False)), encoding="utf-8")
+    assert load(str(f))[1]["numeracion"] == NUMERACION_POR_DEFECTO
+
+
+def test_rf41_numeracion_valida():
+    buena = {"activa": True, "posicion": "arriba-derecha", "formato": "kanji", "inicio": 9,
+             "primera": False, "prefijo": "- ", "sufijo": " -", "total": True}
+    assert normalizar({"numeracion": buena})["numeracion"] == buena
+    # Lo que falta se rellena con lo de por defecto.
+    assert normalizar({"numeracion": {"activa": True}})["numeracion"] == {**NUMERACION_POR_DEFECTO, "activa": True}
+
+
+def test_rf41_numeracion_tira_lo_que_no_vale():
+    mala = {"activa": "sí", "posicion": "en medio", "formato": "romano", "inicio": "9",
+            "primera": 0, "prefijo": 5, "sufijo": None, "total": "no"}
+    assert normalizar({"numeracion": mala})["numeracion"] == NUMERACION_POR_DEFECTO
+    for no_es_un_dict in (None, "abajo", [1, 2], 3):
+        assert normalizar({"numeracion": no_es_un_dict})["numeracion"] == NUMERACION_POR_DEFECTO
+    # «Empezar en» de 1 a 9999 (el kanji llega hasta ahí), entero.
+    assert normalizar({"numeracion": {"inicio": 0}})["numeracion"]["inicio"] == 1
+    assert normalizar({"numeracion": {"inicio": -5}})["numeracion"]["inicio"] == 1
+    assert normalizar({"numeracion": {"inicio": 123456}})["numeracion"]["inicio"] == 9999
+    assert normalizar({"numeracion": {"inicio": 7.6}})["numeracion"]["inicio"] == 8
+    for malo in (True, float("nan"), [3]):
+        assert normalizar({"numeracion": {"inicio": malo}})["numeracion"]["inicio"] == 1
+    # Prefijo y sufijo: en una línea y como mucho 10 caracteres.
+    n = normalizar({"numeracion": {"prefijo": "pá\ngi\tna\x00 ", "sufijo": "123456789012345"}})["numeracion"]
+    assert n["prefijo"] == "página "
+    assert n["sufijo"] == "1234567890"
+
+
+def test_rf41_numeracion_se_guarda_y_no_toca_el_texto(tmp_path):
+    f = tmp_path / "doc.html"
+    texto = "<div><ruby>漢<rt>かん</rt></ruby>字</div>"
+    numeracion = {**NUMERACION_POR_DEFECTO, "activa": True, "formato": "ancho", "inicio": 3}
+    save(str(f), texto, {"numeracion": numeracion})
+    html, datos = load(str(f))
+    assert datos["numeracion"] == numeracion
+    assert html == texto
+
+
+def test_rf41_normalizar_conserva_las_otras_claves_con_numeracion():
+    datos = normalizar({"furigana": 55, "numeracion": {"activa": True}, "futura": {"x": 1}})
+    assert datos["furigana"] == 55
+    assert datos["futura"] == {"x": 1}
+    assert datos["numeracion"]["activa"] is True
+
+
+def test_rf41_numero_con_formato():
+    assert numero_con_formato(12, "arabe") == "12"
+    assert numero_con_formato(12, "ancho") == "１２"
+    # Como counter(page, japanese-informal).
+    for v, kanji in [(1, "一"), (10, "十"), (11, "十一"), (20, "二十"), (99, "九十九"), (100, "百"),
+                     (101, "百一"), (110, "百十"), (1000, "千"), (1234, "千二百三十四"), (2005, "二千五"),
+                     (9999, "九千九百九十九")]:
+        assert numero_con_formato(v, "kanji") == kanji
+    assert numero_con_formato(10000, "kanji") == "10000"
+
+
+def test_rf41_texto_numero():
+    n = {**NUMERACION_POR_DEFECTO, "activa": True}
+    assert [texto_numero(n, k, 3) for k in range(3)] == ["1", "2", "3"]
+    assert texto_numero({**n, "activa": False}, 0, 3) == ""
+    portada = {**n, "primera": False, "inicio": 9, "prefijo": "- ", "sufijo": " -"}
+    assert [texto_numero(portada, k, 3) for k in range(3)] == ["", "- 10 -", "- 11 -"]
+    # El total es el número de hojas, como counter(pages) en el PDF.
+    assert texto_numero({**n, "total": True}, 0, 12) == "1 / 12"
+    assert texto_numero({**n, "total": True, "inicio": 9}, 2, 3) == "11 / 3"
+    assert texto_numero({**n, "total": True, "formato": "kanji"}, 1, 12) == "二 / 十二"

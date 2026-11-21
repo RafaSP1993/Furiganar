@@ -3582,7 +3582,7 @@
       const arriba = calc.desde + p0[k] + acumulado[k] - hoja.margen;
       const top = arriba.toFixed(3) + "px";
       if (div.style.top !== top) div.style.top = top;
-      const numero = textoNumeroPagina(k);
+      const numero = textoNumeroPagina(k, p0.length);
       const clase = "numero " + NUMERACION.posicion.replace("-", " ");
       const s = div.firstElementChild;
       if (!numero) {
@@ -3604,22 +3604,29 @@
     calc.acumulado = acumulado;
   }
 
-  // --- Numeración (la llena la 6h.3 con los datos del documento) ---
+  // --- Numeración (RF-41): la clave numeracion de los datos del documento ---
+  // Python la pasa ya normalizada (document.normalizar) con configurarNumeracion.
   // posicion: abajo-centro, abajo-derecha, abajo-izquierda, arriba-centro o
   // arriba-derecha; formato: arabe (1), ancho (１) o kanji (一, como
   // japanese-informal); inicio: el número de la primera hoja; primera: si la
-  // primera hoja lleva número; prefijo y sufijo: texto alrededor.
+  // primera hoja lleva número; prefijo y sufijo: texto alrededor; total: añade
+  // « / » y el número de hojas, como counter(pages) en el PDF. Cambiarla solo
+  // redibuja los números: no toca el texto ni recalcula las hojas.
   let NUMERACION = { activa: false, posicion: "abajo-centro", formato: "arabe", inicio: 1,
-                     primera: true, prefijo: "", sufijo: "" };
+                     primera: true, prefijo: "", sufijo: "", total: false };
   function configurarNumeracion(n) {
     NUMERACION = Object.assign({}, NUMERACION, n || {});
     if (modoPaginaActivo && resultadoPaginas) dibujarPaginas(resultadoPaginas);
   }
 
-  function textoNumeroPagina(k) {
+  // El texto del número de la hoja k (desde 0) de un documento de total hojas.
+  // Es lo mismo que document.texto_numero de Python (la prueba lo compara).
+  function textoNumeroPagina(k, total) {
     const n = NUMERACION;
     if (!n.activa || (k === 0 && !n.primera)) return "";
-    return n.prefijo + numeroConFormato(n.inicio + k, n.formato) + n.sufijo;
+    let texto = numeroConFormato(n.inicio + k, n.formato);
+    if (n.total) texto += " / " + numeroConFormato(total, n.formato);
+    return n.prefijo + texto + n.sufijo;
   }
 
   function numeroConFormato(v, formato) {

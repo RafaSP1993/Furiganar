@@ -1,5 +1,6 @@
 """Diálogos: editar una lectura (F2, furigana manual), el diccionario personal,
-los resaltados con nombre del documento y sus estilos de párrafo."""
+los resaltados con nombre del documento, sus estilos de párrafo y la
+numeración de las páginas (Fase 6h)."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
@@ -24,6 +25,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from ..document import NUMERO_INICIO_MAX, NUMERO_TEXTO_MAX, texto_numero
 
 # Color de un resaltado nuevo, hasta que el usuario elija el suyo.
 COLOR_NUEVO = "#e3d7f4"
@@ -621,3 +624,117 @@ class DialogoEstilos(QDialog):
 
     def resultado(self) -> list[dict]:
         return self.estilos
+
+
+# Numeración de páginas (RF-41): texto de cada opción y su valor en los datos.
+POSICIONES_NUMERO = [
+    ("Abajo al centro", "abajo-centro"),
+    ("Abajo a la derecha", "abajo-derecha"),
+    ("Abajo a la izquierda", "abajo-izquierda"),
+    ("Arriba al centro", "arriba-centro"),
+    ("Arriba a la derecha", "arriba-derecha"),
+]
+FORMATOS_NUMERO = [
+    ("1 2 3", "arabe"),
+    ("１ ２ ３ (ancho completo)", "ancho"),
+    ("一 二 三 (kanji)", "kanji"),
+]
+
+
+class DialogoNumeracion(QDialog):
+    """Formato → Numeración de páginas… (RF-41). Cambia los datos del documento,
+    no el texto. En un documento sin numeración se abre con la casilla marcada:
+    quien abre el diálogo quiere numerar (decisión del 2026-11-21)."""
+
+    def __init__(self, padre, numeracion: dict):
+        super().__init__(padre)
+        self.setWindowTitle("Numeración de páginas")
+        self._original = dict(numeracion)
+        self.activa = QCheckBox("&Numerar las páginas")
+        self.activa.setChecked(True)
+        self.posicion = QComboBox()
+        for texto, valor in POSICIONES_NUMERO:
+            self.posicion.addItem(texto, valor)
+        self.formato = QComboBox()
+        for texto, valor in FORMATOS_NUMERO:
+            self.formato.addItem(texto, valor)
+        self.inicio = QSpinBox()
+        self.inicio.setRange(1, NUMERO_INICIO_MAX)
+        self.primera = QCheckBox("Número también en la &primera página")
+        self.primera.setToolTip("Desmárcala si la primera página es una portada")
+        self.prefijo = QLineEdit()
+        self.sufijo = QLineEdit()
+        for campo in (self.prefijo, self.sufijo):
+            campo.setMaxLength(NUMERO_TEXTO_MAX)
+            campo.setPlaceholderText("(nada)")
+        self.prefijo.setToolTip("Texto delante del número; por ejemplo «- » para «- 1 -»")
+        self.sufijo.setToolTip("Texto detrás del número; por ejemplo « -» para «- 1 -»")
+        self.total = QCheckBox("Mostrar el &total de páginas (1 / 12)")
+        self.total.setToolTip("Detrás del número, « / » y el número de hojas del documento")
+        self.previa = QLabel()
+        letra = self.previa.font()
+        letra.setPointSizeF(letra.pointSizeF() * 1.4)
+        self.previa.setFont(letra)
+
+        self.posicion.setCurrentIndex(max(0, self.posicion.findData(numeracion.get("posicion"))))
+        self.formato.setCurrentIndex(max(0, self.formato.findData(numeracion.get("formato"))))
+        self.inicio.setValue(int(numeracion.get("inicio") or 1))
+        self.primera.setChecked(bool(numeracion.get("primera", True)))
+        self.prefijo.setText(numeracion.get("prefijo") or "")
+        self.sufijo.setText(numeracion.get("sufijo") or "")
+        self.total.setChecked(bool(numeracion.get("total")))
+
+        formulario = QFormLayout()
+        formulario.addRow("&Posición:", self.posicion)
+        formulario.addRow("&Formato:", self.formato)
+        formulario.addRow("&Empezar en:", self.inicio)
+        formulario.addRow("", self.primera)
+        formulario.addRow("&Texto delante:", self.prefijo)
+        formulario.addRow("Texto &detrás:", self.sufijo)
+        formulario.addRow("", self.total)
+        formulario.addRow("Vista previa:", self.previa)
+        self.opciones = QWidget()
+        self.opciones.setLayout(formulario)
+        nota = QLabel("Los números se ven en modo página (Ver → Modo página) y salen en el PDF.")
+        nota.setEnabled(False)  # texto gris: secundario
+        nota.setWordWrap(True)
+        botones = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        botones.accepted.connect(self.accept)
+        botones.rejected.connect(self.reject)
+        caja = QVBoxLayout(self)
+        caja.addWidget(self.activa)
+        caja.addWidget(self.opciones)
+        caja.addWidget(nota)
+        caja.addWidget(botones)
+
+        self.activa.toggled.connect(self.opciones.setEnabled)
+        for senal in (self.posicion.currentIndexChanged, self.formato.currentIndexChanged,
+                      self.inicio.valueChanged, self.primera.toggled, self.prefijo.textChanged,
+                      self.sufijo.textChanged, self.total.toggled, self.activa.toggled):
+            senal.connect(lambda *_: self._actualizar_previa())
+        self._actualizar_previa()
+
+    def numeracion(self) -> dict:
+        """Las opciones elegidas, con las claves de los datos del documento."""
+        return {
+            **self._original,
+            "activa": self.activa.isChecked(),
+            "posicion": self.posicion.currentData(),
+            "formato": self.formato.currentData(),
+            "inicio": self.inicio.value(),
+            "primera": self.primera.isChecked(),
+            "prefijo": self.prefijo.text(),
+            "sufijo": self.sufijo.text(),
+            "total": self.total.isChecked(),
+        }
+
+    def _actualizar_previa(self) -> None:
+        """Las dos primeras hojas de un documento de 12, con las opciones de ahora."""
+        n = self.numeracion()
+        if not n["activa"]:
+            self.previa.setText("(sin números)")
+            return
+        hojas = [texto_numero(n, k, 12) or "—" for k in (0, 1)]
+        self.previa.setText(f"{hojas[0]}   ·   {hojas[1]}   ·   …")
