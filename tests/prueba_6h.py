@@ -18,6 +18,16 @@ Lo que se comprueba (tarea 2, modo página en pantalla):
 5. Clic en el hueco, flechas entre hojas, marcas de formato, furigana al 60 %,
    vertical (vuelve a continuo y recuerda el modo).
 6. Tiempos con un texto de más de 100 páginas.
+7. Numeración desde los datos del documento (RF-41, tarea 3): los números de
+   la pantalla son los de `document.texto_numero`, con el total; cambiarla no
+   toca el texto, ni el reparto, ni el cursor, ni avisa de un cambio.
+8. Números en el PDF (RF-41, tarea 4): con el @page de css_de_datos, cada
+   página del PDF de Chrome lleva el mismo número que su hoja en pantalla, en
+   el mismo sitio y con la misma letra (también en el texto de 44 páginas).
+9. Navegar por páginas (RF-42, tarea 5): la hoja del cursor (infoPaginas),
+   Ir a página (irAPagina) en hojas de cada tipo, con furigana al principio,
+   con un cambio pendiente, con zoom y mientras el IME compone, y el aviso
+   «pag:» a Python cuando cambia el número de hojas.
 
 Carga `editor.html` a pelo en Chrome (sin Qt). Lo de Qt (menú, botón,
 QSettings, el PDF de printToPdf, el zoom) lo prueba `tests/prueba_6h_qt.py` en
@@ -37,7 +47,14 @@ sys.path.insert(0, str(RAIZ / "tests"))
 import prueba_paginas as pp  # noqa: E402  (textos, script del estudio y comparación)
 
 from furiedit import conversion, pagina  # noqa: E402
-from furiedit.document import DATOS_POR_DEFECTO, css_de_datos  # noqa: E402
+from furiedit.document import (  # noqa: E402
+    DATOS_POR_DEFECTO,
+    FUENTE_NUMERO,
+    TAMANO_NUMERO_PX,
+    css_de_datos,
+    normalizar,
+    texto_numero,
+)
 
 POR_DEFECTO = RAIZ / "src/furiedit/ui/editor.html"
 CHROME = "/usr/bin/google-chrome"  # en Windows no existe: se usa el Chrome instalado
@@ -446,6 +463,258 @@ def prueba_numeros(page):
     page.evaluate("() => configurarNumeracion({activa: false})")
 
 
+def numeros_en_pantalla(page):
+    return page.evaluate("() => [...document.querySelectorAll('#hojas .hoja')].map((h) => h.textContent)")
+
+
+def prueba_numeracion_datos(page):
+    print("\n== 9. Numeración desde los datos del documento (RF-41) ==")
+    preparar(page, pp.textos()["con títulos"])
+    total = page.evaluate("() => resultadoPaginas.p0.length")
+    casos = [
+        {"activa": True},
+        {"activa": True, "total": True},
+        {"activa": True, "formato": "kanji", "inicio": 9, "total": True},
+        {"activa": True, "formato": "ancho", "primera": False, "prefijo": "- ", "sufijo": " -"},
+        {"activa": True, "posicion": "arriba-derecha", "inicio": 9999, "formato": "kanji"},
+        {"activa": False, "total": True},
+    ]
+    for crudo in casos:
+        n = normalizar({"numeracion": crudo})["numeracion"]
+        page.evaluate("(n) => configurarNumeracion(n)", n)
+        esperado = [texto_numero(n, k, total) for k in range(total)]
+        r = numeros_en_pantalla(page)
+        anota(f"RF-41: los datos {crudo} numeran la pantalla como texto_numero de Python",
+              r == esperado, f"{r[:3]} … de {len(r)}")
+    page.evaluate("(n) => configurarNumeracion(n)", normalizar({"numeracion": {"activa": True, "total": True}})["numeracion"])
+    r = numeros_en_pantalla(page)
+    anota("RF-41: el total es el número de hojas («1 / N»)",
+          r[0] == f"1 / {total}" and r[-1] == f"{total} / {total}", f"{r[0]} … {r[-1]}")
+
+    # Cambiar la numeración no toca nada más.
+    cursor_en_hoja(page, 2, dentro=3)
+    page.evaluate("() => { resultadoPaginas.marca = 'numeracion'; }")  # sigue ahí si no se recalcula
+    antes = page.evaluate("""() => ({html: sinAnclas(editor.innerHTML), cambios, marca: resultadoPaginas.marca,
+        p0: resultadoPaginas.p0.slice(), sel: [getSelection().focusNode.textContent, getSelection().focusOffset],
+        titulo: document.title})""")
+    for crudo in casos:
+        page.evaluate("(n) => configurarNumeracion(n)", normalizar({"numeracion": crudo})["numeracion"])
+    despues = page.evaluate("""() => ({html: sinAnclas(editor.innerHTML), cambios, marca: resultadoPaginas.marca,
+        p0: resultadoPaginas.p0.slice(), sel: [getSelection().focusNode.textContent, getSelection().focusOffset],
+        titulo: document.title, pendiente: !!temporizadorPaginas})""")
+    anota("RF-41: cambiar la numeración no toca el texto", despues["html"] == antes["html"])
+    anota("RF-41: cambiar la numeración no avisa de un cambio del texto (ni entra en Ctrl+Z)",
+          despues["cambios"] == antes["cambios"] and despues["titulo"] == antes["titulo"])
+    anota("RF-41: cambiar la numeración no recalcula las hojas ni mueve el cursor",
+          despues["marca"] == antes["marca"] and despues["p0"] == antes["p0"] and despues["sel"] == antes["sel"]
+          and not despues["pendiente"], f"marca {antes['marca']} → {despues['marca']}")
+    # Escribir con numeración: los números siguen a las hojas.
+    page.evaluate("(n) => configurarNumeracion(n)", normalizar({"numeracion": {"activa": True, "total": True}})["numeracion"])
+    cursor_en_hoja(page, 1)
+    page.keyboard.press("Enter")
+    for _ in range(25):
+        page.keyboard.press("Enter")
+    esperar(page)
+    total2 = page.evaluate("() => resultadoPaginas.p0.length")
+    r = numeros_en_pantalla(page)
+    anota("RF-41: al añadir hojas escribiendo, los números y el total se rehacen",
+          total2 > total and r == [f"{k + 1} / {total2}" for k in range(total2)], f"{total} → {total2} hojas; {r[-1]}")
+    page.evaluate("() => configurarNumeracion({activa: false, total: false})")
+
+
+# Lo que se ve de cada número de la pantalla: texto, lado y dónde empieza (mm
+# desde el borde izquierdo de la hoja), como numeros_de_pdf lo saca del PDF.
+JS_NUMEROS = """() => {
+  const z = zoomEfectivo();
+  return [...document.querySelectorAll('#hojas .hoja')].map((h) => {
+    const n = h.querySelector('.numero'); const caja = h.getBoundingClientRect();
+    if (!n) return {texto: '', lado: '', x: null};
+    const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect();
+    return {texto: n.textContent, lado: n.classList.contains('abajo') ? 'abajo' : 'arriba',
+            x: (r.left - caja.left) / z * 25.4 / 96};
+  });
+}"""
+
+
+def prueba_numeros_pdf(page):
+    print("\n== 10. Números en el PDF: los mismos que en pantalla (RF-41) ==")
+    casos = [
+        ("con títulos", {"activa": True}),
+        ("con títulos", {"activa": True, "posicion": "abajo-derecha", "formato": "kanji", "inicio": 9, "total": True}),
+        ("con títulos", {"activa": True, "posicion": "abajo-izquierda", "formato": "ancho", "primera": False,
+                         "prefijo": "- ", "sufijo": " -"}),
+        ("con títulos", {"activa": True, "posicion": "arriba-centro", "formato": "kanji"}),
+        ("con títulos", {"activa": True, "posicion": "arriba-derecha", "total": True, "prefijo": "p. "}),
+        ("largo (informativo)", {"activa": True, "formato": "kanji", "inicio": 9, "primera": False,
+                                 "prefijo": "- ", "sufijo": " -", "total": True}),
+    ]
+    for nombre, crudo in casos:
+        datos = normalizar({"numeracion": crudo})
+        preparar(page, pp.textos()[nombre], datos)
+        page.evaluate("(n) => configurarNumeracion(n)", datos["numeracion"])
+        pantalla = page.evaluate(JS_NUMEROS)
+        # Sin lecturas: el furigana de la primera línea de una hoja cae en la franja que lee numeros_de_pdf.
+        page.evaluate("() => editor.classList.add('sin-furigana')")
+        pdf = pp.numeros_de_pdf(pp.pdf_de(page, 210, 297, 15))
+        page.evaluate("() => editor.classList.remove('sin-furigana')")
+        # Se lee la franja del lado de la posición elegida: pypdf da a veces una
+        # coordenada falsa a un trozo de texto del cuerpo, y en la otra franja sobra.
+        lado = datos["numeracion"]["posicion"].split("-")[0]
+        sin_espacios = [x["texto"].replace(" ", "") for x in pantalla]
+        en_pdf = [q[lado].replace(" ", "") for q in pdf]
+        lados = all(x["lado"] == lado for x in pantalla if x["texto"])
+        # Desvío con signo (PDF − pantalla, en mm). Cada motor redondea la geometría de la página al
+        # imprimir y el número se mueve un poco, siempre lo mismo: en Chrome ±0,2 mm al centro y a la
+        # izquierda y +0,5 mm a la derecha; en Qt, hasta 1,06 mm. Límite: 1,5 mm (media cifra).
+        desvios = [q["x"][0] / 72 * 25.4 - x["x"] for x, q in zip(pantalla, pdf) if x["texto"] and q["x"]]
+        desvio = max(desvios, key=abs, default=0)
+        anota(f"RF-41: {nombre} con {crudo}: el PDF lleva en cada página el número de su hoja",
+              len(pantalla) == len(pdf) and sin_espacios == en_pdf and lados,
+              f"{len(pantalla)} hojas y {len(pdf)} páginas; {en_pdf[:3]} … {en_pdf[-1:]}")
+        anota(f"RF-41: {nombre} con {crudo}: en el mismo sitio (desvío < 1,5 mm)", abs(desvio) < 1.5,
+              f"{desvio:+.2f} mm")
+    fuente = page.evaluate("""() => { const n = document.querySelector('#hojas .numero');
+        const s = getComputedStyle(n); return [s.fontFamily, s.fontSize]; }""")
+    igual = fuente[0].replace(" ", "").replace('"', "") == FUENTE_NUMERO.replace(" ", "").replace('"', "")
+    anota("RF-41: el número del PDF usa la letra y el tamaño del de la pantalla",
+          igual and fuente[1] == f"{TAMANO_NUMERO_PX}px", repr(fuente))
+    # Sin numeración, el PDF no lleva nada en los márgenes.
+    preparar(page, pp.textos()["con títulos"])
+    page.evaluate("() => configurarNumeracion({activa: false})")
+    pdf = pp.numeros_de_pdf(pp.pdf_de(page, 210, 297, 15))
+    anota("RF-41: sin numeración el PDF no lleva números", all(not q["arriba"] and not q["abajo"] for q in pdf))
+
+
+# La hoja en la que cae la letra de detrás del cursor (el cursor se pinta delante
+# de ella). hoja_del_cursor mide el rango vacío, que en una hoja que empieza a
+# mitad de párrafo cae al final de la línea de antes.
+JS_HOJA_DE_LA_LETRA = """() => {
+  const s = getSelection(); const w = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  w.currentNode = s.focusNode; let n = s.focusNode, o = s.focusOffset;
+  while (n && (n.nodeType !== Node.TEXT_NODE || o >= n.length || !sinAnclas(n.data.slice(o)) ||
+         (n.parentElement && n.parentElement.closest('rt')))) {
+    if (n.nodeType === Node.TEXT_NODE && o < n.length && sinAnclas(n.data.slice(o)) &&
+        !(n.parentElement && n.parentElement.closest('rt'))) break;
+    n = w.nextNode(); o = 0;
+  }
+  if (!n) return -1;
+  while (o < n.length && n.data[o] === '\u200b') o++;
+  const r = document.createRange(); r.setStart(n, o); r.setEnd(n, o + 1);
+  const y = (r.getBoundingClientRect().top + r.getBoundingClientRect().bottom) / 2;
+  const hojas = [...document.querySelectorAll('#hojas .hoja')].map((h) => h.getBoundingClientRect());
+  return hojas.findIndex((h) => y >= h.top && y <= h.bottom);
+}"""
+
+
+def prueba_navegar(page):
+    print("\n== 11. Navegar por páginas (RF-42) ==")
+    preparar(page, pp.textos()["largo (informativo)"])
+    html_antes = html_doc(page)
+    total = page.evaluate("() => resultadoPaginas.p0.length")
+    malas = []
+    for k in (0, 1, 7, total // 2, total - 1):
+        cursor_en_hoja(page, k, dentro=2)
+        info = page.evaluate("() => infoPaginas()")
+        if info["actual"] != k + 1 or page.evaluate(JS_HOJA_DE_LA_LETRA) != k:
+            malas.append((k, info["actual"], page.evaluate(JS_HOJA_DE_LA_LETRA)))
+    anota("RF-42: infoPaginas da la hoja del cursor (X de «Página X de Y») y el total",
+          not malas and page.evaluate("() => infoPaginas().paginas") == total, repr(malas))
+    cursor_en_hoja(page, 3, final=True)  # última letra de la hoja 3: sigue en la 3
+    anota("RF-42: con el cursor al final de una hoja, X es esa hoja",
+          page.evaluate("() => infoPaginas().actual") == 3)
+
+    tipos = page.evaluate("() => resultadoPaginas.paginas.map((k) => resultadoPaginas.lineas[k].i === 0 ? 'p' : 'f')")
+    casos = [1, 2, tipos.index("p") + 1, tipos.index("f") + 1, total]
+    malas = []
+    for n in casos:
+        r = page.evaluate("""(n) => { document.scrollingElement.scrollTop = 0; const h = irAPagina(n);
+            const c = resultadoPaginas, l = c.lineas[c.paginas[h - 1]];
+            const s = getSelection(); const rg = document.createRange(); rg.setStart(s.focusNode, s.focusOffset);
+            rg.setEnd(l.nodo, l.ini);
+            const hoja = document.querySelectorAll('#hojas .hoja')[h - 1].getBoundingClientRect();
+            return {h, entre: sinAnclas(rg.toString()), ruby: !!rubyDe(s.focusNode), colapsada: s.isCollapsed,
+                    arriba: hoja.top, foco: document.activeElement === editor}; }""", n)
+        bien = (r["h"] == n and r["entre"] == "" and not r["ruby"] and r["colapsada"] and r["foco"]
+                and -1 <= r["arriba"] <= 40 and page.evaluate(JS_HOJA_DE_LA_LETRA) == n - 1
+                and page.evaluate("() => infoPaginas().actual") == n)
+        if not bien:
+            malas.append((n, r))
+    anota("RF-42: Ir a página pone el cursor al principio de la hoja pedida y la enseña arriba "
+          "(hojas que empiezan con un párrafo y dentro de uno, la primera y la última)", not malas, repr(malas)[:300])
+    fuera = page.evaluate(f"() => [irAPagina(0), irAPagina(-3), irAPagina({total + 50})]")
+    anota("RF-42: un número fuera de 1…Y va a la primera o a la última hoja", fuera == [1, 1, total], repr(fuera))
+    anota("RF-42: Ir a página no cambia el documento", html_doc(page) == html_antes)
+
+    # Una hoja (no la primera) que empieza por una palabra con furigana: cada
+    # párrafo empieza con una, y la mitad de los párrafos son de dos líneas.
+    preparar(page, "".join(f"<div><ruby>漢字<rt>かんじ</rt></ruby>{'あ' * (20 if i % 2 else 50)}</div>"
+                           for i in range(80)))
+    con_ruby = page.evaluate("""() => { const c = resultadoPaginas;
+        return c.paginas.map((k, i) => [i + 1, !!rubyDe(c.lineas[k].nodo) || (c.lineas[k].nodo.data || '').startsWith('\u200b')])
+          .filter((x) => x[1] && x[0] > 1).map((x) => x[0]); }""")
+    if con_ruby:
+        r = page.evaluate("""(n) => { const h = irAPagina(n); const s = getSelection();
+            return {h, ruby: !!rubyDe(s.focusNode), rt: !!(s.focusNode.parentElement && s.focusNode.parentElement.closest('rt'))}; }""",
+                          con_ruby[0])
+        anota("RF-42: en una hoja que empieza por una palabra con furigana, el cursor queda fuera del <ruby>",
+              r["h"] == con_ruby[0] and not r["ruby"] and not r["rt"]
+              and page.evaluate(JS_HOJA_DE_LA_LETRA) == con_ruby[0] - 1,
+              f"hoja {con_ruby[0]}: {r}")
+    else:
+        anota("RF-42: en una hoja que empieza por una palabra con furigana, el cursor queda fuera del <ruby>",
+              False, "ninguna hoja de «con furigana» empieza por una palabra con furigana")
+
+    # Con un cambio pendiente: recalcula antes de ir.
+    preparar(page, pp.textos()["largo (informativo)"])
+    cursor_en_hoja(page, 2)
+    page.keyboard.press("Enter")
+    for _ in range(30):
+        page.keyboard.press("Enter")
+    r = page.evaluate("""() => { const antes = !!temporizadorPaginas; const h = irAPagina(10);
+        return {antes, h, pendiente: !!temporizadorPaginas}; }""")
+    entero = igual_que_entero(page)
+    anota("RF-42: con un cambio pendiente, recalcula antes de ir (y queda igual que un cálculo entero)",
+          r["antes"] and r["h"] == 10 and not r["pendiente"] and entero["igual"]
+          and page.evaluate(JS_HOJA_DE_LA_LETRA) == 9,
+          f"{r}, {entero}")
+    page.evaluate("() => document.execCommand('undo')")
+    esperar(page)
+
+    # Mientras el IME compone no hace nada.
+    cursor_en_hoja(page, 4, dentro=1)
+    antes = page.evaluate("() => [getSelection().focusNode.textContent, getSelection().focusOffset]")
+    r = page.evaluate("() => { componiendo = true; const h = irAPagina(2); componiendo = false; return h; }")
+    despues = page.evaluate("() => [getSelection().focusNode.textContent, getSelection().focusOffset]")
+    anota("RF-42: mientras el IME compone, Ir a página no hace nada (devuelve 0)", r == 0 and antes == despues)
+
+    # Con zoom (la vista ampliada con transform).
+    page.evaluate("() => ponerZoomVista(1.3)")
+    r = page.evaluate("""() => { const h = irAPagina(20);
+        const hoja = document.querySelectorAll('#hojas .hoja')[19].getBoundingClientRect(); return {h, arriba: hoja.top}; }""")
+    anota("RF-42: con zoom al 130 %, Ir a página va a la hoja y la enseña arriba",
+          r["h"] == 20 and -1 <= r["arriba"] <= 40 and page.evaluate(JS_HOJA_DE_LA_LETRA) == 19
+          and page.evaluate("() => infoPaginas().actual") == 20, repr(r))
+    page.evaluate("() => ponerZoomVista(1)")
+
+    # El aviso a Python cuando cambia el número de hojas.
+    page.evaluate("() => { document.title = ''; }")
+    cursor_en_hoja(page, 1)
+    for _ in range(30):
+        page.keyboard.press("Enter")
+    esperar(page)
+    titulo = page.evaluate("() => document.title")
+    anota("RF-42: al cambiar el número de hojas el editor avisa a Python («pag:»)", titulo.startswith("pag:"), titulo)
+    page.evaluate("() => { document.title = ''; }")
+    cursor_en_hoja(page, 5, dentro=1)
+    page.keyboard.type("あ")
+    esperar(page)
+    titulo = page.evaluate("() => document.title")
+    anota("RF-42: si el número de hojas no cambia, no hay aviso «pag:»", not titulo.startswith("pag:"), titulo)
+    page.evaluate("() => modoPagina(false)")
+    anota("RF-42: fuera del modo página, infoPaginas no da hojas e Ir a página no hace nada",
+          page.evaluate("() => [infoPaginas().activo, infoPaginas().actual, irAPagina(3)]") == [False, 0, 0])
+
+
 def prueba_tiempos(page):
     print("\n== 7. Tiempos con más de 100 páginas ==")
     azar = random.Random(3)
@@ -573,6 +842,9 @@ def main(ruta):
         prueba_numeros(page)
         prueba_tiempos(page)
         prueba_zoom(page)
+        prueba_numeracion_datos(page)
+        prueba_numeros_pdf(page)
+        prueba_navegar(page)
         anota("ningún error de JavaScript", not errores, "; ".join(errores[:3]))
         nav.close()
 

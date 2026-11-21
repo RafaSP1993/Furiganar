@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QFontComboBox,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMenu,
@@ -60,6 +61,7 @@ from .dialogos import (
     DialogoDiccionario,
     DialogoEstilos,
     DialogoLectura,
+    DialogoNumeracion,
     DialogoResaltados,
     icono_color,
     icono_letra,
@@ -330,6 +332,11 @@ class MainWindow(QMainWindow):
             accion.setShortcut(QKeySequence(atajo))
             accion.triggered.connect(lambda _=False, r=reemplazo: self.show_find(r))
             menu_edit.addAction(accion)
+        # Fase 6h (RF-42): Ir a página, como en Word. Fuera del modo página lo activa.
+        accion = QAction("&Ir a página…", self)
+        accion.setShortcut(QKeySequence("Ctrl+G"))
+        accion.triggered.connect(lambda _=False: self.go_to_page())
+        menu_edit.addAction(accion)
 
         menu_furi = self.menuBar().addMenu("&Furigana")
         for texto, atajo, funcion in [
@@ -413,6 +420,12 @@ class MainWindow(QMainWindow):
             grupo_furi.addAction(accion)
             menu_furigana.addAction(accion)
             self.acciones_furigana.append((accion, pct))
+        # Fase 6h (RF-41): numeración de las páginas, del documento (sale en el
+        # PDF). Sin atajo: Word no trae ninguno.
+        accion = QAction("&Numeración de páginas…", self)
+        accion.setToolTip("Número de página en cada hoja del modo página y del PDF")
+        accion.triggered.connect(lambda _=False: self.edit_page_numbers())
+        menu_fmt.addAction(accion)
         menu_fmt.setToolTipsVisible(True)
         menu_fmt.addSeparator()
         for item in [
@@ -709,6 +722,14 @@ class MainWindow(QMainWindow):
                                      "(con selección: los de la selección y los del documento). "
                                      "Pulsa para ver las estadísticas.")
         self.lbl_recuento.clicked.connect(lambda _=False: self.show_statistics())
+        # «Página X de Y» (RF-42), solo en modo página; al pulsarlo, Ir a página.
+        self.lbl_pagina = QToolButton()
+        self.lbl_pagina.setAutoRaise(True)
+        self.lbl_pagina.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.lbl_pagina.setToolTip("Hoja del cursor y número de hojas. Pulsa para ir a otra página (Ctrl+G).")
+        self.lbl_pagina.clicked.connect(lambda _=False: self.go_to_page())
+        self.lbl_pagina.setVisible(False)
+        barra.addPermanentWidget(self.lbl_pagina)
         barra.addPermanentWidget(self.lbl_recuento)
         self._poner_recuento(0)
         # Cada interruptor es un botón plano que equivale a la opción del menú.
@@ -786,6 +807,7 @@ class MainWindow(QMainWindow):
         if vertical and self.acc_pagina.isChecked() and self._cargado:
             self._aviso("El modo página solo está en horizontal: en vertical el texto se ve continuo.")
         self._aplicar_zoom()  # en vertical el modo página no se ve: el zoom vuelve a Qt
+        self._actualizar_pagina()
 
     def _aplicar_pagina(self) -> None:
         """Ver → Modo página o continuo (Fase 6h). Es de la vista: se recuerda en
@@ -794,6 +816,53 @@ class MainWindow(QMainWindow):
         self._js(f"modoPagina({'true' if activo else 'false'})")
         self.ajustes.setValue("vista/pagina", activo)
         self._aplicar_zoom()  # en modo página el zoom lo hace el editor
+        self._actualizar_pagina()
+
+    def _actualizar_pagina(self) -> None:
+        """«Página X de Y» en la barra de estado (RF-42): X es la hoja del cursor.
+        Solo se ve en modo página; lo pide el editor al cambiar el número de
+        hojas («pag:») y al moverse el cursor («sel:»)."""
+        if not (self.acc_pagina.isChecked() and self.acc_pagina.isEnabled()):
+            self.lbl_pagina.setVisible(False)
+            return
+
+        def al_recibir(info) -> None:
+            info = info or {}
+            total = info.get("paginas") or 0
+            if not (info.get("activo") and total):
+                self.lbl_pagina.setVisible(False)
+                return
+            self.lbl_pagina.setText(f"Página {_cifra(info.get('actual') or 1)} de {_cifra(total)}")
+            self.lbl_pagina.setVisible(True)
+
+        self._js_json("infoPaginas()", al_recibir)
+
+    def go_to_page(self) -> None:
+        """Editar → Ir a página (Ctrl+G, RF-42): el cursor al principio de la hoja
+        pedida. Fuera del modo página, primero lo activa (en vertical no puede)."""
+        if self.acc_vertical.isChecked():
+            self._aviso("El modo página solo está en horizontal: pasa a horizontal (Ctrl+Alt+V) para ir a una página.")
+            return
+        if not self.acc_pagina.isChecked():
+            self.acc_pagina.setChecked(True)  # el editor pone las hojas antes de responder a lo de abajo
+
+        def al_recibir(info) -> None:
+            info = info or {}
+            total = info.get("paginas") or 0
+            if not total:
+                return
+            n, aceptado = QInputDialog.getInt(self, "Ir a página", f"Página (de 1 a {_cifra(total)}):",
+                                              info.get("actual") or 1, 1, total)
+            self.view.setFocus()
+            if aceptado:
+                self._js_json(f"irAPagina({int(n)})", self._tras_ir_a_pagina)
+
+        self._js_json("infoPaginas()", al_recibir)
+
+    def _tras_ir_a_pagina(self, hoja) -> None:
+        if not hoja:
+            self._aviso("Termina primero la palabra que estás escribiendo con el IME.")
+        self._actualizar_pagina()
 
     # ---------- formato ----------
 
@@ -909,6 +978,28 @@ class MainWindow(QMainWindow):
         self._marcar_modificado()
         self._aviso(f"Furigana al {self.datos['furigana']} % de la letra.")
 
+    def edit_page_numbers(self) -> None:
+        """Formato → Numeración de páginas… (RF-41): cambia los datos del
+        documento, no el texto. Como el tamaño del furigana, marca el documento
+        como modificado y no entra en Ctrl+Z."""
+        dialogo = DialogoNumeracion(self, self.datos["numeracion"])
+        aceptado = dialogo.exec()
+        self.view.setFocus()
+        if not aceptado:
+            return
+        nuevos = document.normalizar({**self.datos, "numeracion": dialogo.numeracion()})
+        if nuevos["numeracion"] == self.datos["numeracion"]:
+            return
+        self.datos = nuevos
+        self._aplicar_datos()
+        self._marcar_modificado()
+        if not self.datos["numeracion"]["activa"]:
+            self._aviso("Páginas sin numerar.")
+        elif self.acc_pagina.isChecked() and self.acc_pagina.isEnabled():
+            self._aviso("Páginas numeradas.")
+        else:
+            self._aviso("Páginas numeradas: los números se ven en modo página (Ctrl+Alt+P) y en el PDF.")
+
     def _aplicar_marcas(self, visibles: bool) -> None:
         """Ver → Mostrar marcas de formato (es de la vista: se recuerda, no se guarda)."""
         self._js(f"mostrarMarcas({'true' if visibles else 'false'})")
@@ -1011,6 +1102,8 @@ class MainWindow(QMainWindow):
         guardado, así que lo que se ve y lo que se guarda no se separan.
         """
         self._js(f"aplicarCSSDatos({json.dumps(document.css_de_datos(self.datos))})")
+        # Los números de las hojas del modo página (RF-41); no toca el texto.
+        self._js(f"configurarNumeracion({json.dumps(self.datos['numeracion'])})")
         self._llenar_menu_resaltados()
         self._llenar_menu_colores()
         self._llenar_combo_estilos()
@@ -1186,6 +1279,10 @@ class MainWindow(QMainWindow):
         if title.startswith("sel:"):  # se ha movido la selección
             self._pedir_formato()
             self._timer_recuento.start()  # el recuento enseña también el de la selección
+            self._actualizar_pagina()  # «Página X de Y» sigue al cursor
+            return
+        if title.startswith("pag:"):  # ha cambiado el número de hojas del modo página
+            self._actualizar_pagina()
             return
         if title.startswith("marcas:"):  # Ctrl+Mayús+8 en el editor
             self.acc_marcas.toggle()
@@ -1231,12 +1328,15 @@ class MainWindow(QMainWindow):
             doc = export.estadisticas(info.get("documento") or "")
             seleccion = info.get("seleccion") or ""
             sel = export.estadisticas(seleccion) if seleccion else None
+            # Las hojas A4 del modo página (RF-42): el mismo cálculo que la pantalla.
+            hojas = info.get("paginas") or {}
+            doc["paginas_a4"] = hojas.get("paginas") if hojas.get("activo") else None
             caja = QMessageBox(self)
             caja.setWindowTitle("Estadísticas")
             caja.setText(self._tabla_estadisticas(doc, sel))
             caja.exec()
 
-        self._js_json("datosEstadisticas()", al_recibir)
+        self._js_json("Object.assign(datosEstadisticas(), {paginas: infoPaginas()})", al_recibir)
 
     @staticmethod
     def _tabla_estadisticas(doc: dict, sel: dict | None) -> str:
@@ -1246,11 +1346,18 @@ class MainWindow(QMainWindow):
         def paginas(e: dict) -> str:
             return f"{_cifra(e['paginas_400'])} ({_cifra(e['lineas_400'])} líneas)"
 
+        def hojas_a4(e: dict) -> str:
+            if e is sel:
+                return ""  # de la selección no se calculan
+            n = e.get("paginas_a4")
+            return _cifra(n) if n else "— (activa el modo página)"
+
         filas = [
             ("Caracteres (文字数)", lambda e: _cifra(e["caracteres"])),
             ("Caracteres con espacios", lambda e: _cifra(e["caracteres_con_espacios"])),
             ("Párrafos", lambda e: _cifra(e["parrafos"])),
             ("Páginas de 400字詰め", paginas),
+            ("Páginas A4 (modo página)", hojas_a4),
         ]
         celda = "<td style='padding:2px 0 2px 18px' align='right'>{}</td>"
         cabecera = "<tr><td></td>" + "".join(celda.format(f"<b>{t}</b>") for t, _e in columnas) + "</tr>"
