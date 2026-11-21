@@ -21,6 +21,9 @@ Lo que se comprueba (tarea 2, modo página en pantalla):
 7. Numeración desde los datos del documento (RF-41, tarea 3): los números de
    la pantalla son los de `document.texto_numero`, con el total; cambiarla no
    toca el texto, ni el reparto, ni el cursor, ni avisa de un cambio.
+8. Números en el PDF (RF-41, tarea 4): con el @page de css_de_datos, cada
+   página del PDF de Chrome lleva el mismo número que su hoja en pantalla, en
+   el mismo sitio y con la misma letra (también en el texto de 44 páginas).
 
 Carga `editor.html` a pelo en Chrome (sin Qt). Lo de Qt (menú, botón,
 QSettings, el PDF de printToPdf, el zoom) lo prueba `tests/prueba_6h_qt.py` en
@@ -40,7 +43,14 @@ sys.path.insert(0, str(RAIZ / "tests"))
 import prueba_paginas as pp  # noqa: E402  (textos, script del estudio y comparación)
 
 from furiedit import conversion, pagina  # noqa: E402
-from furiedit.document import DATOS_POR_DEFECTO, css_de_datos, normalizar, texto_numero  # noqa: E402
+from furiedit.document import (  # noqa: E402
+    DATOS_POR_DEFECTO,
+    FUENTE_NUMERO,
+    TAMANO_NUMERO_PX,
+    css_de_datos,
+    normalizar,
+    texto_numero,
+)
 
 POR_DEFECTO = RAIZ / "src/furiedit/ui/editor.html"
 CHROME = "/usr/bin/google-chrome"  # en Windows no existe: se usa el Chrome instalado
@@ -508,6 +518,69 @@ def prueba_numeracion_datos(page):
     page.evaluate("() => configurarNumeracion({activa: false, total: false})")
 
 
+# Lo que se ve de cada número de la pantalla: texto, lado y dónde empieza (mm
+# desde el borde izquierdo de la hoja), como numeros_de_pdf lo saca del PDF.
+JS_NUMEROS = """() => {
+  const z = zoomEfectivo();
+  return [...document.querySelectorAll('#hojas .hoja')].map((h) => {
+    const n = h.querySelector('.numero'); const caja = h.getBoundingClientRect();
+    if (!n) return {texto: '', lado: '', x: null};
+    const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect();
+    return {texto: n.textContent, lado: n.classList.contains('abajo') ? 'abajo' : 'arriba',
+            x: (r.left - caja.left) / z * 25.4 / 96};
+  });
+}"""
+
+
+def prueba_numeros_pdf(page):
+    print("\n== 10. Números en el PDF: los mismos que en pantalla (RF-41) ==")
+    casos = [
+        ("con títulos", {"activa": True}),
+        ("con títulos", {"activa": True, "posicion": "abajo-derecha", "formato": "kanji", "inicio": 9, "total": True}),
+        ("con títulos", {"activa": True, "posicion": "abajo-izquierda", "formato": "ancho", "primera": False,
+                         "prefijo": "- ", "sufijo": " -"}),
+        ("con títulos", {"activa": True, "posicion": "arriba-centro", "formato": "kanji"}),
+        ("con títulos", {"activa": True, "posicion": "arriba-derecha", "total": True, "prefijo": "p. "}),
+        ("largo (informativo)", {"activa": True, "formato": "kanji", "inicio": 9, "primera": False,
+                                 "prefijo": "- ", "sufijo": " -", "total": True}),
+    ]
+    for nombre, crudo in casos:
+        datos = normalizar({"numeracion": crudo})
+        preparar(page, pp.textos()[nombre], datos)
+        page.evaluate("(n) => configurarNumeracion(n)", datos["numeracion"])
+        pantalla = page.evaluate(JS_NUMEROS)
+        # Sin lecturas: el furigana de la primera línea de una hoja cae en la franja que lee numeros_de_pdf.
+        page.evaluate("() => editor.classList.add('sin-furigana')")
+        pdf = pp.numeros_de_pdf(pp.pdf_de(page, 210, 297, 15))
+        page.evaluate("() => editor.classList.remove('sin-furigana')")
+        # Se lee la franja del lado de la posición elegida: pypdf da a veces una
+        # coordenada falsa a un trozo de texto del cuerpo, y en la otra franja sobra.
+        lado = datos["numeracion"]["posicion"].split("-")[0]
+        sin_espacios = [x["texto"].replace(" ", "") for x in pantalla]
+        en_pdf = [q[lado].replace(" ", "") for q in pdf]
+        lados = all(x["lado"] == lado for x in pantalla if x["texto"])
+        # Desvío con signo (PDF − pantalla, en mm). Cada motor redondea la geometría de la página al
+        # imprimir y el número se mueve un poco, siempre lo mismo: en Chrome ±0,2 mm al centro y a la
+        # izquierda y +0,5 mm a la derecha; en Qt, hasta 1,06 mm. Límite: 1,5 mm (media cifra).
+        desvios = [q["x"][0] / 72 * 25.4 - x["x"] for x, q in zip(pantalla, pdf) if x["texto"] and q["x"]]
+        desvio = max(desvios, key=abs, default=0)
+        anota(f"RF-41: {nombre} con {crudo}: el PDF lleva en cada página el número de su hoja",
+              len(pantalla) == len(pdf) and sin_espacios == en_pdf and lados,
+              f"{len(pantalla)} hojas y {len(pdf)} páginas; {en_pdf[:3]} … {en_pdf[-1:]}")
+        anota(f"RF-41: {nombre} con {crudo}: en el mismo sitio (desvío < 1,5 mm)", abs(desvio) < 1.5,
+              f"{desvio:+.2f} mm")
+    fuente = page.evaluate("""() => { const n = document.querySelector('#hojas .numero');
+        const s = getComputedStyle(n); return [s.fontFamily, s.fontSize]; }""")
+    igual = fuente[0].replace(" ", "").replace('"', "") == FUENTE_NUMERO.replace(" ", "").replace('"', "")
+    anota("RF-41: el número del PDF usa la letra y el tamaño del de la pantalla",
+          igual and fuente[1] == f"{TAMANO_NUMERO_PX}px", repr(fuente))
+    # Sin numeración, el PDF no lleva nada en los márgenes.
+    preparar(page, pp.textos()["con títulos"])
+    page.evaluate("() => configurarNumeracion({activa: false})")
+    pdf = pp.numeros_de_pdf(pp.pdf_de(page, 210, 297, 15))
+    anota("RF-41: sin numeración el PDF no lleva números", all(not q["arriba"] and not q["abajo"] for q in pdf))
+
+
 def prueba_tiempos(page):
     print("\n== 7. Tiempos con más de 100 páginas ==")
     azar = random.Random(3)
@@ -636,6 +709,7 @@ def main(ruta):
         prueba_tiempos(page)
         prueba_zoom(page)
         prueba_numeracion_datos(page)
+        prueba_numeros_pdf(page)
         anota("ningún error de JavaScript", not errores, "; ".join(errores[:3]))
         nav.close()
 

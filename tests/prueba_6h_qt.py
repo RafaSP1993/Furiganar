@@ -19,6 +19,8 @@ Construye la ventana de verdad (oculta) y comprueba lo que Playwright no puede:
    (con la casilla marcada en un documento sin numeración), los datos del
    documento, que se guardan, marcan el documento como cambiado y numeran las
    hojas sin tocar el texto.
+8. Números en el PDF (RF-41, tarea 4): con printToPdf, cada página lleva el
+   número de su hoja, en el mismo sitio, también en el texto de 44 páginas.
 
 Escribe el resultado en `tests/datos/prueba_6h_qt.md`.
 
@@ -520,5 +522,48 @@ def test_numeracion(ventana, monkeypatch):
                 not v.datos["numeracion"]["activa"] and v.dirty
                 and js(v, "document.querySelectorAll('#hojas .numero').length") == 0)
     v.dirty = False
+    modo_pagina(v, False)
+    assert ok
+
+
+def test_numeros_en_el_pdf(ventana):
+    """RF-41 (tarea 4): el PDF de la app lleva los mismos números que la pantalla."""
+    import prueba_paginas_qt as ppq  # _franjas: el texto de las franjas de arriba y abajo con QtPdf
+
+    v = ventana
+    INFORME.append("\n## Números de página: pantalla frente al PDF (RF-41)\n")
+    INFORME.append("| Texto | Numeración | Hojas | Páginas | Primeros números del PDF | Desvío en x |")
+    INFORME.append("|---|---|---|---|---|---|")
+    casos = [
+        ("largo (informativo)", {"activa": True, "formato": "kanji", "inicio": 9, "primera": False,
+                                 "prefijo": "- ", "sufijo": " -", "total": True}),
+        ("con títulos", {"activa": True}),
+        ("con títulos", {"activa": True, "posicion": "arriba-derecha", "formato": "ancho", "total": True}),
+        ("con títulos", {"activa": True, "posicion": "abajo-izquierda", "prefijo": "p. "}),
+    ]
+    modo_pagina(v, True)
+    ok = True
+    for i, (nombre, crudo) in enumerate(casos):
+        datos = document.normalizar({"numeracion": crudo})
+        poner(v, pp.textos()[nombre], datos)
+        pantalla = js(v, f"({p6.JS_NUMEROS})()")
+        ruta = TEMPORAL / f"numeros_{i}.pdf"
+        js(v, "(editor.classList.add('sin-furigana'), true)")  # el furigana de arriba no cae en la franja
+        hecho = _esperar(lambda: v._exportar_pdf(ruta), v.view.page().pdfPrintingFinished)[1]
+        js(v, "(editor.classList.remove('sin-furigana'), true)")
+        pdf = ppq._franjas(ruta)
+        lado = datos["numeracion"]["posicion"].split("-")[0]
+        a = [x["texto"].replace(" ", "") for x in pantalla]
+        b = [q[lado] for q in pdf]
+        # Desvío con signo (PDF − pantalla, en mm): QPageLayout redondea la página a puntos enteros y el
+        # número se mueve un poco, siempre lo mismo (1,06 mm a la derecha el 2026-11-21). Límite: 1,5 mm.
+        desvios = [q["x"][0] * 25.4 / 72 - x["x"] for x, q in zip(pantalla, pdf) if x["texto"] and q["x"]]
+        desvio = max(desvios, key=abs, default=0)
+        INFORME.append(f"| {nombre} | {crudo} | {len(pantalla)} | {len(pdf)} | {' · '.join(b[:3])} | {desvio:+.2f} mm |")
+        ok &= anota(f"RF-41: {nombre}: cada página del PDF lleva el número de su hoja",
+                    hecho and a == b, f"{a[:3]} / {b[:3]}")
+        ok &= anota(f"RF-41: {nombre}: en el mismo sitio que en pantalla (desvío < 1,5 mm)", abs(desvio) < 1.5,
+                    f"{desvio:+.2f} mm")
+    poner(v, pp.textos()["con títulos"])
     modo_pagina(v, False)
     assert ok
