@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "furiedit"
+version = "0.1.0"
+description = "Editor de texto japonés con furigana sobre los kanjis (WYSIWYG)"
+requires-python = ">=3.11"
+dependencies = ["PySide6", "fugashi", "unidic-lite"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller"]
+
+[project.gui-scripts]
+furiedit = "furiedit.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+furiedit = ["ui/editor.html", "modelo_lecturas.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
