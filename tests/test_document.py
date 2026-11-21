@@ -600,3 +600,49 @@ def test_rf41_texto_numero():
     assert texto_numero({**n, "total": True}, 0, 12) == "1 / 12"
     assert texto_numero({**n, "total": True, "inicio": 9}, 2, 3) == "11 / 3"
     assert texto_numero({**n, "total": True, "formato": "kanji"}, 1, 12) == "二 / 十二"
+
+
+def test_rf41_sin_numeracion_no_hay_page():
+    assert "@page" not in css_de_datos(DATOS_POR_DEFECTO)
+    assert "@page" not in css_de_datos({"numeracion": {"activa": False, "total": True}})
+
+
+def test_rf41_css_de_la_numeracion():
+    css = css_de_datos({"numeracion": {"activa": True}})
+    assert "@page { @bottom-center { content: counter(page, decimal); font: 14px/1 " in css
+    assert "@page :first" not in css and "@counter-style" not in css
+    cajas = {"abajo-centro": "bottom-center", "abajo-derecha": "bottom-right", "abajo-izquierda": "bottom-left",
+             "arriba-centro": "top-center", "arriba-derecha": "top-right"}
+    for posicion, caja in cajas.items():
+        assert f"@page {{ @{caja} {{" in css_de_datos({"numeracion": {"activa": True, "posicion": posicion}})
+    assert "counter(page, japanese-informal)" in css_de_datos({"numeracion": {"activa": True, "formato": "kanji"}})
+    ancho = css_de_datos({"numeracion": {"activa": True, "formato": "ancho"}})
+    assert '@counter-style furiedit-ancho { system: numeric; symbols: "０" "１" "２" "３" "４" "５" "６" "７" "８" "９"; }' in ancho
+    assert "counter(page, furiedit-ancho)" in ancho
+
+
+def test_rf41_css_empezar_en_n_portada_y_total():
+    css = css_de_datos({"numeracion": {"activa": True, "inicio": 9, "primera": False, "total": True,
+                                       "prefijo": "- ", "sufijo": " -", "formato": "kanji"}})
+    assert ('content: "- " counter(page, japanese-informal) " / " counter(pages, japanese-informal) " -";'
+            in css)
+    assert "@page :first { counter-set: page 9; @bottom-center { content: none; } }" in css
+    assert "@page :first { counter-set: page 3; }" in css_de_datos({"numeracion": {"activa": True, "inicio": 3}})
+
+
+def test_rf41_el_texto_alrededor_no_rompe_el_css(tmp_path):
+    """El prefijo lo escribe el usuario: comillas, barras y </style> van escapados."""
+    css = css_de_datos({"numeracion": {"activa": True, "prefijo": '"</style>', "sufijo": "\\"}})
+    assert '"</style>' not in css and "</style>" not in css
+    assert r'content: "\22 \3c /style\3e " counter(page, decimal) "\5c ";' in css
+    f = tmp_path / "doc.html"
+    save(str(f), "texto", {"numeracion": {"activa": True, "prefijo": "</style>"}})
+    html, datos = load(str(f))
+    assert html == "texto" and datos["numeracion"]["prefijo"] == "</style>"
+
+
+def test_rf41_el_archivo_lleva_la_numeracion(tmp_path):
+    f = tmp_path / "doc.html"
+    save(str(f), "texto", {"numeracion": {"activa": True, "posicion": "abajo-derecha"}})
+    crudo = f.read_text(encoding="utf-8")
+    assert "@page { @bottom-right { content: counter(page, decimal);" in crudo

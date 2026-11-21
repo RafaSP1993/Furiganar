@@ -106,6 +106,17 @@ POSICIONES_NUMERO = ("abajo-centro", "abajo-derecha", "abajo-izquierda", "arriba
 FORMATOS_NUMERO = ("arabe", "ancho", "kanji")
 NUMERO_INICIO_MAX = 9999  # el formato en kanji llega hasta 九千九百九十九
 NUMERO_TEXTO_MAX = 10     # caracteres del prefijo y del sufijo
+# El número en el PDF (y al imprimir el HTML guardado) va en la caja de margen
+# de @page; los márgenes los pone la exportación (QPageLayout, 15 mm). Con la
+# misma letra que el número de las hojas del modo página (#hojas .numero en
+# editor.html, que usa --fuente): la prueba de Chrome comprueba que coinciden.
+FUENTE_NUMERO = ('"BIZ UDMincho Medium", "BIZ UDMincho", "Yu Mincho", "Noto Serif JP", '
+                 '"Noto Serif CJK JP", "Hiragino Mincho ProN", serif')
+TAMANO_NUMERO_PX = 14
+CAJAS_NUMERO = {"abajo-centro": "bottom-center", "abajo-derecha": "bottom-right",
+                "abajo-izquierda": "bottom-left", "arriba-centro": "top-center",
+                "arriba-derecha": "top-right"}
+ESTILOS_NUMERO = {"arabe": "decimal", "ancho": "furiedit-ancho", "kanji": "japanese-informal"}
 NUMERACION_POR_DEFECTO = {
     "activa": False,
     "posicion": "abajo-centro",
@@ -415,7 +426,46 @@ def css_de_datos(datos: dict) -> str:
     lineas.append("  @media screen {")
     lineas.extend(oscuras)
     lineas.append("  }")
+    lineas.extend(_css_numeracion(datos["numeracion"]))
     return "\n".join(lineas)
+
+
+def _css_numeracion(n: dict) -> list[str]:
+    """Los números de página del PDF (RF-41): @page con su caja de margen, como
+    los de las hojas del modo página. counter(page) cuenta las páginas del PDF
+    y counter(pages) es el total (el número de hojas). En pantalla @page no hace
+    nada; en el archivo guardado vale al imprimirlo desde un navegador."""
+    if not n["activa"]:
+        return []
+    estilo = ESTILOS_NUMERO[n["formato"]]
+    contenido = f"counter(page, {estilo})"
+    if n["total"]:
+        contenido += f' " / " counter(pages, {estilo})'
+    if n["prefijo"]:
+        contenido = f"{_cadena_css(n['prefijo'])} {contenido}"
+    if n["sufijo"]:
+        contenido = f"{contenido} {_cadena_css(n['sufijo'])}"
+    caja = CAJAS_NUMERO[n["posicion"]]
+    lineas = []
+    if n["formato"] == "ancho":
+        cifras = " ".join(f'"{chr(0xFF10 + i)}"' for i in range(10))
+        lineas.append(f"  @counter-style furiedit-ancho {{ system: numeric; symbols: {cifras}; }}")
+    lineas.append(f"  @page {{ @{caja} {{ content: {contenido}; font: {TAMANO_NUMERO_PX}px/1 {FUENTE_NUMERO}; "
+                  "color: #1f1f1f; } }")
+    primera = []
+    if n["inicio"] != 1:
+        primera.append(f"counter-set: page {n['inicio']};")
+    if not n["primera"]:
+        primera.append(f"@{caja} {{ content: none; }}")
+    if primera:
+        lineas.append(f"  @page :first {{ {' '.join(primera)} }}")
+    return lineas
+
+
+def _cadena_css(texto: str) -> str:
+    """Un texto como cadena de CSS. Las comillas, la barra y < > van escapados:
+    el prefijo lo escribe el usuario y acaba dentro de un <style>."""
+    return '"' + "".join(f"\\{ord(c):x} " if c in '\\"<>' else c for c in texto) + '"'
 
 
 def _css_estilo(e: dict, minimo: float = INTERLINEADO_MIN) -> str:

@@ -1,4 +1,4 @@
-# Fase 6h en la app (2026-11-21 21:16)
+# Fase 6h en la app (2026-11-21 21:28)
 
 - Qt 6.12.0, PySide6 6.12.0, Chromium 140.0.7339.225
 
@@ -28,27 +28,27 @@
 
 - OK: Ver → Modo página, marcable, con Ctrl+Alt+P — Ctrl+Alt+P
 - OK: botón de la barra de estado: «Continuo» — Continuo
-- OK: pulsar el botón pone el modo página: «Página», hojas en el editor — {'activo': True, 'paginas': 8, 'ms': 19.799999997019768}
+- OK: pulsar el botón pone el modo página: «Página», hojas en el editor — {'activo': True, 'paginas': 8, 'ms': 19.599999994039536}
 - OK: se recuerda en QSettings (vista/pagina)
 - OK: cambiar de modo no marca el documento como cambiado
 - OK: volver a continuo: el documento es el mismo, sin hojas ni reglas
 - OK: en vertical: menú y botón desactivados, el editor se ve continuo — {'activo': False, 'paginas': 0, 'ms': 0}
 - OK: en vertical, la pista del botón lo explica — El modo página solo está en horizontal
-- OK: al volver a horizontal: activados y otra vez en modo página — {'activo': True, 'paginas': 8, 'ms': 21.400000005960464}
+- OK: al volver a horizontal: activados y otra vez en modo página — {'activo': True, 'paginas': 8, 'ms': 19.099999994039536}
 
 ## Pantalla frente al PDF (printToPdf, A4, 15 mm)
 
 | Texto | Hojas en pantalla | Páginas del PDF | Desvío máximo | Coincide | Cálculo |
 |---|---|---|---|---|---|
-| largo (informativo) | 44 | 44 | 0 | sí | 166 ms |
+| largo (informativo) | 44 | 44 | 0 | sí | 180 ms |
 - OK: largo (informativo): cada línea en la caja de su hoja — 44 hojas, 0 fuera
-| con furigana | 8 | 8 | 0 | sí | 46 ms |
+| con furigana | 8 | 8 | 0 | sí | 51 ms |
 - OK: con furigana: cada línea en la caja de su hoja — 8 hojas, 0 fuera
-| con salto manual | 11 | 11 | 0 | sí | 24 ms |
+| con salto manual | 11 | 11 | 0 | sí | 29 ms |
 - OK: con salto manual: cada línea en la caja de su hoja — 11 hojas, 0 fuera
 | con títulos | 8 | 8 | 0 | sí | 20 ms |
 - OK: con títulos: cada línea en la caja de su hoja — 8 hojas, 0 fuera
-| largo con furigana al 60 % | 45 | 45 | 0 | sí | 181 ms |
+| largo con furigana al 60 % | 45 | 45 | 0 | sí | 178 ms |
 - OK: largo con furigana al 60 %: cada línea en la caja de su hoja — 45 hojas, 0 fuera
 
 - OK: las hojas de la pantalla son las páginas del PDF en todos los textos (desvío 0)
@@ -65,14 +65,14 @@
 - OK: Intro en la hoja 2: el cálculo por partes es igual que uno entero y todo cae en su hoja — 44 hojas, 0 líneas fuera
 - OK: deshacer: el cálculo por partes es igual que uno entero y todo cae en su hoja — 44 hojas, 0 líneas fuera
 - OK: escribir sí marca el documento como cambiado (como siempre)
-- (una letra en la hoja 51: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 10 ms, dibujar 1 ms, vista 6 ms, quitar 0 ms, cursor 0 ms, reglas 0 ms, hojas 0 ms)
-- (una línea más en la hoja 50: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 10 ms, dibujar 4 ms, vista 166 ms, quitar 1 ms, cursor 0 ms, reglas 3 ms, hojas 0 ms)
+- (una letra en la hoja 51: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 11 ms, dibujar 1 ms, vista 7 ms, quitar 0 ms, cursor 0 ms, reglas 0 ms, hojas 0 ms)
+- (una línea más en la hoja 50: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 10 ms, dibujar 5 ms, vista 172 ms, quitar 1 ms, cursor 0 ms, reglas 3 ms, hojas 0 ms)
 
 ## Tiempos con 133 hojas
 
-- entrar en modo página: 799 ms
-- recalcular tras una letra en la hoja 51: 17 ms
-- recalcular tras una línea más en la hoja 50: 180 ms
+- entrar en modo página: 874 ms
+- recalcular tras una letra en la hoja 51: 19 ms
+- recalcular tras una línea más en la hoja 50: 188 ms
 - OK: más de 100 hojas — 133
 - OK: RNF-02: recalcular tras una letra: menos de 300 ms
 - OK: RNF-02: recalcular cuando se mueven todas las hojas de detrás: menos de 300 ms
@@ -89,3 +89,20 @@
 - OK: RF-41: un documento nuevo no tiene numeración
 - OK: RF-41: al abrirlo, las hojas vuelven a llevar sus números — ['', '- 十 / 八 -', '- 十一 / 八 -'] …
 - OK: RF-41: desmarcar la casilla quita los números (y marca el documento como cambiado)
+
+## Números de página: pantalla frente al PDF (RF-41)
+
+| Texto | Numeración | Hojas | Páginas | Primeros números del PDF | Desvío en x |
+|---|---|---|---|---|---|
+| largo (informativo) | {'activa': True, 'formato': 'kanji', 'inicio': 9, 'primera': False, 'prefijo': '- ', 'sufijo': ' -', 'total': True} | 44 | 44 |  · -十/四十四- · -十一/四十四- | -0.09 mm |
+- OK: RF-41: largo (informativo): cada página del PDF lleva el número de su hoja — ['', '-十/四十四-', '-十一/四十四-'] / ['', '-十/四十四-', '-十一/四十四-']
+- OK: RF-41: largo (informativo): en el mismo sitio que en pantalla (desvío < 1,5 mm) — -0.09 mm
+| con títulos | {'activa': True} | 8 | 8 | 1 · 2 · 3 | +0.35 mm |
+- OK: RF-41: con títulos: cada página del PDF lleva el número de su hoja — ['1', '2', '3'] / ['1', '2', '3']
+- OK: RF-41: con títulos: en el mismo sitio que en pantalla (desvío < 1,5 mm) — +0.35 mm
+| con títulos | {'activa': True, 'posicion': 'arriba-derecha', 'formato': 'ancho', 'total': True} | 8 | 8 | １/８ · ２/８ · ３/８ | +1.06 mm |
+- OK: RF-41: con títulos: cada página del PDF lleva el número de su hoja — ['１/８', '２/８', '３/８'] / ['１/８', '２/８', '３/８']
+- OK: RF-41: con títulos: en el mismo sitio que en pantalla (desvío < 1,5 mm) — +1.06 mm
+| con títulos | {'activa': True, 'posicion': 'abajo-izquierda', 'prefijo': 'p. '} | 8 | 8 | p.1 · p.2 · p.3 | +0.17 mm |
+- OK: RF-41: con títulos: cada página del PDF lleva el número de su hoja — ['p.1', 'p.2', 'p.3'] / ['p.1', 'p.2', 'p.3']
+- OK: RF-41: con títulos: en el mismo sitio que en pantalla (desvío < 1,5 mm) — +0.17 mm
