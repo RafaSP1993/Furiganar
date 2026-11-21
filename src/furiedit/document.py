@@ -15,13 +15,15 @@ Python le pasa al editor (`aplicarCSSDatos`). Así no hay dos CSS que puedan
 acabar diciendo cosas distintas.
 
 Desde la 6g los datos llevan también el tamaño del furigana (`furigana`, en %
-de la letra) y aquí está `importar_texto` (Archivo → Importar texto…).
+de la letra) y aquí está `importar_texto` (Archivo → Importar texto…). Desde la
+6h, la numeración de las páginas (`numeracion`, RF-41).
 """
 import codecs
 import copy
 import html as html_mod
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 START = '<div id="editor">'
@@ -92,6 +94,28 @@ ESPACIADO_MIN, ESPACIADO_MAX = -0.2, 1.0
 # Tamaño del furigana (Fase 6g), en % de la letra de su palabra. Lo normal en
 # los libros es la mitad; se deja elegir entre 40 y 60 %.
 FURIGANA_MIN, FURIGANA_MAX, FURIGANA_NORMAL = 40, 60, 50
+
+
+# Numeración de las páginas (Fase 6h, RF-41). Es del documento porque cambia
+# el PDF. Un documento sin la clave (los de antes y los nuevos) no se numera.
+# posicion: la caja de margen de @page; formato: arabe (1), ancho (１) o kanji
+# (一, como japanese-informal); inicio: el número de la primera hoja; primera:
+# si la primera hoja lleva número; prefijo y sufijo: texto alrededor («- 1 -»);
+# total: añade « / » y el número de hojas («1 / 12»).
+POSICIONES_NUMERO = ("abajo-centro", "abajo-derecha", "abajo-izquierda", "arriba-centro", "arriba-derecha")
+FORMATOS_NUMERO = ("arabe", "ancho", "kanji")
+NUMERO_INICIO_MAX = 9999  # el formato en kanji llega hasta 九千九百九十九
+NUMERO_TEXTO_MAX = 10     # caracteres del prefijo y del sufijo
+NUMERACION_POR_DEFECTO = {
+    "activa": False,
+    "posicion": "abajo-centro",
+    "formato": "arabe",
+    "inicio": 1,
+    "primera": True,
+    "prefijo": "",
+    "sufijo": "",
+    "total": False,
+}
 
 
 def interlineado_minimo(furigana: int) -> float:
@@ -176,13 +200,75 @@ def normalizar(datos) -> dict:
     """
     if not isinstance(datos, dict):
         datos = {}
-    propias = ("resaltados", "estilos", "colores", "furigana")
+    propias = ("resaltados", "estilos", "colores", "furigana", "numeracion")
     out = {k: v for k, v in datos.items() if k not in propias}
     out["resaltados"] = _resaltados_validos(datos.get("resaltados"))
     out["estilos"] = _estilos_validos(datos.get("estilos"))
     out["colores"] = _colores_validos(datos.get("colores"))
     out["furigana"] = _furigana_valido(datos.get("furigana"))
+    out["numeracion"] = _numeracion_valida(datos.get("numeracion"))
     return out
+
+
+def _numeracion_valida(valor) -> dict:
+    """Numeración de las páginas: cada opción que no vale vuelve a su valor por
+    defecto. Sin la clave (documento antiguo o nuevo) no hay numeración."""
+    n = dict(NUMERACION_POR_DEFECTO)
+    if not isinstance(valor, dict):
+        return n
+    for clave in ("activa", "primera", "total"):
+        if isinstance(valor.get(clave), bool):
+            n[clave] = valor[clave]
+    if valor.get("posicion") in POSICIONES_NUMERO:
+        n["posicion"] = valor["posicion"]
+    if valor.get("formato") in FORMATOS_NUMERO:
+        n["formato"] = valor["formato"]
+    inicio = valor.get("inicio")
+    if isinstance(inicio, (int, float)) and not isinstance(inicio, bool) and inicio == inicio:
+        n["inicio"] = int(round(max(1, min(inicio, NUMERO_INICIO_MAX))))
+    for clave in ("prefijo", "sufijo"):
+        if isinstance(valor.get(clave), str):
+            # Sin saltos de línea ni caracteres de control: va en una línea del margen.
+            limpio = "".join(c for c in valor[clave] if not unicodedata.category(c).startswith("C"))
+            n[clave] = limpio[:NUMERO_TEXTO_MAX]
+    return n
+
+
+def numero_con_formato(v: int, formato: str) -> str:
+    """Un número de página como lo escribe el PDF: 12, １２ o 十二. Es lo mismo
+    que hacen numeroConFormato (editor.html) y counter(page, …) en @page."""
+    if formato == "ancho":
+        return "".join(chr(ord(c) + 0xFEE0) if c.isdigit() else c for c in str(v))
+    if formato == "kanji":
+        return _numero_kanji(v)
+    return str(v)
+
+
+def _numero_kanji(v: int) -> str:
+    """Como counter(page, japanese-informal): 一 … 十 十一 … 百 … 千 (sin 一
+    delante de 十, 百 y 千), hasta 9999; más allá, en cifras."""
+    if v <= 0 or v > 9999:
+        return str(v)
+    cifras = "〇一二三四五六七八九"
+    s = ""
+    for valor, signo in ((1000, "千"), (100, "百"), (10, "十")):
+        c = v // valor % 10
+        if c:
+            s += (cifras[c] if c > 1 else "") + signo
+    return s + (cifras[v % 10] if v % 10 else "")
+
+
+def texto_numero(numeracion: dict, k: int, total: int) -> str:
+    """El texto del número de la hoja k (desde 0) de un documento de total
+    hojas; "" si esa hoja no lleva número. Lo usa la vista previa del diálogo;
+    en pantalla lo escribe el editor (textoNumeroPagina) y en el PDF, @page."""
+    n = _numeracion_valida(numeracion)
+    if not n["activa"] or (k == 0 and not n["primera"]):
+        return ""
+    texto = numero_con_formato(n["inicio"] + k, n["formato"])
+    if n["total"]:
+        texto += " / " + numero_con_formato(total, n["formato"])
+    return n["prefijo"] + texto + n["sufijo"]
 
 
 def _furigana_valido(valor) -> int:
