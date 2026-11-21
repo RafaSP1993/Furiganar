@@ -474,10 +474,10 @@ def prueba_tiempos(page):
     tiempos["Intro en la hoja 2 (mueve todas las hojas)"] = calculo(page)["ms"]
     for k, v in tiempos.items():
         print(f"        recalcular tras {k}: {v:.0f} ms")
-    anota("recalcular tras escribir sin cambiar de línea: menos de 20 ms",
-          tiempos["una letra en la hoja 51"] < 20 and tiempos["una letra en la última hoja"] < 20)
-    anota("recalcular cuando se mueven todas las hojas de detrás: menos de 200 ms",
-          max(tiempos.values()) < 200, f"{max(tiempos.values()):.0f} ms")
+    anota("RNF-02: recalcular tras escribir sin cambiar de línea: menos de 300 ms",
+          tiempos["una letra en la hoja 51"] < 300 and tiempos["una letra en la última hoja"] < 300)
+    anota("RNF-02: recalcular cuando se mueven todas las hojas de detrás: menos de 300 ms",
+          max(tiempos.values()) < 300, f"{max(tiempos.values()):.0f} ms")
     # Lo que cuesta cada tecla: con el modo página, lo mismo que sin él (el
     # MutationObserver solo apunta; se recalcula en la pausa).
     def teclas():
@@ -497,8 +497,8 @@ def prueba_tiempos(page):
     print(f"        40 letras seguidas: {con:.0f} ms con el modo página, {sin:.0f} ms sin él")
     # Cada tecla cuesta algo más en modo página (Chromium tiene en cuenta los
     # flotantes de las franjas al maquetar la línea), pero muy por debajo de lo
-    # que se nota: menos de 8 ms por tecla, con la maquetación incluida.
-    anota("escribir en modo página: menos de 8 ms por tecla (40 letras con su maquetación)", con < 320,
+    # que se nota. Límite de la spec (RNF-02): menos de 50 ms por tecla, con la maquetación incluida.
+    anota("RNF-02: escribir en modo página: menos de 50 ms por tecla (40 letras con su maquetación)", con < 2000,
           f"{con / 40:.1f} ms por tecla ({sin / 40:.1f} sin el modo página)")
 
 

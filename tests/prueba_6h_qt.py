@@ -420,8 +420,8 @@ def test_tiempos(ventana):
     for k, ms in medidas.items():
         INFORME.append(f"- {k}: {ms:.0f} ms")
     ok = anota("más de 100 hojas", total["paginas"] > 100, str(total["paginas"]))
-    ok &= anota("recalcular tras una letra: menos de 30 ms", medidas["recalcular tras una letra en la hoja 51"] < 30)
-    ok &= anota("recalcular cuando se mueven todas las hojas de detrás: menos de 200 ms",
-                medidas["recalcular tras una línea más en la hoja 50"] < 200)
+    ok &= anota("RNF-02: recalcular tras una letra: menos de 300 ms", medidas["recalcular tras una letra en la hoja 51"] < 300)
+    ok &= anota("RNF-02: recalcular cuando se mueven todas las hojas de detrás: menos de 300 ms",
+                medidas["recalcular tras una línea más en la hoja 50"] < 300)
     modo_pagina(v, False)
     assert ok
