@@ -14,7 +14,7 @@ Trozo de kanji:
   con ヵ y ヶ como parte de los kanji, igual que Aozora: 3ヶ月 -> ヶ月) con su lectura (開く/あく -> 開/あ).
   Si la palabra está escrita de otra forma en la frase (脚 por 足, １日 por 一日), se usa esa forma.
 - Los números en cifras y en kanji son la misma palabra (ADR-14): la clave de cada trozo lleva el número
-  en kanji (canonico: １日 -> 一日, 10分 -> 十分). Si el núcleo tiene kana en medio (取り扱い), se parte en tramos de
+  en kanji (canonico, en src/furiedit/modelo.py desde la 6i.1: １日 -> 一日, 10分 -> 十分). Si el núcleo tiene kana en medio (取り扱い), se parte en tramos de
   kanji alineados con la lectura (取/と, 扱/あつか).
 
 Normalización de las lecturas: katakana -> hiragana, sin espacios, y la ー del braille de Aozora
@@ -48,9 +48,12 @@ from pathlib import Path
 
 ML = Path(__file__).resolve().parent
 RAIZ = ML.parent
-sys.path.append(str(ML))
+for _p in (str(ML), str(RAIZ / "src")):
+    if _p not in sys.path:
+        sys.path.append(_p)
 
 from dataset import ejemplos as ejemplos_tanaka  # noqa: E402
+from furiedit.modelo import canonico  # noqa: E402,F401  (ADR-14; una sola fuente con la app, 6i.1)
 
 DATOS = ML / "datos"
 AOZORA = DATOS / "aozora_dataset.zip"
@@ -72,31 +75,6 @@ TRAMO_KANJI = re.compile(f"[{_KANJI}]+")
 _KANA_DENTRO = re.compile(r"[ぁ-ゖァ-ヴー]+")  # kana dentro de un núcleo (ヵ y ヶ van con los kanji)
 _NUCLEO = re.compile(r"[ぁ-ゖァ-ヴー]*(.*?)[ぁ-ゖァ-ヴー]*", re.S)
 _HIRAGANA = re.compile(r"[ぁ-ゖ]+")
-_CIFRAS = re.compile(r"[0-9０-９]+")
-_DIGITO = "一二三四五六七八九"
-
-
-def _en_kanji(n: int) -> str:
-    """1..9999 en kanji: 10 -> 十, 21 -> 二十一, 105 -> 百五, 2019 -> 二千十九."""
-    out = ""
-    for valor, signo in ((1000, "千"), (100, "百"), (10, "十")):
-        d, n = divmod(n, valor)
-        if d:
-            out += ("" if d == 1 else _DIGITO[d - 1]) + signo
-    return out + (_DIGITO[n - 1] if n else "")
-
-
-def canonico(texto: str) -> str:
-    """El texto con sus números en kanji (ADR-14): １日 -> 一日, 10分 -> 十分, 20歳 -> 二十歳.
-
-    Solo de 1 a 9999 y sin ceros a la izquierda; lo demás se deja igual (007, 12345).
-    """
-    def cambiar(m):
-        cifras = m.group().translate(str.maketrans("０１２３４５６７８９", "0123456789"))
-        if cifras.startswith("0") or int(cifras) > 9999:
-            return m.group()
-        return _en_kanji(int(cifras))
-    return _CIFRAS.sub(cambiar, texto)
 
 # Vocal de cada kana (las pequeñas ゃゅょ dan la del sonido entero: きょ -> o).
 _FILAS = {
@@ -445,8 +423,9 @@ def palabras_sin_anotar(texto: str) -> list[tuple[str, list[str]]]:
 # ---------------------------------------------------------------- informe y muestra
 
 def palabras_tanaka_40(minimo: int = 10, tanaka: Path = TANAKA) -> tuple[list[str], set[str]]:
-    """Las palabras ambiguas de Tanaka tal como las elige ml/modelo.py (por palabra de diccionario,
-    con la lectura de sus kanjis y ≥ `minimo` ejemplos en dos o más lecturas): las «40 palabras».
+    """Las palabras ambiguas de Tanaka tal como las elegía ml/modelo.py (el modelo de 8 palabras, quitado en la 6i.1;
+    por palabra de diccionario, con la lectura de sus kanjis y ≥ `minimo` ejemplos en dos o más lecturas): las «40
+    palabras».
 
     Devuelve (palabras, sus trozos de kanji)."""
     por_palabra, trozos = defaultdict(Counter), defaultdict(set)
