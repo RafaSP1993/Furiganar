@@ -20,6 +20,8 @@ tests/datos/tokens_mecab.txt
 tests/datos/textos_control_prensa.md
 # Noticia de la auditoría anotada (6i, tarea 12): también tiene derechos de autor
 tests/datos/texto_auditoria_noticia.md
+# Páginas web pegadas en FuriEdit (6i, capa 4 del banco): textos de terceros
+tests/datos/pegado_web_*.html
 
 # Respaldos de antes de cada fase (con Git ya no hacen falta)
 respaldos/
@@ -31,3 +33,8 @@ respaldos/
 
 # PDF que generan las pruebas de Qt (se rehacen al ejecutarlas)
 tests/datos/*.pdf
+
+# Banco de pruebas de la 6i (tarea 6): informes y resultados con frases de los corpus (KWDLC, Wikipedia, Aozora)
+tests/datos/banco/informe_*.md
+tests/datos/banco/resultados_*
+tests/datos/pegado_web_*_anotado.md
