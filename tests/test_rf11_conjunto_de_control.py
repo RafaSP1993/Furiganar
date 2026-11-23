@@ -142,10 +142,29 @@ def _app(texto: str, usar_modelo: bool = True):
     return segs
 
 
+def lectura_en(frase: str, ini: int, fin: int, analizar) -> str:
+    """Lectura que da el analizador (texto -> segmentos) a frase[ini:fin] ('?' si no se puede aislar).
+
+    (Antes en tests/informe_lecturas.py, quitado en la 6i.1.)"""
+    from furiedit.readings import kata_to_hira
+
+    pos, partes = 0, []
+    for seg in analizar(frase):
+        a, b = pos, pos + len(seg.text)
+        pos = b
+        if b <= ini or a >= fin:
+            continue
+        if a < ini or b > fin:  # el segmento sobresale de la palabra
+            if seg.ruby is None:  # texto sin lectura: se toma la parte que cae dentro
+                partes.append(kata_to_hira(seg.text[max(ini, a) - a: min(fin, b) - a]))
+                continue
+            return "?(" + seg.text + "=" + seg.ruby + ")"
+        partes.append(seg.ruby if seg.ruby else kata_to_hira(seg.text))
+    return "".join(partes)
+
+
 def _comparar(texto, palabras, segs):
     """[(ini, fin, esperadas, obtenida)] por palabra; si la app corta distinto, por grupo de palabras seguidas."""
-    from informe_lecturas import lectura_en
-
     out, k = [], 0
     while k < len(palabras):
         j = k  # grupo de palabras anotadas sin nada entre ellas

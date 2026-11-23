@@ -23,4 +23,6 @@ def test_rendimiento_autofurigana():
     )
     t0 = time.perf_counter()
     furiganize_html(src)
-    assert time.perf_counter() - t0 < LIMITE_S
+    segundos = time.perf_counter() - t0
+    print(f"\nRNF-02, criterio 3: {sum(len(l) for l in lineas)} caracteres en {segundos:.2f} s (límite {LIMITE_S} s)")
+    assert segundos < LIMITE_S

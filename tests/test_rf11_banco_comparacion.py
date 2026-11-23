@@ -1,8 +1,10 @@
-"""Banco de pruebas, parte 5: MeCab solo frente a MeCab + modelo por Añadir furigana (RF-11, criterio 5; 6i, tarea 6).
+"""Banco de pruebas: MeCab solo frente a MeCab + modelo por Añadir furigana (RF-11, criterio 5; 6i, tarea 6; 6i.1).
 
 Un solo test, una sola ejecución, en el PC (necesita MeCab). No cambia la app: mide los dos sistemas tal como son
 (`add_furigana` con `usar_modelo=False` y con `usar_modelo=True`, por `render.furiganize_html`, con el diccionario
-personal vacío), palabra a palabra sobre los mismos textos. Plan de la 6i, §5.1 («Parte 5»).
+personal vacío), palabra a palabra sobre los mismos textos. Plan de la 6i, §5.1 («Parte 5»). Desde la 6i.1, «MeCab +
+modelo» es la app con el SVM lineal de candidatas (ADR-16): el informe compara sus cifras con las que midió la
+comparación de la 6i (tienen que salir iguales; si no, se explica cada diferencia) y añade el F1 macro.
 
 Pasos (el informe se escribe antes de las características, para que sirva aunque algo falle después):
 
@@ -19,9 +21,10 @@ Pasos (el informe se escribe antes de las características, para que sirva aunqu
    (ruby igual, ruby que parte el trozo: se unen las lecturas; ruby sobre varios trozos: se comparan unidas; ruby que
    abarca texto sin anotar: «no comparable») y los trozos con dos lecturas válidas, que valen las dos.
 5. **Informe** `tests/datos/banco/informe_comparacion.md` (no se versiona: lleva frases de los corpus y de la prensa).
-6. **Características de MeCab para la tarea 8** en `ml/datos/caracteristicas_mecab.tsv.gz` (no se versiona): las
-   partes `train` y `dev` de los cuatro corpus (partición congelada), por cada trozo con dos o más lecturas en el
-   léxico. Aozora, con un tope de TOPE_AOZORA ejemplos por (parte, trozo, lectura), al azar con semilla fija.
+6. **Solo con `FURIEDIT_CARACTERISTICAS=1`** (para reentrenar el modelo; tarda): las características de MeCab en
+   `ml/datos/caracteristicas_mecab.tsv.gz` (no se versiona): las partes `train` y `dev` de los cuatro corpus (partición
+   congelada), por cada trozo con dos o más lecturas en el léxico. Aozora, con un tope de TOPE_AOZORA ejemplos por
+   (parte, trozo, lectura), al azar con semilla fija. La «lectura de MeCab» es la de la app sin modelo.
 
 «Con candidatas» = el trozo (con el número en kanji, ADR-14) tiene dos o más lecturas con ≥ 10 ejemplos cada una
 en el léxico de la tarea 12 (los «puntos de decisión» de la parte 2). McNemar exacto (binomial, dos colas).
@@ -31,6 +34,7 @@ Uso:  pytest tests/test_rf11_banco_comparacion.py -v -s
 import bisect
 import gzip
 import math
+import os
 import random
 import re
 import sys
@@ -50,7 +54,8 @@ import candidatas as cand  # noqa: E402
 import knp  # noqa: E402
 import test_rf11_banco_externo as externo  # noqa: E402
 import test_rf11_conjunto_de_control as control  # noqa: E402
-from informe_lecturas import lectura_en  # noqa: E402
+
+lectura_en = control.lectura_en
 
 DATOS = control.DATOS
 INFORME = banco.BANCO / "informe_comparacion.md"
@@ -60,6 +65,18 @@ PARRAFOS_WEB = {1: 13, 2: 21, 3: 14, 4: 28}  # párrafos de cada pegado_web_N.ht
 TOPE_AOZORA = 50  # ejemplos de Aozora por (parte, trozo, lectura) en las características
 MAX_LISTA = 50  # casos en que no coinciden que se listan en KWDLC y Wikipedia
 CORPUS_TEST = {"kwdlc": "KWDLC test", "wikipedia": "Wikipedia test"}
+CUATRO = ("web1", "web2", "web3", "web4", "noticia", "control")  # la capa 4 entera
+# Lo que midió la comparación de la 6i para el SVM lineal de candidatas (`informe_tarea8.md`, 2026-11-23):
+# {capa: (palabras, % MeCab solo, % SVM, gana − pierde, (gana, pierde) o None, F1 macro del SVM)}.
+ESPERADO_6I = {
+    "capa 3": (706, 72.9, 77.8, 34, (49, 15), 0.745),
+    "capa 4": (3047, 96.5, 97.0, 18, (22, 4), 0.937),
+    "páginas y noticia": (1979, 97.8, 98.1, 7, (7, 0), 0.964),
+    "control": (1068, 94.0, 95.0, 11, (15, 4), 0.931),
+    "KWDLC test": (12966, 96.5, 97.2, 91, None, 0.935),
+    "Wikipedia test": (4341, 97.0, 98.0, 41, None, 0.950),
+    "todo": (21060, 95.8, 96.7, 184, None, 0.926),
+}
 COLUMNAS = ("corpus", "origen", "parte", "pliegue", "frase", "inicio", "fin", "trozo", "lectura", "lectura_mecab",
             "palabra", "base", "pos1", "pos2", "ant_pos1", "ant_pos2", "sig_pos1", "sig_pos2", "ant_particula",
             "numero_delante", "sigue_suru")
@@ -119,6 +136,26 @@ def cuentas(casos) -> dict:
     c = dict(c)
     c["p"] = mcnemar(c.get("gana", 0), c.get("pierde", 0))
     return c
+
+
+def f1_macro(casos, sistema: str = "b") -> float | None:
+    """F1 macro en las palabras con candidatas (pedido por el usuario, 2026-11-23): media del F1 de cada (palabra,
+    lectura) de la referencia, de modo que una lectura rara pesa lo mismo que una frecuente. Con dos lecturas válidas,
+    la elegida cuenta como la de referencia si es una de ellas. sistema: "a" (MeCab solo) o "b" (MeCab + modelo)."""
+    tp, fp, fn = Counter(), Counter(), Counter()
+    for x in casos:
+        if not x.candidata:
+            continue
+        sale, bien = (x.a, x.ba) if sistema == "a" else (x.b, x.bb)
+        if bien:
+            tp[(x.palabra, sale)] += 1
+        else:
+            fn[(x.palabra, x.esperadas[0])] += 1
+            fp[(x.palabra, sale)] += 1
+    clases = set(tp) | set(fn)
+    if not clases:
+        return None
+    return sum(2 * tp[c] / (2 * tp[c] + fp[c] + fn[c]) for c in clases) / len(clases)
 
 
 def _segs(texto: str):
@@ -427,12 +464,69 @@ def _linea(x: Caso) -> str:
             f"{' · con candidatas' if x.candidata else ''} — {x.contexto()}")
 
 
+def agrupadas(capas) -> dict:
+    """Las capas con los mismos nombres que la comparación de la 6i (`ESPERADO_6I`)."""
+    out = {"capa 3": capas.get("capa 3", []), "capa 4": [x for k in CUATRO for x in capas.get(k, [])],
+           "páginas y noticia": [x for k in CUATRO[:5] for x in capas.get(k, [])], "control": capas.get("control", [])}
+    for k in CORPUS_TEST.values():
+        if k in capas:
+            out[k] = capas[k]
+    out["todo"] = out["capa 3"] + out["capa 4"] + [x for k in CORPUS_TEST.values() for x in capas.get(k, [])]
+    return out
+
+
+def _f1(v):
+    return "—" if v is None else f"{v:.3f}"
+
+
+def seccion_6i(capas, fallos) -> list[str]:
+    """El criterio 5 por capa, el F1 macro y las cifras frente a las de la comparación de la 6i."""
+    agr = agrupadas(capas)
+    L = ["## RF-11, criterio 5, por capa", "",
+         "Hace falta: en la capa 3 y en la capa 4 entera, gana > pierde con p < 0,05; y 0 fallos nuevos en el control.",
+         "", "| Punto | Gana / pierde | p | Cumple |", "|---|---|---|---|"]
+    for k in ("capa 3", "capa 4"):
+        c = cuentas(agr[k])
+        ok = c.get("gana", 0) > c.get("pierde", 0) and c["p"] < 0.05
+        L.append(f"| {k} | {c.get('gana', 0)} / {c.get('pierde', 0)} | {_p(c['p'])} | {'✔' if ok else '✘'} |")
+    L += [f"| control: fallos nuevos | {len(fallos[1])} | — | {'✔' if not fallos[1] else '✘'} |", ""]
+    L += ["## F1 macro (palabras con candidatas)", "",
+          "Media del acierto de cada lectura de cada palabra (de 0 a 1): una lectura rara (一日 = ついたち) pesa lo mismo "
+          "que una frecuente (一日 = いちにち). Si el % de aciertos sube pero el F1 macro baja, el modelo gana con las "
+          "lecturas frecuentes a costa de las raras.", "",
+          "| Capa | MeCab solo | MeCab + modelo |", "|---|---|---|"]
+    for k, v in agr.items():
+        L.append(f"| {k} | {_f1(f1_macro(v, 'a'))} | {_f1(f1_macro(v, 'b'))} |")
+    L += ["", "## Frente a la comparación de la 6i (SVM lineal de candidatas)", "",
+          "Cada celda: **6i / ahora**. La app tiene que dar lo mismo que midió la comparación (`informe_tarea8.md`); "
+          "«igual» = mismas palabras, misma mejora neta (y mismos gana / pierde donde se conocen) y el mismo % con un "
+          "decimal. Si algo no es igual, la lista de casos de abajo dice cuáles cambian.", "",
+          "| Capa | Palabras | MeCab solo | MeCab + modelo | Gana − pierde | Gana / pierde | F1 macro | ¿Igual? |",
+          "|---|---|---|---|---|---|---|---|"]
+    for k, (n, pa, pb, neta, gp, f1) in ESPERADO_6I.items():
+        if k not in agr:
+            L.append(f"| {k} | {n} / — | | | | | | no está |")
+            continue
+        c = cuentas(agr[k])
+        m = c.get("n", 0)
+        ya = round(100 * c.get("a", 0) / m, 1) if m else None
+        yb = round(100 * c.get("b", 0) / m, 1) if m else None
+        yneta, ygp = c.get("gana", 0) - c.get("pierde", 0), (c.get("gana", 0), c.get("pierde", 0))
+        yf1 = f1_macro(agr[k], "b")
+        igual = m == n and yneta == neta and (gp is None or ygp == gp) and ya == pa and yb == pb
+        L.append(f"| {k} | {n} / {m} | {pa} / {ya} | {pb} / {yb} | {neta:+d} / {yneta:+d} | "
+                 f"{'—' if gp is None else f'{gp[0]}/{gp[1]}'} / {ygp[0]}/{ygp[1]} | {f1:.3f} / {_f1(yf1)} | "
+                 f"{'sí' if igual else '**no**'} |")
+    return L + [""]
+
+
 def informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac=None) -> str:
-    L = ["# Banco de pruebas, parte 5: MeCab solo frente a MeCab + modelo (6i, tarea 6)", "",
+    L = ["# Banco de pruebas: MeCab solo frente a MeCab + modelo (6i, tarea 6; 6i.1)", "",
          f"Generado por `tests/test_rf11_banco_comparacion.py` el {date.today().isoformat()} ({extra['segundos']:.0f} s "
          "hasta el informe). No se versiona (lleva frases de los corpus y de la prensa). **MeCab solo** = "
-         "`add_furigana(usar_modelo=False)`; **MeCab + modelo** = la app de hoy (8 palabras, umbral "
-         f"{extra['umbral']}); los dos por `render.furiganize_html`, con el diccionario personal vacío. «Con "
+         "`add_furigana(usar_modelo=False)`; **MeCab + modelo** = la app: SVM lineal de candidatas (ADR-16; umbral "
+         f"{extra['umbral']}, {extra['trozos']} trozos en su léxico); los dos por `render.furiganize_html`, con el "
+         "diccionario personal vacío. «Con "
          f"candidatas»: el trozo tiene dos o más lecturas con ≥ {banco.MINIMO} ejemplos cada una en el léxico de la "
          "tarea 12. McNemar exacto, dos colas, sobre gana/pierde.", ""]
     L += ["## Formato y textos de la capa 4", ""]
@@ -463,6 +557,7 @@ def informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac=None)
     for k in orden[5:]:
         if k in capas:
             L.append(_fila(k, capas[k]))
+    L.append(_fila("**capa 4 entera (páginas, noticia y control)**", [x for k in CUATRO for x in capas.get(k, [])]))
     L.append(_fila("**total capas 3 y 4 (con noticia y control)**", tot, no_comp.get("capa 3", ())))
     for k in CORPUS_TEST.values():
         if k in capas:
@@ -472,6 +567,7 @@ def informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac=None)
                        [x for k in CORPUS_TEST.values() for x in no_comp.get(k, ())]))
         L.append(_fila("**todo**", tot + corp, [x for v in no_comp.values() for x in v]))
     L += [""] + [f"- {k}: no está (se salta)." for k in CORPUS_TEST.values() if k not in capas] + [""]
+    L += seccion_6i(capas, fallos)
 
     L += ["## Fallos nuevos del control", "",
           "Lecturas de los textos de control distintas de la referencia que no están en `textos_control_defectos.tsv` "
@@ -507,9 +603,10 @@ def informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac=None)
             f"- **{x.palabra}** esperada {'|'.join(x.esperadas)} · MeCab {x.a} · modelo {x.b} — {x.contexto()}"
             for x in v[:20]] + [""]
 
-    L += ["## Características de MeCab para la tarea 8", ""]
+    L += ["## Características de MeCab (para reentrenar el modelo)", ""]
     if carac is None:
-        L += ["Pendientes (se escriben después de este informe; si no aparecen aquí, algo falló al escribirlas)."]
+        L += ["No se escriben: hace falta `FURIEDIT_CARACTERISTICAS=1` (o se escriben después de este informe y, si no "
+              "aparecen aquí, algo falló al escribirlas)."]
     elif "error" in carac:
         L += [f"No se escribieron: {carac['error']}"]
     else:
@@ -531,13 +628,15 @@ def informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac=None)
 def test_rf11_banco_comparacion(monkeypatch):
     """RF-11, criterio 5: los dos sistemas en las capas 3 y 4, el control y el test de KWDLC y Wikipedia."""
     pytest.importorskip("fugashi")
-    from furiedit import readings
+    from furiedit import modelo, readings
 
     monkeypatch.setattr(readings, "personal", {})  # el diccionario del usuario no cuenta
     t0 = time.time()
     lexico = cand.cargar_lexico(cand.LEXICO)
     amb = _amb(lexico)
-    capas, no_comp, extra, fallos = {}, {}, {"umbral": readings.UMBRAL_MODELO}, ([], [])
+    m = modelo.cargar()
+    capas, no_comp, fallos = {}, {}, ([], [])
+    extra = {"umbral": m.umbral if m else "— (sin modelo)", "trozos": len(m.lexico) if m else 0}
 
     print("1/6 formato…", flush=True)
     paginas, problemas, avisos = comprobar_paginas()
@@ -569,13 +668,17 @@ def test_rf11_banco_comparacion(monkeypatch):
     INFORME.write_text(informe(capas, no_comp, problemas, avisos, otras, fallos, extra), encoding="utf-8")
     print(f"   escrito {INFORME}", flush=True)
 
-    print("6/6 características para la tarea 8…", flush=True)
-    if not cand.EJEMPLOS.exists() or not banco.PARTICION.exists():
-        carac = {"error": "faltan candidatas_ejemplos.tsv.gz o la partición congelada"}
+    carac = None
+    if os.environ.get("FURIEDIT_CARACTERISTICAS") == "1":
+        print("6/6 características de MeCab (para reentrenar)…", flush=True)
+        if not cand.EJEMPLOS.exists() or not banco.PARTICION.exists():
+            carac = {"error": "faltan candidatas_ejemplos.tsv.gz o la partición congelada"}
+        else:
+            carac = escribir_caracteristicas(lexico)
+        INFORME.write_text(informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac), encoding="utf-8")
+        print(f"   escrito {CARACTERISTICAS} y rehecho {INFORME.name} ({time.time() - t0:.0f} s)", flush=True)
     else:
-        carac = escribir_caracteristicas(lexico)
-    INFORME.write_text(informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac), encoding="utf-8")
-    print(f"   escrito {CARACTERISTICAS} y rehecho {INFORME.name} ({time.time() - t0:.0f} s)", flush=True)
+        print("6/6 características: no (FURIEDIT_CARACTERISTICAS=1 para escribirlas)", flush=True)
 
     assert not problemas, f"{len(problemas)} problemas de formato o de texto (ver {INFORME.name}): {problemas[:3]}"
-    assert "error" not in carac, carac.get("error")
+    assert carac is None or "error" not in carac, carac.get("error")
