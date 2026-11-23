@@ -1,0 +1,65 @@
+# Fallos conocidos de los textos de control (RF-11, criterio 4). Uno por línea, separados por tabulador.
+# aparición: número de vez que esa palabra sale en ese texto (1 = la primera). El test no falla por estos.
+# Clasificados por el usuario el 2026-11-21 con el primer informe de textos completos.
+texto	palabra	aparición	esperada	nota
+shuri	高良	1	たから	nombre propio
+shuri	高良	2	たから	nombre propio
+itami	児相	1	じそう	abreviatura: MeCab corta 児 + 相
+itami	児相	2	じそう	abreviatura: MeCab corta 児 + 相
+itami	児相	3	じそう	abreviatura: MeCab corta 児 + 相
+itami	徠音	1	らのん	nombre propio (el texto da la lectura entre paréntesis)
+itami	相談所	1	そうだんじょ	lectura oficial じょ; la app da しょ (también se oye)
+itami	行	1	おこな	行った: いった/おこなった
+itami	児相	4	じそう	abreviatura: MeCab corta 児 + 相
+itami	徠音	2	らのん	nombre propio (el texto da la lectura entre paréntesis)
+itami	児相	5	じそう	abreviatura: MeCab corta 児 + 相
+itami	児相	6	じそう	abreviatura: MeCab corta 児 + 相
+itami	徠音	3	らのん	nombre propio (el texto da la lectura entre paréntesis)
+itami	児相	7	じそう	abreviatura: MeCab corta 児 + 相
+itami	児相	8	じそう	abreviatura: MeCab corta 児 + 相
+itami	心配事	1	しんぱいごと	連濁 (ごと)
+kataller	股抜	1	またぬ	MeCab lee 股 como こ
+kataller	分	2	わけ	分 de empate (勝敗): la regla de contadores no lo contempla
+kataller	本	1	ほん	contador 本: cambio de sonido
+imizu	佑青	1	ゆうせい	nombre propio (el texto da la lectura entre paréntesis)
+imizu	意気込	1	いきご	連濁 (ごむ)
+takamachi	福岡町	1	ふくおかまち	topónimo: まち/ちょう
+takamachi	思慮深	1	しりょぶか	連濁 (ぶかい)
+takamachi	思慮深	2	しりょぶか	連濁 (ぶかい)
+diario	一日中	1	いちにちじゅう	MeCab corta 一 + 日中
+diario	雨	1	あめ	arrastrado por el corte 一 + 日中
+diario	何	2	なん	el modelo pierde (MeCab daba なん)
+diario	何	3	なん	el modelo pierde (MeCab daba なん)
+diario	一日	1	ついたち	MeCab corta 一 + 日: el modelo no lo ve
+tienda	方	1	かた	方 = persona
+tienda	方	2	かた	方 = persona
+tienda	人気	2	ひとけ	人気 = ひとけ
+tienda	側	2	がわ	el modelo pierde (MeCab daba がわ)
+tienda	言	1	い	言う: furigana い (se pronuncia ゆう)
+numeros	本	1	ぼん	contador 本: cambio de sonido
+numeros	本	3	ほん	contador 本: cambio de sonido
+numeros	匹	1	ぴき	contador 匹: cambio de sonido
+numeros	匹	2	びき	contador 匹: cambio de sonido
+numeros	杯	1	ぱい	contador 杯: cambio de sonido
+nanji	何人	1	なんにん	el modelo pierde (MeCab daba なんにん)
+nanji	何本	1	なんぼん	contador 本: cambio de sonido
+nanji	三本	1	さんぼん	contador 本 con número en kanji
+nanji	何	2	なに	何か = なにか
+nanji	何時	2	なんどき	何時 = なんどき/いつ (poco habitual hoy)
+nanji	何時	3	いつ	何時 = なんどき/いつ (poco habitual hoy)
+nichi	四月	1	しがつ	四月 = しがつ
+nichi	四月	2	しがつ	四月 = しがつ
+nichi	七日	1	なのか|なぬか	día del mes con número en kanji
+nichi	二日	1	ふつか	día del mes con número en kanji
+nichi	開	6	ひら	el modelo pierde (花が開く = ひらく)
+kongo	今日	1	こんにち	今日 = こんにち (hoy en día)
+ambiguos	日曜日	1	にちようび	MeCab corta 日曜 + 日 (ひ)
+ambiguos	市場	1	いちば	市場 = いちば (mercado)
+ambiguos	生物	1	なまもの	生物 = なまもの
+ambiguos	辛	1	から	辛い = からい
+ambiguos	辛	2	から	辛い = からい
+ambiguos	金曜日	1	きんようび	MeCab corta 金曜 + 日 (ひ)
+ambiguos	空	1	す	空く = すく
+lugares	日本人	1	にほんじん	人 sufijo leído にん
+lugares	富士山	1	ふじさん	山 = さん
+lugares	外国人	1	がいこくじん	人 sufijo leído にん
