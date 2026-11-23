@@ -1,7 +1,9 @@
 """Lecturas automáticas: análisis morfológico y alineado de okurigana. No importa Qt."""
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+
+from . import modelo
 
 # Kanji (incluye extensión A) y los signos que se comportan como kanji.
 _KANJI = re.compile(r"[㐀-䶿一-鿿々〆ヶ]")
@@ -21,7 +23,7 @@ LECTURAS_PREFERIDAS = {
 SIN_PREFERENCIA = {
     "日本": ("銀行", "放送", "郵便", "武道館"),
 }
-# Lecturas alternativas conocidas que el modelo no cubre (se ofrecen en F2).
+# Lecturas alternativas conocidas que se ofrecen en F2, antes que las del léxico del modelo.
 LECTURAS_ALTERNATIVAS = {
     "日本": ["にほん", "にっぽん"],
     "私": ["わたし", "わたくし"],
@@ -37,10 +39,6 @@ LECTURAS_ALTERNATIVAS = {
     "行": ["い", "おこな"],
     "生": ["なま", "い", "う", "せい"],
 }
-# El modelo solo cambia la lectura de MeCab si está al menos así de seguro
-# (con 0,8 en la prueba gana 290 lecturas y pierde 4; ver ml/INSTRUCCIONES_MODELO.md).
-UMBRAL_MODELO = 0.8
-
 # Contadores detrás de un número en cifras (12日, ３人): MeCab, sin contexto,
 # puede leer 12日 como 12か. Aquí la lectura del contador es fija.
 # 分 depende del número (ふん/ぷん; ぶん en 2分の1): lo resuelve lectura_contador.
@@ -73,10 +71,6 @@ _CON_CONTADOR = re.compile(
     rf"([{_CIFRAS}]*)({'|'.join(CONTADORES)})({'|'.join(SUFIJOS_CONTADOR)})?"
 )
 _CIFRAS_AL_FINAL = re.compile(rf"[{_CIFRAS}]*$")
-# Tipos de palabra a los que no se aplica el modelo: un sufijo como el 人 de
-# 日本人 (じん) no es la palabra 人 que el modelo aprendió (ひと / にん).
-_SIN_MODELO = ("接尾辞", "接頭辞")
-
 # Diccionario personal activo {palabra: lectura}: manda sobre todo lo demás.
 # Lo carga y guarda la interfaz (diccionario.py); aquí solo se aplica.
 personal: dict[str, str] = {}
@@ -189,7 +183,7 @@ def lectura_contador(numero: str, contador: str, antes: str, despues: str) -> tu
 def add_furigana(text: str, usar_modelo: bool = True) -> list[Segment]:
     """Analiza text y devuelve segmentos con la lectura sobre los kanjis.
 
-    Orden: diccionario personal > contadores > tabla de preferencias > modelo > UniDic.
+    Orden (RF-09): diccionario personal > contadores > tabla de preferencias > modelo > UniDic.
     """
     segmentos: list[Segment] = []
     for ini, fin, fija in _partir_por_diccionario(text):
@@ -216,10 +210,23 @@ def _partir_por_diccionario(text: str) -> list[tuple[int, int, str | None]]:
     return out
 
 
-def _analizar(text: str, ini: int, fin: int, usar_modelo: bool) -> list[Segment]:
-    """Segmentos de text[ini:fin] con las lecturas de MeCab (y del modelo)."""
+def _vecinas(lista: list[Token], ini: int) -> tuple:
+    """(tokens con su posición en el texto entero, inicios, finales): el contexto de MeCab para el modelo."""
+    toks = lista if ini == 0 else [replace(tk, inicio=tk.inicio + ini) for tk in lista]
+    return toks, [tk.inicio for tk in toks], [tk.inicio + len(tk.texto) for tk in toks]
+
+
+def _analizar(text: str, ini: int, fin: int, usar_modelo: bool, vecinas: tuple | None = None) -> list[Segment]:
+    """Segmentos de text[ini:fin] con las lecturas de MeCab (y del modelo).
+
+    vecinas: los tokens de MeCab de los que el modelo saca el contexto. Se calculan una vez, con el primer análisis
+    del tramo (sin volver a llamar a MeCab); si hay que reanalizar lo que sigue a un contador, se siguen usando los
+    del primer análisis, como en la comparación de la 6i.
+    """
     trozo = text[ini:fin]
     lista = tokens(trozo)
+    if usar_modelo and vecinas is None:
+        vecinas = _vecinas(lista, ini)
     segmentos: list[Segment] = []
     pos = 0
     contador_previo = ""  # contador de la palabra anterior (para 1年 + 中 sueltos)
@@ -232,7 +239,7 @@ def _analizar(text: str, ini: int, fin: int, usar_modelo: bool) -> list[Segment]
         if hecho == "reanalizar":
             # MeCab había leído contador + sufijo como otra palabra (日中 = にっちゅう)
             # y eso arrastra a lo siguiente (雨 -> う): se vuelve a analizar el resto.
-            return segmentos + _analizar(text, ini + pos, fin, usar_modelo)
+            return segmentos + _analizar(text, ini + pos, fin, usar_modelo, vecinas)
         if hecho:
             contador_previo = hecho
             continue
@@ -247,7 +254,7 @@ def _analizar(text: str, ini: int, fin: int, usar_modelo: bool) -> list[Segment]
         if lectura and tiene_kanji(tok.texto):
             partes = split_okurigana(tok.texto, lectura)
             if usar_modelo:
-                partes = _con_modelo(tok, partes, text, ini)
+                partes = _con_modelo(tok, partes, text, ini + tok.inicio, vecinas)
             segmentos += [Segment(t, r) for t, r in partes]
         else:
             segmentos.append(Segment(tok.texto))
@@ -323,31 +330,33 @@ def _preferida(palabra: str, siguiente: str) -> str | None:
     return LECTURAS_PREFERIDAS.get(palabra)
 
 
-def _con_modelo(tok: Token, partes, text: str, desplazamiento: int):
-    """Cambia la lectura de MeCab por la del modelo si la palabra es ambigua y está seguro."""
-    from . import modelo  # aquí: la app funciona igual sin archivo de modelo
+def _con_modelo(tok: Token, partes, text: str, inicio: int, vecinas: tuple):
+    """El modelo decide en cada trozo de kanji del token (RF-11; ADR-16): cambia la lectura de MeCab si el trozo está
+    en su léxico y está seguro de otra. Frenos: sufijos, prefijos y LECTURAS_PREFERIDAS (modelo.frenado).
 
-    palabra = tok.base
-    if tok.tipo in _SIN_MODELO or palabra not in modelo.palabras():
+    inicio: posición del token en text; vecinas: los tokens de MeCab del texto (_vecinas). Sin archivo de modelo, no
+    cambia nada.
+    """
+    m = modelo.cargar()
+    if m is None:
         return partes
-    lecturas = [r for _, r in partes if r]
-    if len(lecturas) != 1:  # solo palabras con un trozo de kanji
-        return partes
-    if lecturas[0] not in modelo.clases(palabra):  # MeCab lee otra cosa (金曜 -> きん…)
-        return partes
-    inicio = desplazamiento + tok.inicio
-    prediccion = modelo.predecir(palabra, text, inicio, inicio + len(tok.texto))
-    if prediccion is None or prediccion[1] < UMBRAL_MODELO:
-        return partes
-    return [(t, prediccion[0] if r else None) for t, r in partes]
+    toks, inicios, finales = vecinas
+    out, pos = [], inicio
+    for t, r in partes:
+        if r and not modelo.frenado(tok.tipo, t, LECTURAS_PREFERIDAS):
+            trozo = modelo.canonico(t)
+            if trozo in m.lexico:
+                r = m.decidir(trozo, r, modelo.contexto_mecab(toks, text, pos, pos + len(t), inicios, finales))
+        out.append((t, r))
+        pos += len(t)
+    return out
 
 
 def lecturas_candidatas(base: str, actual: str = "") -> list[str]:
-    """Lecturas para ofrecer en F2: la actual, la personal y las conocidas."""
-    from . import modelo
-
+    """Lecturas para ofrecer en F2: la actual, la personal, las conocidas y las del léxico del modelo (RF-12)."""
+    m = modelo.cargar()
     out = [actual, personal.get(base, "")]
-    out += LECTURAS_ALTERNATIVAS.get(base, []) + modelo.candidatas(base)
+    out += LECTURAS_ALTERNATIVAS.get(base, []) + (m.lecturas(base) if m else [])
     vistos: set[str] = set()
     return [x for x in out if x and not (x in vistos or vistos.add(x))]
 

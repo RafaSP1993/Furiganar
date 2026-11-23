@@ -1610,7 +1610,8 @@ class MainWindow(QMainWindow):
             "<p>Editor de texto japonés con furigana sobre los kanjis.<br>"
             "Lo que ves es lo que se guarda: un archivo HTML estándar.</p>"
             "<p>Hecho con PySide6 (Qt, LGPLv3), fugashi (MeCab) y unidic-lite (UniDic).<br>"
-            "El modelo de lecturas se entrenó con el corpus Tanaka (CC BY).</p>",
+            "El modelo de lecturas se entrenó con el corpus Tanaka (CC BY), KWDLC y el corpus anotado de "
+            "Wikipedia (CC BY-SA 4.0) de ku-nlp.</p>",
         )
 
     # ---------- análisis gramatical (Fase 6d) ----------
