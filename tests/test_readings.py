@@ -43,6 +43,7 @@ def test_lectura_que_no_encaja():
 
 # --- Con el diccionario real (necesita fugashi + unidic-lite) ---
 
+@pytest.mark.mecab
 def test_add_furigana_frase():
     pytest.importorskip("fugashi")
     from furiedit.readings import add_furigana
@@ -56,6 +57,7 @@ def test_add_furigana_frase():
     ]
 
 
+@pytest.mark.mecab
 def test_nihongo_no_nippongo():
     pytest.importorskip("fugashi")
     from furiedit.readings import add_furigana
@@ -64,6 +66,7 @@ def test_nihongo_no_nippongo():
     assert lecturas == "にほんご"
 
 
+@pytest.mark.mecab
 def test_watashi_no_watakushi():
     pytest.importorskip("fugashi")
     from furiedit.readings import add_furigana
@@ -71,6 +74,7 @@ def test_watashi_no_watakushi():
     assert add_furigana("私は学生です。")[0] == Segment("私", "わたし")
 
 
+@pytest.mark.mecab
 def test_add_furigana_conserva_el_texto():
     pytest.importorskip("fugashi")
     from furiedit.readings import add_furigana
@@ -266,6 +270,7 @@ def test_lectura_contador():
     assert lectura_contador("4", "時", "", "") == ("じ", False)  # よじ: la cifra se lee sola
 
 
+@pytest.mark.mecab
 def test_contador_frase_real():
     pytest.importorskip("fugashi")
     texto = "このため会社は、この問題について調べて、12日、フアンCEOがやめたと言いました。"
@@ -312,6 +317,7 @@ def test_contador_minutos():
     assert lectura_contador("3", "分", "", "の一") == ("ぶん", False)
 
 
+@pytest.mark.mecab
 def test_contador_frases_reales_con_sufijo():
     pytest.importorskip("fugashi")
     p = pares(add_furigana("1日中雨で、2日目と3日間の予定を変えました。"))

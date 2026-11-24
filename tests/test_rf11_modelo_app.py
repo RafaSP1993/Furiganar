@@ -106,6 +106,7 @@ def test_rf11_modelo_una_sola_fuente():
     assert cand.canonico is modelo.canonico
 
 
+@pytest.mark.datos
 @pytest.mark.skipif(not COMPARACION.exists(), reason=f"falta ml/datos/{COMPARACION.name}")
 def test_rf11_modelo_igual_que_el_de_la_comparacion():
     """El JSON de la app es el modelo que midió la comparación de la 6i: mismo léxico y mismo umbral; y, si están las

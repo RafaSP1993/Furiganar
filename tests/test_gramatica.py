@@ -247,6 +247,7 @@ def test_css_solo_en_pantalla():
 
 # --- Con MeCab de verdad (solo donde está instalado: en el PC, no en las pruebas sin diccionario) ---
 
+@pytest.mark.mecab
 def test_con_mecab_real():
     pytest.importorskip("fugashi")
     pytest.importorskip("unidic_lite")

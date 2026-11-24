@@ -153,6 +153,7 @@ def test_rf11_banco_fugas_iguales_y_casi_iguales():
 _FALTA = [r for r in (*knp.ZIPS.values(), cand.LEXICO) if not r.exists()]
 
 
+@pytest.mark.datos
 @pytest.mark.skipif(bool(_FALTA), reason=f"faltan {', '.join(r.name for r in _FALTA)} en ml/datos/")
 def test_rf11_banco_informe_corpus():
     lexico = cand.cargar_lexico(cand.LEXICO)
@@ -235,6 +236,7 @@ def test_rf11_banco_particion_pequena(tmp_path):
 _FALTA_PARTICION = _FALTA + [r for r in (cand.TANAKA, cand.AOZORA, banco.PARTICION, banco.FUGAS) if not r.exists()]
 
 
+@pytest.mark.datos
 @pytest.mark.skipif(bool(_FALTA_PARTICION),
                     reason=f"faltan {', '.join(r.name for r in _FALTA_PARTICION)}")
 def test_rf11_banco_particion_congelada():

@@ -624,6 +624,9 @@ def informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac=None)
 # ---------------------------------------------------------------- el test
 
 
+@pytest.mark.mecab
+@pytest.mark.lento
+@pytest.mark.datos
 @pytest.mark.skipif(not cand.LEXICO.exists(), reason="falta ml/datos/candidatas_lexico.json.gz (tarea 12)")
 def test_rf11_banco_comparacion(monkeypatch):
     """RF-11, criterio 5: los dos sistemas en las capas 3 y 4, el control y el test de KWDLC y Wikipedia."""
