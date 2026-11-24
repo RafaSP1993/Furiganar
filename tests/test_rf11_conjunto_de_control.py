@@ -197,6 +197,8 @@ def _furigana_alrededor(segs, ini, fin, margen=6):
     return " ".join(out)
 
 
+@pytest.mark.mecab
+@pytest.mark.lento
 def test_rf11_conjunto_de_control_regresion(monkeypatch):
     """RF-11, criterio 4: ninguna lectura de los textos falla salvo los defectos conocidos."""
     pytest.importorskip("fugashi")

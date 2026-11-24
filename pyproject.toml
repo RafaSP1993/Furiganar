@@ -7,10 +7,28 @@ name = "furiedit"
 version = "0.1.0"
 description = "Editor de texto japonés con furigana sobre los kanjis (WYSIWYG)"
 requires-python = ">=3.11"
-dependencies = ["PySide6", "fugashi", "unidic-lite"]
+# Dependencias de la app (RNF-04): no se añade ninguna sin su ADR (ADR-17).
+dependencies = [
+    "PySide6",               # interfaz (ADR-01)
+    "fugashi",               # MeCab (ADR-03)
+    "unidic-lite",           # diccionario de MeCab (ADR-03)
+    "pydantic>=2,<3",        # validación del documento (ADR-18)
+]
 
 [project.optional-dependencies]
-dev = ["pytest", "pyinstaller"]
+# Herramientas de desarrollo: no entran en la app (ADR-19). pip install -e ".[dev]"
+dev = [
+    "pytest",
+    "pytest-cov",            # cobertura
+    "pytest-qt",             # tests de las vistas con qtbot (T7)
+    "hypothesis",            # propiedades de RF-16, RF-08 y RF-25 (T7)
+    "ruff",                  # lint y formato
+    "mypy",                  # tipos
+    "playwright",            # pruebas de Chrome (prueba_*.py; ADR-19)
+    "pyinstaller",           # empaquetado (fase 7, ADR-11)
+]
+# Solo para entrenar el modelo en ml/ (RNF-04). pip install -e ".[dev,ml]"
+ml = ["scikit-learn"]
 
 [project.gui-scripts]
 furiedit = "furiedit.main:main"
@@ -21,6 +39,81 @@ where = ["src"]
 [tool.setuptools.package-data]
 furiedit = ["ui/editor.html", "modelo_lecturas.json"]
 
+# --- pytest ---------------------------------------------------------------
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "mecab: necesita MeCab de verdad (fugashi + unidic-lite)",
+    "lento: tarda (banco de comparación, conjunto de control, rendimiento); pytest -m \"not lento\"",
+    "datos: necesita corpus o textos que no se versionan (ml/datos/, prensa, noticia)",
+]
+
+# --- ruff -----------------------------------------------------------------
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+# Respeta el .gitignore: respaldos/, ml/datos/ y .venv/ quedan fuera.
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle (errores)
+    "W",   # pycodestyle (avisos)
+    "F",   # pyflakes
+    "I",   # orden de los imports
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Hasta T6, ml/ y algunos tests importan tras tocar sys.path (H-26).
+"tests/*" = ["E402"]
+"ml/*" = ["E402"]
+
+# --- mypy -----------------------------------------------------------------
+# Tipos en los módulos sin Qt (RNF-03), en los presentadores (ADR-20) y en ml/ (ADR-19).
+# ml/ pasa a ser un paquete en T6 (H-26): hasta entonces, mypy da errores de import en ml/.
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src/furiedit", "ml"]
+mypy_path = ["src"]
+warn_redundant_casts = true
+warn_unused_ignores = true
+strict_equality = true
+
+# Estrictos: los módulos de lógica, los presentadores (aún no existen; T6) y ml/.
+[[tool.mypy.overrides]]
+module = [
+    "furiedit.conversion",
+    "furiedit.diccionario",
+    "furiedit.recientes",
+    "furiedit.pagina",
+    "furiedit.recuperacion",
+    "furiedit.export",
+    "furiedit.render",
+    "furiedit.gramatica",
+    "furiedit.modelo",
+    "furiedit.readings",
+    "furiedit.document",
+    "furiedit.presentadores.*",
+    "ml.*",
+]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_any_generics = true
+check_untyped_defs = true
+warn_return_any = true
+no_implicit_reexport = true
+
+# Las vistas Qt no se comprueban (ADR-19).
+[[tool.mypy.overrides]]
+module = ["furiedit.ui.*", "furiedit.main"]
+ignore_errors = true
+
+# Librerías sin tipos.
+[[tool.mypy.overrides]]
+module = ["fugashi", "fugashi.*", "unidic_lite", "sklearn", "sklearn.*", "scipy", "scipy.*"]
+ignore_missing_imports = true

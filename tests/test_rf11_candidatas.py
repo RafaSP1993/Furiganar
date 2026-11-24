@@ -271,6 +271,7 @@ def test_rf11_candidatas_un_solo_corpus(tmp_path):
             assert solo_aozora[t][forma][1] >= n, (t, r)
 
 
+@pytest.mark.datos
 @pytest.mark.parametrize("ruta", [PRENSA, NOTICIA], ids=["prensa", "noticia"])
 def test_rf11_candidatas_textos_sin_versionar(ruta, tmp_path):
     if not ruta.exists():
@@ -296,6 +297,7 @@ def test_rf11_cobertura():
 
 # ---------------------------------------------------------------- datos reales
 
+@pytest.mark.datos
 def test_rf11_candidatas_datos_reales():
     """Con los corpus de verdad, las palabras del modelo actual salen con sus dos lecturas."""
     if not cand.LEXICO.exists():
