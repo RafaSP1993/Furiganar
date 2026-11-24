@@ -10,7 +10,6 @@ dist/
 tests/datos/rendimiento.txt
 ml/datos/
 tests/datos/control_informe.txt
-tests/datos/tokens_mecab.txt
 
 # Artículos de prensa del conjunto de control: tienen derechos de autor y no se versionan (6i, 2026-11-21)
 tests/datos/textos_control_prensa.md
