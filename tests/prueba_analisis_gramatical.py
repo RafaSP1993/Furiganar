@@ -9,7 +9,7 @@ con letras(); que los colores caen justo en su palabra con furigana, anclas y
 kanji de dos unidades; que no se toca el DOM ni el deshacer; casillas, modos,
 temas; que el PDF sale sin análisis; y mide el tiempo con textos largos.
 
-Uso:  python tests/prueba_analisis.py [ruta/editor.html]
+Uso:  python tests/prueba_analisis_gramatical.py [ruta/editor.html]
 Sale con 0 si todo está bien, con 1 si alguna comprobación falla.
 """
 import pathlib

@@ -8,14 +8,14 @@ comparación de la 6i (tienen que salir iguales; si no, se explica cada diferenc
 
 Pasos (el informe se escribe antes de las características, para que sirva aunque algo falle después):
 
-1. **Formato** (como `test_rf11_conjunto_de_control_formato`): anotaciones bien cerradas y todo kanji con lectura en
+1. **Formato** (como `test_textos_de_control_bien_anotados`): anotaciones bien cerradas y todo kanji con lectura en
    las cuatro páginas anotadas (`pegado_web_N_anotado.md`), la noticia y el control; y el texto de cada página igual
    al de su `pegado_web_N.html` (párrafos = cada trozo de texto no vacío de `<div id="editor">`, en orden: se corta
    en cada `<div>`, `</div>` y `<br>`; 13, 21, 14 y 28). Si algo no cuadra se apunta, se mide igual y el test falla
    al final.
 2. **Capa 3** (`banco/externo.tsv`): cada frase entera por Añadir furigana; se mide la palabra marcada.
 3. **Capa 4**: las cuatro páginas, la noticia y el conjunto de control; cada palabra con kanji (la comparación de
-   `test_rf11_conjunto_de_control._comparar`: si la app pone una lectura sobre varias palabras de la referencia, se
+   `test_conjunto_de_control._comparar`: si la app pone una lectura sobre varias palabras de la referencia, se
    compara el grupo).
 4. **Cifra aparte**: la parte `test` de KWDLC y Wikipedia, frase a frase, con la comparación por trozo de la parte 2
    (ruby igual, ruby que parte el trozo: se unen las lecturas; ruby sobre varios trozos: se comparan unidas; ruby que
@@ -29,7 +29,7 @@ Pasos (el informe se escribe antes de las características, para que sirva aunqu
 «Con candidatas» = el trozo (con el número en kanji, ADR-14) tiene dos o más lecturas con ≥ 10 ejemplos cada una
 en el léxico de la tarea 12 (los «puntos de decisión» de la parte 2). McNemar exacto (binomial, dos colas).
 
-Uso:  pytest tests/test_rf11_banco_comparacion.py -v -s
+Uso:  pytest tests/test_comparacion_mecab_y_modelo.py -v -s
 """
 import bisect
 import gzip
@@ -52,8 +52,8 @@ sys.path.append(str(RAIZ / "ml"))
 import banco  # noqa: E402
 import candidatas as cand  # noqa: E402
 import knp  # noqa: E402
-import test_rf11_banco_externo as externo  # noqa: E402
-import test_rf11_conjunto_de_control as control  # noqa: E402
+import test_banco_prueba_externa as externo  # noqa: E402
+import test_conjunto_de_control as control  # noqa: E402
 
 lectura_en = control.lectura_en
 
@@ -215,7 +215,7 @@ def parrafos_editor(ruta: Path):
 
 
 def errores_anotacion(nombre: str, textos: dict) -> list[str]:
-    """Las comprobaciones de test_rf11_conjunto_de_control_formato, como lista de problemas."""
+    """Las comprobaciones de test_textos_de_control_bien_anotados, como lista de problemas."""
     out = []
     for clave, ps in textos.items():
         for p in ps:
@@ -301,7 +301,7 @@ def medir_textos(fuente: str, parrafos, amb, defectos=None, clave=None, fallos=N
         sa, sb = _segs(p.texto)
         for i, f, e, oa, ob in pares(p.texto, p.palabras, sa, sb):
             casos.append(Caso(fuente, p.texto, i, f, e, oa, ob, oa in e, ob in e, cand.canonico(p.texto[i:f]) in amb))
-        if defectos is not None:  # como test_rf11_conjunto_de_control_regresion, para cada sistema
+        if defectos is not None:  # como test_ninguna_lectura_falla_salvo_los_defectos_conocidos, para cada sistema
             for k, segs in enumerate((sa, sb)):
                 for i, f, e, o in control._comparar(p.texto, p.palabras, segs):
                     palabra = p.texto[i:f]
@@ -522,7 +522,7 @@ def seccion_6i(capas, fallos) -> list[str]:
 
 def informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac=None) -> str:
     L = ["# Banco de pruebas: MeCab solo frente a MeCab + modelo (6i, tarea 6; 6i.1)", "",
-         f"Generado por `tests/test_rf11_banco_comparacion.py` el {date.today().isoformat()} ({extra['segundos']:.0f} s "
+         f"Generado por `tests/test_comparacion_mecab_y_modelo.py` el {date.today().isoformat()} ({extra['segundos']:.0f} s "
          "hasta el informe). No se versiona (lleva frases de los corpus y de la prensa). **MeCab solo** = "
          "`add_furigana(usar_modelo=False)`; **MeCab + modelo** = la app: SVM lineal de candidatas (ADR-16; umbral "
          f"{extra['umbral']}, {extra['trozos']} trozos en su léxico); los dos por `render.furiganize_html`, con el "
@@ -571,7 +571,7 @@ def informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac=None)
 
     L += ["## Fallos nuevos del control", "",
           "Lecturas de los textos de control distintas de la referencia que no están en `textos_control_defectos.tsv` "
-          "(como `test_rf11_conjunto_de_control_regresion`).", ""]
+          "(como `test_ninguna_lectura_falla_salvo_los_defectos_conocidos`).", ""]
     for k, nombre in enumerate(("MeCab solo", "MeCab + modelo")):
         L += [f"**{nombre}: {len(fallos[k])}**", ""] + [
             f"- {x.fuente}: **{x.palabra}** esperada {'|'.join(x.esperadas)} · sale {x.a} — {x.contexto()}"
@@ -628,7 +628,7 @@ def informe(capas, no_comp, problemas, avisos, otras, fallos, extra, carac=None)
 @pytest.mark.lento
 @pytest.mark.datos
 @pytest.mark.skipif(not cand.LEXICO.exists(), reason="falta ml/datos/candidatas_lexico.json.gz (tarea 12)")
-def test_rf11_banco_comparacion(monkeypatch):
+def test_informe_de_la_comparacion(monkeypatch):
     """RF-11, criterio 5: los dos sistemas en las capas 3 y 4, el control y el test de KWDLC y Wikipedia."""
     pytest.importorskip("fugashi")
     from furiedit import modelo, readings

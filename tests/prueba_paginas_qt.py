@@ -1,6 +1,6 @@
 """Modo página (6h.1) con el Chromium de PySide6: lo que Playwright no puede probar.
 
-El estudio de `prueba_paginas.py` se hizo con Chrome. La app usa el Chromium
+El estudio de `estudio_modo_pagina.py` se hizo con Chrome. La app usa el Chromium
 que trae PySide6 (otra versión) y exporta con `printToPdf` + `QPageLayout`,
 que redondea el tamaño de página por otro camino. Esta prueba repite lo
 importante dentro de Qt y escribe el resultado en `tests/datos/paginas_qt.md`:
@@ -44,7 +44,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-import prueba_paginas as pp  # noqa: E402  (textos, script de B y comparación; sin Playwright)
+import estudio_modo_pagina as pp  # noqa: E402  (textos, script de B y comparación; sin Playwright)
 
 from furiedit.document import DATOS_POR_DEFECTO, css_de_datos  # noqa: E402
 

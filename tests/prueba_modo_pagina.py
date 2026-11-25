@@ -3,7 +3,7 @@
 Lo que se comprueba (tarea 2, modo página en pantalla):
 
 1. El cálculo de la app da las mismas páginas que el script del estudio
-   (`JS_PAGINAS` de `prueba_paginas.py`) en los seis textos, y que el PDF de
+   (`JS_PAGINAS` de `estudio_modo_pagina.py`) en los seis textos, y que el PDF de
    Chrome en A4 con 15 mm (en Chrome el alto nominal coincide en A4; en Qt lo
    comprueba `prueba_6h_qt.py`).
 2. Lo que se ve: cada línea cae dentro de la caja de texto de su hoja, las
@@ -33,7 +33,7 @@ Carga `editor.html` a pelo en Chrome (sin Qt). Lo de Qt (menú, botón,
 QSettings, el PDF de printToPdf, el zoom) lo prueba `tests/prueba_6h_qt.py` en
 el PC, que usa de aquí `JS_VISTA` (por eso Playwright se importa en `main`).
 
-Uso:  python tests/prueba_6h.py [ruta/editor.html]
+Uso:  python tests/prueba_modo_pagina.py [ruta/editor.html]
 Sale con 0 si todo está bien, con 1 si alguna comprobación falla.
 """
 import pathlib
@@ -44,7 +44,7 @@ RAIZ = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 sys.path.insert(0, str(RAIZ / "tests"))
 
-import prueba_paginas as pp  # noqa: E402  (textos, script del estudio y comparación)
+import estudio_modo_pagina as pp  # noqa: E402  (textos, script del estudio y comparación)
 
 from furiedit import conversion, pagina  # noqa: E402
 from furiedit.document import (  # noqa: E402

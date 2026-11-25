@@ -35,7 +35,7 @@ SALIDA = DATOS / "prueba_6f_qt.md"
 R = "<ruby>今日<rt>きょう</rt></ruby>"
 INFORME = []
 
-# El mismo texto y la misma medida que tests/prueba_6f.py (copiados: aquí no
+# El mismo texto y la misma medida que tests/prueba_escritura_japonesa.py (copiados: aquí no
 # hace falta Playwright).
 TEXTO_KINSOKU = "".join(f"{'あ' * (i % 7)}きっぷとコーヒーをちょっとだけ" for i in range(40))
 PROHIBIDAS = "ーっゃゅょぁぃぅぇぉッャュョァィゥェォ、。」』）"

@@ -24,7 +24,7 @@ textos_control_prensa.md (artículos de prensa con derechos de autor) no se vers
 en el PC del usuario. Sin él, el test funciona con los textos propios y se ignoran los defectos
 de los textos de prensa (TEXTOS_PRENSA).
 
-Uso:  pytest tests/test_rf11_conjunto_de_control.py -v
+Uso:  pytest tests/test_conjunto_de_control.py -v
 """
 import re
 from collections import Counter
@@ -99,7 +99,7 @@ def defectos() -> dict[tuple[str, str, int], str]:
     return out
 
 
-def test_rf11_conjunto_de_control_formato():
+def test_textos_de_control_bien_anotados():
     """RF-11: los textos de control están bien anotados (no necesita MeCab)."""
     todos = textos()
     assert len(todos) >= (14 if PRENSA.exists() else 9)
@@ -199,7 +199,7 @@ def _furigana_alrededor(segs, ini, fin, margen=6):
 
 @pytest.mark.mecab
 @pytest.mark.lento
-def test_rf11_conjunto_de_control_regresion(monkeypatch):
+def test_ninguna_lectura_falla_salvo_los_defectos_conocidos(monkeypatch):
     """RF-11, criterio 4: ninguna lectura de los textos falla salvo los defectos conocidos."""
     pytest.importorskip("fugashi")
     from furiedit import readings
