@@ -6,7 +6,7 @@ Carga `editor.html` a pelo en Chrome (sin Qt), con el CSS que genera
 `document.css_de_datos`, igual que en la app. Lo de Qt (menús, diálogos) lo
 prueba `tests/prueba_6e_qt.py` en el PC.
 
-Uso:  python tests/prueba_6e.py [ruta/editor.html]
+Uso:  python tests/prueba_formato_colores_y_estilos.py [ruta/editor.html]
 Sale con 0 si todo está bien, con 1 si alguna comprobación falla.
 """
 import pathlib

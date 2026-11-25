@@ -5,7 +5,7 @@ se eligieron con frases de `dev` de Tanaka y con las dos del plan (会員以外�
 Los que necesitan `ml/datos/` (el modelo que midió la comparación de la 6i y las características de `dev`) se saltan
 si faltan.
 
-Uso:  pytest tests/test_rf11_modelo_app.py -v
+Uso:  pytest tests/test_modelo.py -v
 """
 import gzip
 import json
@@ -82,7 +82,7 @@ MURA = ("彼は村の方に足を向けた。", [("彼", "カレ", "彼", "代�
 # ---------------------------------------------------------------- el archivo del modelo
 
 
-def test_rf11_modelo_json_formato_y_tamano():
+def test_json_formato_y_tamano():
     """RF-11, criterio 3: JSON compacto ≤ 2 MB con {tipo, nota, umbral, lexico, pesos}: el SVM elegido."""
     assert modelo.RUTA.stat().st_size <= 2_000_000, f"{modelo.RUTA.stat().st_size} bytes"
     datos = json.loads(modelo.RUTA.read_text(encoding="utf-8"))
@@ -95,7 +95,7 @@ def test_rf11_modelo_json_formato_y_tamano():
     assert modelo.RUTA.read_text(encoding="utf-8") == json.dumps(datos, ensure_ascii=False, separators=(",", ":"))
 
 
-def test_rf11_modelo_una_sola_fuente():
+def test_entrena_y_predice_con_las_mismas_funciones():
     """ml/candidatas_modelo.py entrena con las mismas funciones que usa la app para predecir."""
     sys.path.append(str(RAIZ / "ml"))
     import candidatas as cand
@@ -108,7 +108,7 @@ def test_rf11_modelo_una_sola_fuente():
 
 @pytest.mark.datos
 @pytest.mark.skipif(not COMPARACION.exists(), reason=f"falta ml/datos/{COMPARACION.name}")
-def test_rf11_modelo_igual_que_el_de_la_comparacion():
+def test_igual_que_el_modelo_de_la_comparacion():
     """El JSON de la app es el modelo que midió la comparación de la 6i: mismo léxico y mismo umbral; y, si están las
     características, decide lo mismo en una muestra fija de dev (las primeras MUESTRA filas de Tanaka, KWDLC y
     Wikipedia)."""
@@ -141,7 +141,7 @@ def test_rf11_modelo_igual_que_el_de_la_comparacion():
     assert n > 0 and distintas == 0, ejemplos[:10]
 
 
-def test_rf11_modelo_tiempo_por_decision():
+def test_tiempo_por_decision():
     """RF-11, criterio 3: ≤ 1 ms por decisión (contexto de las vecinas + puntuación), en todos los trozos del
     léxico."""
     m = modelo.cargar()
@@ -162,7 +162,7 @@ def test_rf11_modelo_tiempo_por_decision():
 # ---------------------------------------------------------------- en todo el texto, con las palabras vecinas
 
 
-def test_rf11_modelo_decide_en_cualquier_trozo_del_lexico(monkeypatch):
+def test_decide_en_cualquier_trozo_del_lexico(monkeypatch):
     """RF-11, criterio 1: sin lista de palabras: decide en cada trozo de kanji del léxico, también dentro de una
     palabra con varios trozos (sin la condición de «un solo trozo» del modelo de 8 palabras)."""
     m = modelo.cargar()
@@ -184,14 +184,14 @@ def test_rf11_modelo_decide_en_cualquier_trozo_del_lexico(monkeypatch):
 
 @pytest.mark.parametrize("frase, esperada", [(KAIIN, "かた"), (TANTO, "かた"), (YAMA, "ほう"), (MURA, "ほう")],
                          ids=["会員以外の方", "担当の方", "山の方から", "村の方に"])
-def test_rf11_modelo_kata_y_hou(monkeypatch, frase, esperada):
+def test_kata_y_hou_segun_las_vecinas(monkeypatch, frase, esperada):
     """方 con las palabras vecinas: pasa a かた cuando es «persona» y se queda en ほう cuando es «dirección»."""
     texto, lista = frase
     con_tokens(monkeypatch, lista)
     assert lectura(add_furigana(texto), texto, "方") == esperada
 
 
-def test_rf11_modelo_igual_por_la_app_que_directo(monkeypatch):
+def test_igual_por_la_app_que_directo(monkeypatch):
     """El camino de la app (readings._con_modelo) da lo mismo que llamar al modelo con el contexto de MeCab, como lo
     midió la comparación (con_candidatas de la 6i)."""
     for texto, lista in (KAIIN, YAMA, TANTO, MURA):
@@ -199,7 +199,7 @@ def test_rf11_modelo_igual_por_la_app_que_directo(monkeypatch):
         assert lectura(add_furigana(texto), texto, "方") == solo_modelo(texto, "方", "ほう", lista)
 
 
-def test_rf11_modelo_vecinas_tras_reanalizar(monkeypatch):
+def test_vecinas_tras_reanalizar(monkeypatch):
     """Tras un contador con sufijo (2時間) se reanaliza lo que sigue; el contexto del modelo sigue saliendo de los
     tokens del primer análisis, como en la comparación (sin volver a llamar a MeCab para el contexto)."""
     texto = "2時間後に担当の方が来た。"
@@ -223,7 +223,7 @@ def test_rf11_modelo_vecinas_tras_reanalizar(monkeypatch):
 # ---------------------------------------------------------------- frenos (RF-11, criterio 2; RF-09)
 
 
-def test_rf11_modelo_freno_sufijo(monkeypatch):
+def test_no_decide_en_un_sufijo(monkeypatch):
     """Un sufijo no se decide: 歌い方 se queda en かた aunque el modelo solo diría ほう."""
     texto = "彼の歌い方が好きだ。"
     lista = [("彼", "カレ", "彼", "代名詞"), ("の", "ノ", "の", J, K), ("歌い", "ウタイ", "歌う", "動詞", "一般"),
@@ -234,7 +234,7 @@ def test_rf11_modelo_freno_sufijo(monkeypatch):
     assert lectura(add_furigana(texto), texto, "方") == "かた"
 
 
-def test_rf11_modelo_freno_prefijo(monkeypatch):
+def test_no_decide_en_un_prefijo(monkeypatch):
     """Un prefijo no se decide: 御待ちください se queda en お aunque el modelo solo diría ご."""
     texto = "彼が戻ってくるまで御待ちください。"
     lista = [("彼", "カレ", "彼", "代名詞"), ("が", "ガ", "が", J, K), ("戻っ", "モドッ", "戻る", "動詞", "一般"),
@@ -246,7 +246,7 @@ def test_rf11_modelo_freno_prefijo(monkeypatch):
     assert lectura(add_furigana(texto), texto, "御") == "お"
 
 
-def test_rf11_modelo_freno_preferencias_nihon(monkeypatch):
+def test_las_preferencias_mandan_sobre_el_modelo(monkeypatch):
     """RF-09: la tabla de preferencias manda sobre el modelo. 日本 se queda en にほん aunque el modelo solo diría
     にっぽん (convención de JUMAN); 西日本, en un token o en dos, también lleva にほん."""
     texto = "最近、日本の田舎にいる。"
@@ -266,7 +266,7 @@ def test_rf11_modelo_freno_preferencias_nihon(monkeypatch):
     assert lectura(add_furigana(texto), texto, "日本") == "にほん"
 
 
-def test_rf11_modelo_despues_del_diccionario_y_los_contadores(monkeypatch):
+def test_va_despues_del_diccionario_y_los_contadores(monkeypatch):
     """RF-09: el diccionario personal y la regla de contadores van antes que el modelo."""
     texto, lista = KAIIN
     con_tokens(monkeypatch, lista)
@@ -276,7 +276,7 @@ def test_rf11_modelo_despues_del_diccionario_y_los_contadores(monkeypatch):
     assert [(s.text, s.ruby) for s in add_furigana("１日３回")][0] == ("１日", "いちにち")
 
 
-def test_rf11_modelo_sin_archivo(monkeypatch, tmp_path):
+def test_sin_archivo_lee_como_mecab(monkeypatch, tmp_path):
     """Sin archivo de modelo la app funciona igual, con la lectura de MeCab (y F2 sin las del léxico)."""
     monkeypatch.setattr(modelo, "_modelo", None)  # se deshace al acabar: los demás tests usan el de verdad
     monkeypatch.setattr(modelo, "_leido", False)
@@ -290,7 +290,7 @@ def test_rf11_modelo_sin_archivo(monkeypatch, tmp_path):
 # ---------------------------------------------------------------- F2 (RF-12)
 
 
-def test_rf12_candidatas_del_lexico_del_modelo(monkeypatch):
+def test_f2_ofrece_las_lecturas_del_lexico(monkeypatch):
     """F2 ofrece las lecturas del léxico del modelo (de más a menos frecuente, solo en hiragana), con el número en
     kanji (ADR-14)."""
     monkeypatch.setattr(readings, "personal", {})

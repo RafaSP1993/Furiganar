@@ -53,8 +53,8 @@ from PySide6.QtPdf import QPdfDocument  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-import prueba_6h as p6  # noqa: E402  (JS_VISTA)
-import prueba_paginas as pp  # noqa: E402  (textos y comparación)
+import prueba_modo_pagina as p6  # noqa: E402  (JS_VISTA)
+import estudio_modo_pagina as pp  # noqa: E402  (textos y comparación)
 
 from furiedit import document  # noqa: E402
 
@@ -435,7 +435,7 @@ def test_tiempos(ventana):
                 medidas["recalcular tras una línea más en la hoja 50"] < 300)
 
     # RNF-02, criterio 1: cada tecla, con su maquetación, en los dos modos (lo
-    # mejor de tres: la máquina hace otras cosas a la vez). Como en prueba_6h.py.
+    # mejor de tres: la máquina hace otras cosas a la vez). Como en prueba_modo_pagina.py.
     teclas = ("(() => { const t0 = performance.now();"
               " for (let i = 0; i < 40; i++) { document.execCommand('insertText', false, 'あ'); editor.getBoundingClientRect(); }"
               " return (performance.now() - t0) / 40; })()")

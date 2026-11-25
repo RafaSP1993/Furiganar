@@ -10,7 +10,7 @@ texto con formato, y con un solo Ctrl+Z.
 Carga `editor.html` a pelo en Chrome (sin Qt). Lo de Qt (menús, diálogos) lo
 prueba `tests/prueba_6f_qt.py` en el PC.
 
-Uso:  python tests/prueba_6f.py [ruta/editor.html]
+Uso:  python tests/prueba_escritura_japonesa.py [ruta/editor.html]
 Sale con 0 si todo está bien, con 1 si alguna comprobación falla.
 """
 import pathlib

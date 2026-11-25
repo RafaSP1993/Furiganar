@@ -27,7 +27,7 @@ El informe trae los recuentos por palabra, clase, registro, dificultad y confian
 palabra, y con qué lectura, en la parte `test` de KWDLC y Wikipedia; las fugas con su frase del corpus; y todas
 las frases agrupadas por palabra y lectura, con la palabra marcada y las dudosas primero.
 
-Uso:  pytest tests/test_rf11_banco_externo.py -v     (unos minutos: busca fugas en Aozora entero)
+Uso:  pytest tests/test_banco_prueba_externa.py -v     (unos minutos: busca fugas en Aozora entero)
 """
 import sys
 from collections import Counter, defaultdict
@@ -209,7 +209,7 @@ def _orden_duda(f: dict) -> tuple:
 def informe(filas, errores, fugas_halladas, leidas, test_corpus) -> str:
     r = recuento(filas)
     out = ["# Banco de pruebas, capa 3: prueba externa (6i, tarea 6, parte 3)", "",
-           "Generado por `tests/test_rf11_banco_externo.py` a partir de `tests/datos/banco/externo.tsv` (frases "
+           "Generado por `tests/test_banco_prueba_externa.py` a partir de `tests/datos/banco/externo.tsv` (frases "
            "escritas por Claude, no copiadas; se versiona). No se versiona este informe. Para la revisión del "
            "usuario y el análisis de Claude.", "",
            f"- Frases: **{len(filas)}**; palabras: {len(r)} de {len(PALABRAS)}; mínimo por lectura: {MINIMO}.",
@@ -291,7 +291,7 @@ def informe(filas, errores, fugas_halladas, leidas, test_corpus) -> str:
 # ---------------------------------------------------------------- tests
 
 
-def test_rf11_banco_externo_comprobaciones(tmp_path):
+def test_las_comprobaciones_encuentran_los_errores_tipicos(tmp_path):
     """Las comprobaciones encuentran los errores típicos (datos pequeños escritos aquí)."""
     cab = "\t".join(COLUMNAS)
     buenas = ["e1\t方\t2\t3\tほう\t私の方から電話します。\tdiálogo\tno\talta\t",
@@ -331,7 +331,7 @@ def test_rf11_banco_externo_comprobaciones(tmp_path):
     assert "【方】" in md and "Sin comprobar (no están):** aozora, wikipedia" in md
 
 
-def test_rf11_banco_externo():
+def test_externo_tsv_formato_minimos_y_fugas():
     """externo.tsv: formato, mínimo de MINIMO por lectura en las 20 palabras y ninguna fuga. Escribe el informe."""
     filas, errores = leer()
     errores += comprobar(filas)

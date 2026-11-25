@@ -12,7 +12,7 @@ párrafo y dentro de texto con formato.
 Carga `editor.html` a pelo en Chrome (sin Qt). Lo de Qt (menús, QSettings,
 autorrecuperación, importar, panel) lo prueba `tests/prueba_6g_qt.py` en el PC.
 
-Uso:  python tests/prueba_6g.py [ruta/editor.html]
+Uso:  python tests/prueba_marcas_navegacion_y_furigana.py [ruta/editor.html]
 Sale con 0 si todo está bien, con 1 si alguna comprobación falla.
 """
 import io

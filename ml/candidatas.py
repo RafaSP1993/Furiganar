@@ -69,7 +69,7 @@ MINIMOS = (1, 5, 10, 20)  # ejemplos por lectura que se cuentan en el informe (n
 POR_LECTURA = 20  # ejemplos por lectura en la muestra
 SEMILLA = 0
 
-_KANJI = "㐀-䶿一-鿿々〆ヶ"  # el mismo que tests/test_rf11_conjunto_de_control.py
+_KANJI = "㐀-䶿一-鿿々〆ヶ"  # el mismo que tests/test_conjunto_de_control.py
 ES_KANJI = re.compile(f"[{_KANJI}]")
 TRAMO_KANJI = re.compile(f"[{_KANJI}]+")
 _KANA_DENTRO = re.compile(r"[ぁ-ゖァ-ヴー]+")  # kana dentro de un núcleo (ヵ y ヶ van con los kanji)
@@ -362,7 +362,7 @@ def leer_textos(ruta: Path) -> dict:
     """{clave: [Parrafo]} de un archivo con la notación de los textos de control (tests/)."""
     if str(RAIZ / "tests") not in sys.path:
         sys.path.append(str(RAIZ / "tests"))
-    from test_rf11_conjunto_de_control import leer_parrafo
+    from test_conjunto_de_control import leer_parrafo
 
     out, clave = {}, None
     for linea in Path(ruta).read_text(encoding="utf-8").splitlines():

@@ -24,7 +24,7 @@ desvío máximo es de una línea.
 Además comprueba `@page` con cajas de margen (número de página, formatos,
 empezar en N, sin número en la portada, márgenes).
 
-Uso:  python tests/prueba_paginas.py [ruta/editor.html] [--barrido]
+Uso:  python tests/estudio_modo_pagina.py [ruta/editor.html] [--barrido]
       (--barrido: además 15 tamaños y márgenes; tarda unos minutos)
 Sale con 0 si se cumple el criterio y todo `@page` funciona, con 1 si no.
 

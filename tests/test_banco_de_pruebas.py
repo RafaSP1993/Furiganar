@@ -7,14 +7,14 @@ momento. Las que leen los corpus reales se saltan si faltan (ml/datos/ no se ver
     ml/datos/candidatas_lexico.json.gz              (python ml/candidatas.py, tarea 12)
     ml/datos/examples.utf.gz, aozora_dataset.zip     (para buscar fugas también en Tanaka y Aozora)
 
-`test_rf11_banco_informe_corpus` escribe dos informes en tests/datos/banco/ (no se versionan: llevan
+`test_informe_de_los_corpus` escribe dos informes en tests/datos/banco/ (no se versionan: llevan
 frases de los corpus):
 
     informe_corpus.md          recuentos por corpus y parte, puntos de decisión, lecturas no vistas en el
                                léxico, fugas y entradas de Wikipedia de las páginas pegadas
     informe_corpus_muestra.md  300 trozos al azar de cada corpus, para revisar las lecturas
 
-Uso:  pytest tests/test_rf11_banco.py -v      (el informe tarda unos minutos: recorre Aozora entero)
+Uso:  pytest tests/test_banco_de_pruebas.py -v      (el informe tarda unos minutos: recorre Aozora entero)
 """
 import sys
 import zipfile
@@ -70,7 +70,7 @@ def _zip_corpus(ruta: Path, corpus: str, docs: dict[str, tuple[str, str, str]]) 
 # ---------------------------------------------------------------- lector de KNP
 
 
-def test_rf11_knp_frases_y_morfemas():
+def test_knp_frases_y_morfemas():
     frases = list(knp.frases(KNP_EJEMPLO))
     assert [sid for sid, _ in frases] == ["doc1-1", "doc1-2"]
     ms = frases[0][1]
@@ -80,7 +80,7 @@ def test_rf11_knp_frases_y_morfemas():
     assert frase == "日本は３回一人 何を取り扱った。"
 
 
-def test_rf11_knp_trozos_y_convenciones():
+def test_knp_trozos_y_convenciones():
     frase, trozos, mal = knp.trozos(list(knp.frases(KNP_EJEMPLO))[0][1])
     assert mal == 0
     vistos = [(frase[i:j], t, r, num) for i, j, t, r, num in trozos]
@@ -96,7 +96,7 @@ def test_rf11_knp_trozos_y_convenciones():
     assert [(t, r) for _, _, t, r, _ in trozos] == [("表", "おもて"), ("出", "で")]
 
 
-def test_rf11_knp_numero_y_contador_se_unen_como_en_aozora():
+def test_knp_numero_y_contador_se_unen_como_en_aozora():
     # Con los datos de la tarea 12 (一人 = ひとり), 一 + 人 (ひと + り) se une en 一人/ひとり.
     _, trozos, _ = knp.trozos(list(knp.frases(KNP_EJEMPLO))[0][1])
     crudas = {"tanaka": cand.Counter({("一人", "ひとり", ""): 5}), "aozora": cand.Counter()}
@@ -106,7 +106,7 @@ def test_rf11_knp_numero_y_contador_se_unen_como_en_aozora():
     assert lexico["一人"]["ひとり"] == [5, 1]
 
 
-def test_rf11_knp_particion_y_zip(tmp_path):
+def test_knp_particion_y_zip(tmp_path):
     org = "# S-ID:doc1-1\n日本は３回一人 何を取り扱った。\n# S-ID:doc1-2\n表が出た\n"
     ruta = _zip_corpus(tmp_path / "k.zip", "kwdlc", {"doc1": ("test", KNP_EJEMPLO, org),
                                                     "doc2": ("train", KNP_EJEMPLO.replace("doc1", "doc2"), org)})
@@ -121,7 +121,7 @@ def test_rf11_knp_particion_y_zip(tmp_path):
 # ---------------------------------------------------------------- textos vigilados y fugas
 
 
-def test_rf11_banco_parrafos_de_furiedit(tmp_path):
+def test_parrafos_y_frases_de_un_html_de_furiedit(tmp_path):
     html = ('<html><head><script id="furiedit-datos">{"a": "<div>no</div>"}</script></head><body>'
             '<div id="editor"><div>天気は<ruby>晴<rt>は</rt></ruby>れ。明日も</div><div><b>雨</b>です</div>'
             '<div><br></div></div><div>fuera</div></body></html>')
@@ -131,14 +131,14 @@ def test_rf11_banco_parrafos_de_furiedit(tmp_path):
     assert banco.partir_frases("天気は晴れ。明日も") == ["天気は晴れ。", "明日も"]
 
 
-def test_rf11_banco_textos_vigilados():
+def test_textos_vigilados():
     vigilados = banco.textos_vigilados()
     assert "textos_control_propios.md" in vigilados and "lecturas_contexto.tsv" in vigilados
     assert len(vigilados["lecturas_contexto.tsv"]) == 28
     assert all("《" not in f for fs in vigilados.values() for f in fs)  # sin la notación del furigana
 
 
-def test_rf11_banco_fugas_iguales_y_casi_iguales():
+def test_fugas_iguales_y_casi_iguales():
     vigilados = {"control": ["今日は天気がとてもいいので、公園まで散歩に行きました。", "短い。"]}
     corpus = [("aozora", "", "a/b", "今日は天気がとてもいいので公園まで散歩に行きました"),  # sin signos: igual
               ("tanaka", "", "tanaka:1", "今日は天気がとてもいいので、公園まで散歩に行った。"),  # casi igual
@@ -155,7 +155,7 @@ _FALTA = [r for r in (*knp.ZIPS.values(), cand.LEXICO) if not r.exists()]
 
 @pytest.mark.datos
 @pytest.mark.skipif(bool(_FALTA), reason=f"faltan {', '.join(r.name for r in _FALTA)} en ml/datos/")
-def test_rf11_banco_informe_corpus():
+def test_informe_de_los_corpus():
     lexico = cand.cargar_lexico(cand.LEXICO)
     resultados = {c: banco.recuentos(c, lexico) for c in knp.ZIPS}
     for corpus, (por_parte, _) in resultados.items():
@@ -183,7 +183,7 @@ def test_rf11_banco_informe_corpus():
 # ---------------------------------------------------------------- parte 2: partición congelada
 
 
-def test_rf11_banco_grupos_casi_iguales():
+def test_grupos_de_frases_casi_iguales():
     frases = {"t:1": "今日は雨が降るでしょう。", "t:2": "今日は雨が降るでしょうか。", "t:3": "明日は晴れるでしょう。",
               "t:4": "私は3時に来ました。", "t:5": "私は5時に来ました。", "t:6": "彼は本を読んでいる。"}
     g = banco.grupos_casi_iguales(frases)
@@ -192,7 +192,7 @@ def test_rf11_banco_grupos_casi_iguales():
     assert len({g["t:1"], g["t:3"], g["t:4"], g["t:6"]}) == 4
 
 
-def test_rf11_banco_repartir():
+def test_reparto_train_dev_test():
     tamanos = {f"g{k}": 1 + k % 3 for k in range(1000)}
     r = banco.repartir(tamanos)
     assert r == banco.repartir(dict(reversed(list(tamanos.items()))))  # no depende del orden de entrada
@@ -203,7 +203,7 @@ def test_rf11_banco_repartir():
     assert {pl for p, pl in r.values() if p != "test"} == {"0", "1", "2", "3", "4"}
 
 
-def test_rf11_banco_particion_pequena(tmp_path):
+def test_particion_pequena(tmp_path):
     import gzip as _gzip
     tanaka = tmp_path / "examples.utf.gz"
     lineas = []
@@ -239,7 +239,7 @@ _FALTA_PARTICION = _FALTA + [r for r in (cand.TANAKA, cand.AOZORA, banco.PARTICI
 @pytest.mark.datos
 @pytest.mark.skipif(bool(_FALTA_PARTICION),
                     reason=f"faltan {', '.join(r.name for r in _FALTA_PARTICION)}")
-def test_rf11_banco_particion_congelada():
+def test_particion_congelada_sale_igual():
     """La partición congelada sale igual con los mismos datos, y cumple sus reglas. Escribe informe_particion.md."""
     filas, fugas_, resumen = banco.construir_particion(banco.textos_vigilados(), cand.cargar_lexico(cand.LEXICO))
     congelada, fugas_congeladas = banco.cargar_particion(), banco.cargar_fugas()
