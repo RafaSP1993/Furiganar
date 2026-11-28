@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..gramatica import CATEGORIAS
-from .dialogos import icono_color
+from .iconos import icono_color
 
 MODOS = [("fondo", "Fondo de color"), ("subrayado", "Subrayado de color")]
 

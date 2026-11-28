@@ -10,15 +10,15 @@ escribir, como el análisis gramatical); el tamaño del furigana; el salto de
 página con Ctrl+Intro, Deshacer y el PDF; y la página fija (A4, 15 mm).
 Deja un PDF con dos saltos para mirarlo.
 
-Escribe el resultado en `tests/datos/prueba_6g_qt.md` y el PDF en
+Escribe el resultado en `tests/datos/test_archivo_y_vista_qt.md` y el PDF en
 `tests/datos/prueba_6g_saltos.pdf`.
 
 Uso (en el .venv, desde la carpeta del proyecto):
-    pytest tests/prueba_6g_qt.py -s
-No entra en un `pytest` a secas (el nombre no empieza por test_). Lo deja
-todo como estaba: los ajustes de QSettings se copian al empezar y se
-devuelven al acabar, y las copias de autorrecuperación van a una carpeta
-temporal (no se toca %APPDATA%).
+    pytest tests/test_archivo_y_vista_qt.py -s
+Marcador `qt` (pytest-qt): entra en `pytest -m "not lento"`. Antes,
+`prueba_6g_qt.py` (6i.2, F3.5). Lo deja todo como estaba: los ajustes de
+QSettings se copian al empezar y se devuelven al acabar, y las copias de
+autorrecuperación van a una carpeta temporal (no se toca %APPDATA%).
 """
 import json
 import pathlib
@@ -30,97 +30,48 @@ import pytest
 
 pytest.importorskip("PySide6.QtWebEngineWidgets")
 
-from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer  # noqa: E402
+import qt_comun as qt  # noqa: E402
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWebEngineCore import QWebEnginePage  # noqa: E402
-from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+from qt_comun import esperar as _esperar  # noqa: E402
+from qt_comun import html, js, menu, responder, textos  # noqa: E402
+from qt_comun import pausa as _pausa  # noqa: E402
 
 from furiedit import document, pagina, recuperacion  # noqa: E402
 
-RAIZ = pathlib.Path(__file__).resolve().parents[1]
-DATOS = RAIZ / "tests/datos"
-SALIDA = DATOS / "prueba_6g_qt.md"
-R = "<ruby>今日<rt>きょう</rt></ruby>"
-S = '<div class="salto"></div>'
-INFORME = []
-TEMPORAL = pathlib.Path(tempfile.mkdtemp(prefix="furiedit_6g_"))
-CARPETA_REC = TEMPORAL / "recuperacion"
+pytestmark = pytest.mark.qt
 
-
-def _esperar(arrancar, senal=None, limite=20000):
-    bucle = QEventLoop()
-    caja = []
-
-    def fin(*args):
-        caja.append(args)
-        bucle.quit()
-
-    if senal is not None:
-        senal.connect(fin)
-        arrancar()
-    else:
-        arrancar(fin)
-    QTimer.singleShot(limite, bucle.quit)
-    bucle.exec()
-    if senal is not None:
-        senal.disconnect(fin)
-    if not caja:
-        raise TimeoutError("Qt no respondió a tiempo")
-    return caja[0]
-
-
-def _pausa(ms=150):
-    _esperar(lambda fin: QTimer.singleShot(ms, fin))
+DATOS = qt.DATOS
+INFORME = qt.Informe("test_archivo_y_vista_qt")
+SALIDA = INFORME.salida
+anota = INFORME.anota
 
 
 def _abrir_ventana():
-    from furiedit.ui.main_window import MainWindow
-
-    v = MainWindow(carpeta_recuperacion=CARPETA_REC)
-    v.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-    v.show()
-    if not v._cargado:
-        _esperar(lambda: None, v.view.loadFinished)
-    _pausa(300)
-    return v
+    return qt.abrir_ventana(CARPETA_REC)
 
 
 @pytest.fixture(scope="module")
-def ventana():
-    app = QApplication.instance() or QApplication([])  # noqa: F841
-    ajustes = QSettings("FuriEdit", "FuriEdit")
-    copia_ajustes = {k: ajustes.value(k) for k in ajustes.allKeys()}
+def ventana(ajustes_guardados):
+    # QSettings como estaba al acabar (también la geometría que guarda el cierre): fixture `ajustes_guardados`.
     v = _abrir_ventana()
     INFORME.append(f"# Fase 6g en la app ({time.strftime('%Y-%m-%d %H:%M')})\n")
     yield v
     v.dirty = False  # que no pregunte por guardar
     v.close()
-    # QSettings como estaba (también la geometría que guarda el cierre).
-    for k in ajustes.allKeys():
-        if k not in copia_ajustes:
-            ajustes.remove(k)
-    for k, valor in copia_ajustes.items():
-        ajustes.setValue(k, valor)
-    ajustes.sync()
     shutil.rmtree(TEMPORAL, ignore_errors=True)
-    DATOS.mkdir(exist_ok=True)
-    SALIDA.write_text("\n".join(INFORME) + "\n", encoding="utf-8")
-    print(f"\nResultado escrito en {SALIDA}")
+    INFORME.escribir()
 
 
-def js(v, codigo):
-    """Evalúa en el editor y devuelve el resultado (como texto JSON, igual que la app)."""
-    texto = _esperar(lambda fin: v.view.page().runJavaScript(f"JSON.stringify({codigo})", 0, fin))[0]
-    return json.loads(texto) if texto else None
+def poner(v, contenido, datos=None):
+    qt.poner(v, contenido, datos, ms=250)
 
 
-def poner(v, html, datos=None):
-    v._set_content(html, None, datos)
-    _pausa(250)
-
-
-def html(v):
-    return js(v, "sinAnclas(editor.innerHTML)")
+R = "<ruby>今日<rt>きょう</rt></ruby>"
+S = '<div class="salto"></div>'
+TEMPORAL = pathlib.Path(tempfile.mkdtemp(prefix="furiedit_6g_"))
+CARPETA_REC = TEMPORAL / "recuperacion"
 
 
 def en_linea(v, i, al_final=False):
@@ -137,51 +88,6 @@ def abrir_panel(accion, abierto=True):
     panel acoplado (toggleViewAction) solo lo abre o lo cierra con trigger()."""
     if accion.isChecked() != abierto:
         accion.trigger()
-
-
-def anota(nombre, ok, detalle=""):
-    INFORME.append(f"- {'OK' if ok else 'FALLO'}: {nombre}" + (f" — {detalle}" if detalle else ""))
-    return ok
-
-
-def menu(v, nombre):
-    return next(a.menu() for a in v.menuBar().actions() if a.text().replace("&", "") == nombre)
-
-
-def textos(m):
-    return [a.text().replace("&", "") for a in m.actions()]
-
-
-RELOJES = []  # que el recolector no se lleve los de responder()
-
-
-def responder(boton, limite=8000):
-    """Pulsa el botón con ese texto en el próximo cuadro de mensaje que salga.
-    Lo busca cada 100 ms (el cuadro sale cuando le toca). Devuelve una lista que
-    recibe el texto del cuadro (vacía si no sale ninguno)."""
-    visto = []
-    reloj = QTimer()
-    RELOJES.append(reloj)
-    reloj.setInterval(100)
-    inicio = time.time()
-
-    def mirar():
-        caja = QApplication.activeModalWidget()
-        if isinstance(caja, QMessageBox):
-            visto.append(caja.text())
-            for b in caja.buttons():
-                if b.text().replace("&", "") == boton:
-                    b.click()
-                    break
-            else:
-                caja.reject()
-            reloj.stop()
-        elif time.time() - inicio > limite / 1000:
-            reloj.stop()
-
-    reloj.timeout.connect(mirar)
-    reloj.start()
-    return visto
 
 
 def test_menus(ventana):

@@ -51,6 +51,7 @@ markers = [
     "mecab: necesita MeCab de verdad (fugashi + unidic-lite)",
     "lento: tarda (banco de comparación, conjunto de control, rendimiento); pytest -m \"not lento\"",
     "datos: necesita corpus o textos que no se versionan (ml/datos/, prensa, noticia)",
+    "qt: abre la ventana o un QWebEngineView de verdad, oculto (pytest-qt; test_*_qt.py)",
 ]
 
 # --- ruff -----------------------------------------------------------------

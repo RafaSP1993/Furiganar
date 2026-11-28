@@ -1,7 +1,7 @@
 """Estado del documento abierto, compartido por los presentadores. No importa Qt.
 
 Antes eran atributos de `MainWindow` (`path`, `dirty`, `datos`…). La ventana los sigue exponiendo con los mismos
-nombres, como propiedades de este objeto (los `prueba_*_qt.py` los leen y los ponen).
+nombres, como propiedades de este objeto (los `test_*_qt.py` los leen y los ponen).
 """
 
 from __future__ import annotations

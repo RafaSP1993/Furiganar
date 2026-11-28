@@ -22,7 +22,7 @@ def util_mm() -> tuple[float, float]:
 def util_px() -> tuple[float, float]:
     """Lo mismo en px de CSS. El alto es el «alto nominal» del modo página:
     (297 − 2 × 15) × 96 / 25,4 = 1009,13 px, el que coincide con el PDF del
-    Chromium de PySide6 (prueba_paginas_qt.py; sección 10.5)."""
+    Chromium de PySide6 (test_pantalla_igual_al_pdf_qt.py; sección 10.5)."""
     ancho, alto = util_mm()
     return ancho * PX_POR_MM, alto * PX_POR_MM
 

@@ -26,19 +26,19 @@ Construye la ventana de verdad (oculta) y comprueba lo que Playwright no puede:
    el editor), «Página X de Y» en la barra de estado, Ctrl+G desde el modo
    continuo y en vertical, y las páginas en Estadísticas.
 
-Escribe el resultado en `tests/datos/prueba_6h_qt.md`.
+Escribe el resultado en `tests/datos/test_modo_pagina_qt.md`.
 
 Uso (en el .venv, desde la carpeta del proyecto):
-    pytest tests/prueba_6h_qt.py -s
-No entra en un `pytest` a secas (el nombre no empieza por test_). Lo deja todo
-como estaba: QSettings se copia al empezar y se devuelve al acabar, y las copias
-de autorrecuperación van a una carpeta temporal (no se toca %APPDATA%).
+    pytest tests/test_modo_pagina_qt.py -s
+Marcador `qt` (pytest-qt): entra en `pytest -m "not lento"`. Antes,
+`prueba_6h_qt.py` (6i.2, F3.5). Lo deja todo como estaba: QSettings se copia
+al empezar y se devuelve al acabar, y las copias de autorrecuperación van a
+una carpeta temporal (no se toca %APPDATA%).
 """
 import json
 import pathlib
 import random
 import shutil
-import sys
 import tempfile
 import time
 
@@ -47,64 +47,40 @@ import pytest
 pytest.importorskip("PySide6.QtWebEngineWidgets")
 pytest.importorskip("PySide6.QtPdf")
 
+import paginas_comun as pp  # noqa: E402  (textos, script del estudio, comparación y JS_VISTA; H-15)
+import qt_comun as qt  # noqa: E402
 from PySide6 import __version__ as PYSIDE  # noqa: E402
-from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer, qVersion  # noqa: E402
+from PySide6.QtCore import QSettings, Qt, QTimer, qVersion  # noqa: E402
 from PySide6.QtPdf import QPdfDocument  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-sys.path.insert(0, str(pathlib.Path(__file__).parent))
-import estudio_modo_pagina as pp  # noqa: E402  (textos y comparación)
-import prueba_modo_pagina as p6  # noqa: E402  (JS_VISTA)
-
 from furiedit import document  # noqa: E402
 
-RAIZ = pathlib.Path(__file__).resolve().parents[1]
-DATOS = RAIZ / "tests/datos"
-SALIDA = DATOS / "prueba_6h_qt.md"
-INFORME = []
-TEMPORAL = pathlib.Path(tempfile.mkdtemp(prefix="furiedit_6h_"))
+pytestmark = pytest.mark.qt
+
+LIMITE = 60000  # ms: el PDF de 44 páginas y los tiempos tardan
+INFORME = qt.Informe("test_modo_pagina_qt")
+SALIDA = INFORME.salida
+anota = INFORME.anota
 
 
-def _esperar(arrancar, senal=None, limite=60000):
-    bucle = QEventLoop()
-    caja = []
-
-    def fin(*args):
-        caja.append(args)
-        bucle.quit()
-
-    if senal is not None:
-        senal.connect(fin)
-        arrancar()
-    else:
-        arrancar(fin)
-    QTimer.singleShot(limite, bucle.quit)
-    bucle.exec()
-    if senal is not None:
-        senal.disconnect(fin)
-    if not caja:
-        raise TimeoutError("Qt no respondió a tiempo")
-    return caja[0]
+def _esperar(arrancar, senal=None, limite=LIMITE):
+    return qt.esperar(arrancar, senal, limite)
 
 
 def _pausa(ms=150):
-    _esperar(lambda fin: QTimer.singleShot(ms, fin))
+    qt.pausa(ms)
+
+
+def js(v, codigo):
+    """Evalúa en el editor y devuelve el resultado; un error de JS, como RuntimeError."""
+    return qt.js(v, codigo, limite=LIMITE, atrapar=True)
 
 
 @pytest.fixture(scope="module")
-def ventana():
-    app = QApplication.instance() or QApplication([])  # noqa: F841
-    ajustes = QSettings("FuriEdit", "FuriEdit")
-    copia_ajustes = {k: ajustes.value(k) for k in ajustes.allKeys()}
-    from furiedit.ui.main_window import MainWindow
-
-    v = MainWindow(carpeta_recuperacion=TEMPORAL / "recuperacion")
-    v.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-    v.resize(1100, 800)
-    v.show()
-    if not v._cargado:
-        _esperar(lambda: None, v.view.loadFinished)
-    _pausa(300)
+def ventana(ajustes_guardados):
+    # QSettings como estaba al acabar: fixture `ajustes_guardados`.
+    v = qt.abrir_ventana(TEMPORAL / "recuperacion", limite=LIMITE, tamano=(1100, 800))
     v.change_zoom(0)  # al 100 %, sea cual sea el guardado
     if v.acc_vertical.isChecked():
         v.acc_vertical.setChecked(False)
@@ -119,38 +95,16 @@ def ventana():
     yield v
     v.dirty = False  # que no pregunte por guardar
     v.close()
-    for k in ajustes.allKeys():
-        if k not in copia_ajustes:
-            ajustes.remove(k)
-    for k, valor in copia_ajustes.items():
-        ajustes.setValue(k, valor)
-    ajustes.sync()
     shutil.rmtree(TEMPORAL, ignore_errors=True)
-    DATOS.mkdir(exist_ok=True)
-    SALIDA.write_text("\n".join(INFORME) + "\n", encoding="utf-8")
-    print(f"\nResultado escrito en {SALIDA}")
-
-
-def js(v, codigo):
-    """Evalúa en el editor y devuelve el resultado (como texto JSON, igual que la app)."""
-    texto = _esperar(lambda fin: v.view.page().runJavaScript(
-        f"(() => {{ try {{ return JSON.stringify({codigo}); }} catch (e) {{ return JSON.stringify({{error: String(e)}}); }} }})()",
-        0, fin))[0]
-    r = json.loads(texto) if texto else None
-    if isinstance(r, dict) and set(r) == {"error"}:
-        raise RuntimeError(r["error"])
-    return r
-
-
-def anota(nombre, ok, detalle=""):
-    INFORME.append(f"- {'OK' if ok else 'FALLO'}: {nombre}" + (f" — {detalle}" if detalle else ""))
-    return ok
+    INFORME.escribir()
 
 
 def poner(v, html, datos=None):
-    v._set_content(html, None, datos)
-    _pausa(250)
+    qt.poner(v, html, datos, ms=250)
     _esperar_paginas(v)
+
+
+TEMPORAL = pathlib.Path(tempfile.mkdtemp(prefix="furiedit_6h_"))
 
 
 def _esperar_paginas(v):
@@ -191,11 +145,13 @@ def _lineas_pdf(ruta_o_textos):
     return [pp.normaliza(x) for x in ruta_o_textos[0].splitlines() if pp.normaliza(x)]
 
 
-def test_diagnostico(ventana):
+def _diagnostico(v):
     """Datos para entender una diferencia entre la pantalla y el PDF: escala de la
     pantalla, zoom, anchos, y las primeras líneas de la pantalla frente a las del
-    PDF, con el modo página y con el método del estudio (prueba_paginas_qt.py)."""
-    v = ventana
+    PDF, con el modo página y con el método del estudio (test_pantalla_igual_al_pdf_qt.py).
+
+    Solo escribe en el informe (sin comprobaciones): lo llama test_paginas_igual_que_el_pdf al empezar
+    (antes era un test sin assert, H-17)."""
     INFORME.append("\n## Diagnóstico\n")
     modo_pagina(v, False)
     poner(v, pp.textos()["solo párrafos"])
@@ -306,6 +262,7 @@ def test_vertical(ventana):
 def test_paginas_igual_que_el_pdf(ventana):
     """Lo que decide: las páginas de la pantalla son las del PDF de la app."""
     v = ventana
+    _diagnostico(v)
     INFORME.append("\n## Pantalla frente al PDF (printToPdf, A4, 15 mm)\n")
     INFORME.append("| Texto | Hojas en pantalla | Páginas del PDF | Desvío máximo | Coincide | Cálculo |")
     INFORME.append("|---|---|---|---|---|---|")
@@ -326,7 +283,7 @@ def test_paginas_igual_que_el_pdf(ventana):
             malas = [d for d in r["detalle"] if d["desvio"]][:3]
             INFORME.append("  - " + "; ".join(f"p{d['pagina']} calc «{d['calculo']}» pdf «{d['pdf']}» ({d['desvio']})"
                                               for d in malas))
-        vista = js(v, f"({p6.JS_VISTA})()")
+        vista = js(v, f"({pp.JS_VISTA})()")
         ok &= anota(f"{nombre}: cada línea en la caja de su hoja", vista["malas"] == 0 and vista["huecos"],
                     f"{vista['hojas']} hojas, {vista['malas']} fuera")
     INFORME.append("")
@@ -356,7 +313,7 @@ def test_zoom(ventana):
         otra = calculo(v)["paginas"]
         letras = js(v, "resultadoPaginas.lineas.slice(0, 6).map((l) => l.texto.length)")
         INFORME.append(f"- (zoom {round(v.zoom * 100)} %: letras de las primeras líneas {letras})")
-        vista = js(v, f"({p6.JS_VISTA})()")
+        vista = js(v, f"({pp.JS_VISTA})()")
         ok &= anota(f"zoom {nombre} ({round(v.zoom * 100)} %): las mismas hojas que al 100 %",
                     otra == base and vista["malas"] == 0, f"{len(otra)} y {len(base)} hojas, {vista['malas']} líneas fuera")
     # En modo página el zoom lo hace el editor (Qt se queda al 100 %); en continuo, Qt.
@@ -394,7 +351,7 @@ def test_escribir(ventana):
         _esperar_paginas(v)
         r = js(v, """(() => { const a = resultadoPaginas.paginas.slice(); invalidarPaginas(); const b = paginar();
             return {igual: a.length === b.paginas.length && a.every((x, i) => x === b.paginas[i]), n: a.length}; })()""")
-        vista = js(v, f"({p6.JS_VISTA})()")
+        vista = js(v, f"({pp.JS_VISTA})()")
         ok &= anota(f"{nombre}: el cálculo por partes es igual que uno entero y todo cae en su hoja",
                     r["igual"] and vista["malas"] == 0, f"{r['n']} hojas, {vista['malas']} líneas fuera")
     ok &= anota("escribir sí marca el documento como cambiado (como siempre)", v.dirty)
@@ -553,7 +510,6 @@ def test_numeracion(ventana, monkeypatch):
 
 def test_numeros_en_el_pdf(ventana):
     """RF-41 (tarea 4): el PDF de la app lleva los mismos números que la pantalla."""
-    import prueba_paginas_qt as ppq  # _franjas: el texto de las franjas de arriba y abajo con QtPdf
 
     v = ventana
     INFORME.append("\n## Números de página: pantalla frente al PDF (RF-41)\n")
@@ -571,12 +527,12 @@ def test_numeros_en_el_pdf(ventana):
     for i, (nombre, crudo) in enumerate(casos):
         datos = document.normalizar({"numeracion": crudo})
         poner(v, pp.textos()[nombre], datos)
-        pantalla = js(v, f"({p6.JS_NUMEROS})()")
+        pantalla = js(v, f"({pp.JS_NUMEROS})()")
         ruta = TEMPORAL / f"numeros_{i}.pdf"
         js(v, "(editor.classList.add('sin-furigana'), true)")  # el furigana de arriba no cae en la franja
         hecho = _esperar(lambda: v._exportar_pdf(ruta), v.view.page().pdfPrintingFinished)[1]
         js(v, "(editor.classList.remove('sin-furigana'), true)")
-        pdf = ppq._franjas(ruta)
+        pdf = qt.franjas_pdf(ruta)
         lado = datos["numeracion"]["posicion"].split("-")[0]
         a = [x["texto"].replace(" ", "") for x in pantalla]
         b = [q[lado] for q in pdf]

@@ -8,32 +8,49 @@ vertical, la barra de búsqueda con «Ignorar 全角/半角» e «Ignorar ひら
 Ver → Estadísticas y el recuento de la selección en la barra de estado, y el
 menú Insertar. Además deja dos PDF (horizontal y vertical) para mirarlos.
 
-Escribe el resultado en `tests/datos/prueba_6f_qt.md` y los PDF en
+Escribe el resultado en `tests/datos/test_escritura_japonesa_qt.md` y los PDF en
 `tests/datos/prueba_6f_horizontal.pdf` y `tests/datos/prueba_6f_vertical.pdf`.
 
 Uso (en el .venv, desde la carpeta del proyecto):
-    pytest tests/prueba_6f_qt.py -s
-No entra en un `pytest` a secas (el nombre no empieza por test_): abre una
-ventana oculta y tarda unos segundos. Deja la vista (vertical u horizontal)
-como estaba.
+    pytest tests/test_escritura_japonesa_qt.py -s
+Marcador `qt` (pytest-qt): entra en `pytest -m "not lento"`; abre una ventana
+oculta y tarda unos segundos. Deja la vista (vertical u horizontal) como
+estaba. Antes, `prueba_6f_qt.py` (6i.2, F3.5).
 """
-import json
-import pathlib
 import time
 
 import pytest
 
 pytest.importorskip("PySide6.QtWebEngineWidgets")
 
-from PySide6.QtCore import QEventLoop, Qt, QTimer  # noqa: E402
+import qt_comun as qt  # noqa: E402
+from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWebEngineCore import QWebEnginePage  # noqa: E402
 from PySide6.QtWidgets import QApplication, QCheckBox, QMessageBox  # noqa: E402
+from qt_comun import elegir, html, js, menu, poner, textos, todo  # noqa: E402
+from qt_comun import esperar as _esperar  # noqa: E402
+from qt_comun import pausa as _pausa  # noqa: E402
 
-RAIZ = pathlib.Path(__file__).resolve().parents[1]
-DATOS = RAIZ / "tests/datos"
-SALIDA = DATOS / "prueba_6f_qt.md"
+pytestmark = pytest.mark.qt
+
+DATOS = qt.DATOS
+INFORME = qt.Informe("test_escritura_japonesa_qt")
+SALIDA = INFORME.salida
+anota = INFORME.anota
+
+
+@pytest.fixture(scope="module")
+def ventana(bot):
+    v = qt.abrir_ventana()
+    vertical_antes = v.acc_vertical.isChecked()
+    INFORME.append(f"# Fase 6f en la app ({time.strftime('%Y-%m-%d %H:%M')})\n")
+    yield v
+    v.acc_vertical.setChecked(vertical_antes)  # la vista se queda como estaba
+    v.dirty = False  # que no pregunte por guardar
+    INFORME.escribir()
+
+
 R = "<ruby>今日<rt>きょう</rt></ruby>"
-INFORME = []
 
 # El mismo texto y la misma medida que tests/prueba_escritura_japonesa.py (copiados: aquí no
 # hace falta Playwright).
@@ -56,89 +73,6 @@ JS_INICIOS = """(() => {
     }
     return out;
 })()"""
-
-
-def _esperar(arrancar, senal=None, limite=20000):
-    bucle = QEventLoop()
-    caja = []
-
-    def fin(*args):
-        caja.append(args)
-        bucle.quit()
-
-    if senal is not None:
-        senal.connect(fin)
-        arrancar()
-    else:
-        arrancar(fin)
-    QTimer.singleShot(limite, bucle.quit)
-    bucle.exec()
-    if senal is not None:
-        senal.disconnect(fin)
-    if not caja:
-        raise TimeoutError("Qt no respondió a tiempo")
-    return caja[0]
-
-
-def _pausa(ms=150):
-    _esperar(lambda fin: QTimer.singleShot(ms, fin))
-
-
-@pytest.fixture(scope="module")
-def ventana():
-    app = QApplication.instance() or QApplication([])  # noqa: F841
-    from furiedit.ui.main_window import MainWindow
-
-    v = MainWindow()
-    v.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-    v.show()
-    if not v._cargado:
-        _esperar(lambda: None, v.view.loadFinished)
-    _pausa(300)
-    vertical_antes = v.acc_vertical.isChecked()
-    INFORME.append(f"# Fase 6f en la app ({time.strftime('%Y-%m-%d %H:%M')})\n")
-    yield v
-    v.acc_vertical.setChecked(vertical_antes)  # la vista se queda como estaba
-    v.dirty = False  # que no pregunte por guardar
-    DATOS.mkdir(exist_ok=True)
-    SALIDA.write_text("\n".join(INFORME) + "\n", encoding="utf-8")
-    print(f"\nResultado escrito en {SALIDA}")
-
-
-def js(v, codigo):
-    """Evalúa en el editor y devuelve el resultado (como texto JSON, igual que la app)."""
-    texto = _esperar(lambda fin: v.view.page().runJavaScript(f"JSON.stringify({codigo})", 0, fin))[0]
-    return json.loads(texto) if texto else None
-
-
-def poner(v, html):
-    v._set_content(html, None, None)
-    _pausa(200)
-
-
-def elegir(v, ini, fin):
-    js(v, f"(seleccionar(rangoLetras(editor, {ini}, {fin})), true)")
-
-
-def todo(v):
-    js(v, "(seleccionar(rangoLetras(editor, 0, letras(editor).length)), true)")
-
-
-def html(v):
-    return js(v, "sinAnclas(editor.innerHTML)")
-
-
-def anota(nombre, ok, detalle=""):
-    INFORME.append(f"- {'OK' if ok else 'FALLO'}: {nombre}" + (f" — {detalle}" if detalle else ""))
-    return ok
-
-
-def menu(v, nombre):
-    return next(a.menu() for a in v.menuBar().actions() if a.text().replace("&", "") == nombre)
-
-
-def textos(m):
-    return [a.text().replace("&", "") for a in m.actions()]
 
 
 def test_menus(ventana):

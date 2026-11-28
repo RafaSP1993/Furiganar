@@ -1,4 +1,4 @@
-# Fase 6e en la app (2026-11-28 01:47)
+# Fase 6e en la app (2026-11-28 03:33)
 
 - OK: la barra tiene N S P T y la T sale tachada — ['N', 'S', 'P', 'T']
 - OK: hay botón de color del texto con su menú

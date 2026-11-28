@@ -5,7 +5,7 @@ método de `MainWindow`. Nada se decide aquí (las reglas están en los presenta
 las barras viven en este archivo, para que la 6j los pase por `t()`.
 
 Las funciones reciben la ventana (`v`) y le dejan puestos, con los nombres de siempre, los controles que usan el
-resto de la ventana y las pruebas `prueba_*_qt.py` (H-27): `acc_*`, `acciones_*`, `menu_recientes`, `barra_formato`,
+resto de la ventana y los tests `test_*_qt.py` (H-27): `acc_*`, `acciones_*`, `menu_recientes`, `barra_formato`,
 `combo_*`, `boton_*`, `menu_resaltados`, `menu_colores` y `lbl_*`.
 """
 from pathlib import Path
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QComboBox, QFontComboBox, QLabel, QMenu, QToolBar,
 
 from .. import document
 from ..presenters.estilo import TAMANO_MAX_PT, TAMANO_MIN_PT
-from .dialogos import icono_color, icono_letra
+from .iconos import icono_color, icono_letra
 
 if TYPE_CHECKING:
     from .main_window import MainWindow

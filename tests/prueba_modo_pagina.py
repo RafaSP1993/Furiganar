@@ -3,9 +3,9 @@
 Lo que se comprueba (tarea 2, modo página en pantalla):
 
 1. El cálculo de la app da las mismas páginas que el script del estudio
-   (`JS_PAGINAS` de `estudio_modo_pagina.py`) en los seis textos, y que el PDF de
+   (`JS_PAGINAS` de `paginas_comun.py`) en los seis textos, y que el PDF de
    Chrome en A4 con 15 mm (en Chrome el alto nominal coincide en A4; en Qt lo
-   comprueba `prueba_6h_qt.py`).
+   comprueba `test_modo_pagina_qt.py`).
 2. Lo que se ve: cada línea cae dentro de la caja de texto de su hoja, las
    hojas están separadas por el hueco, el texto suelto y los párrafos que
    cruzan varias hojas también.
@@ -30,8 +30,8 @@ Lo que se comprueba (tarea 2, modo página en pantalla):
    «pag:» a Python cuando cambia el número de hojas.
 
 Carga `editor.html` a pelo en Chrome (sin Qt). Lo de Qt (menú, botón,
-QSettings, el PDF de printToPdf, el zoom) lo prueba `tests/prueba_6h_qt.py` en
-el PC, que usa de aquí `JS_VISTA` (por eso Playwright se importa en `main`).
+QSettings, el PDF de printToPdf, el zoom) lo prueba `tests/test_modo_pagina_qt.py` en
+el PC, con `JS_VISTA` de `paginas_comun.py` (Playwright se importa en `main`).
 
 Uso:  python tests/prueba_modo_pagina.py [ruta/editor.html]
 Sale con 0 si todo está bien, con 1 si alguna comprobación falla.
@@ -44,7 +44,9 @@ RAIZ = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 sys.path.insert(0, str(RAIZ / "tests"))
 
-import estudio_modo_pagina as pp  # noqa: E402  (textos, script del estudio y comparación)
+import estudio_modo_pagina as pp  # noqa: E402  (Chrome con Playwright: preparar y PDF)
+import paginas_comun as pc  # noqa: E402  (textos, script del estudio y comparación; H-15)
+from paginas_comun import JS_NUMEROS, JS_VISTA  # noqa: E402
 
 from furiedit import conversion, pagina  # noqa: E402
 from furiedit.document import (  # noqa: E402
@@ -97,7 +99,7 @@ def esperar(page):
 
 
 def calculo(page):
-    """El último reparto, en la forma de JS_PAGINAS (para pp.comparar)."""
+    """El último reparto, en la forma de JS_PAGINAS (para pc.comparar)."""
     return page.evaluate("""() => {
         const c = resultadoPaginas;
         return {paginas: c.paginas, p0: c.p0, ms: c.ms,
@@ -118,32 +120,6 @@ def igual_que_entero(page):
     }""")
 
 
-# Lo que se ve: ¿cae cada línea en la caja de texto de su hoja? ¿Están las hojas
-# separadas por el hueco? (Cada línea se mide por su primera letra, o su <br>.)
-JS_VISTA = """() => {
-  // Con zoom (modo página) las cajas de la pantalla están ampliadas.
-  const c = resultadoPaginas, z = zoomEfectivo(), m0 = medidasHoja();
-  const m = {margen: m0.margen * z, util: m0.util * z};
-  const hojas = [...document.querySelectorAll('#hojas .hoja')].map((h) => h.getBoundingClientRect());
-  const inicio = c.paginas.concat([c.lineas.length]);
-  let malas = 0, peor = 0, ejemplo = '';
-  for (let k = 0; k < c.paginas.length; k++) {
-    const arriba = hojas[k].top + m.margen, abajo = arriba + m.util;
-    for (let j = inicio[k]; j < inicio[k + 1]; j++) {
-      const l = c.lineas[j];
-      if (!l.nodo) continue;
-      let r;
-      if (l.nodo.nodeName === 'BR') r = l.nodo.getBoundingClientRect();
-      else { const g = document.createRange(); g.setStart(l.nodo, l.ini); g.setEnd(l.nodo, l.ini + 1); r = g.getBoundingClientRect(); }
-      const fuera = Math.max(arriba - r.top, r.bottom - abajo);
-      if (fuera > 0.5) { malas++; if (fuera > peor) { peor = fuera; ejemplo = `hoja ${k + 1}, «${l.texto.slice(0, 8)}»`; } }
-    }
-  }
-  const huecos = hojas.slice(1).map((h, k) => h.top - hojas[k].bottom);
-  return {hojas: hojas.length, calculadas: c.p0.length, malas, peor, ejemplo,
-          huecos: huecos.every((h) => Math.abs(h - HUECO_HOJAS * z) < 1.01 * z),
-          primera: hojas.length ? hojas[0].top + document.scrollingElement.scrollTop : null};
-}"""
 
 
 def vista_bien(page, que):
@@ -163,19 +139,19 @@ def html_doc(page):
 
 def prueba_calculo(page, nav, url):
     print("\n== 1. El cálculo, el del estudio y el PDF de Chrome (A4, 15 mm) ==")
-    for nombre, html in pp.textos().items():
+    for nombre, html in pc.textos().items():
         preparar(page, html)
         app = calculo(page)
         ref_pagina = nav.new_page(viewport={"width": 1100, "height": 800})
         pp.preparar(ref_pagina, url, html, 210, 15)
-        ref = ref_pagina.evaluate(pp.JS_PAGINAS, [ALTO_NOMINAL, False])
+        ref = ref_pagina.evaluate(pc.JS_PAGINAS, [ALTO_NOMINAL, False])
         ref_pagina.close()
         anota(f"{nombre}: las mismas páginas que el script del estudio",
               app["paginas"] == ref["paginas"], f"{len(app['paginas'])} y {len(ref['paginas'])}")
         page.evaluate("() => editor.classList.add('sin-furigana')")  # el PDF, sin lecturas: solo el texto base
         textos = pp.textos_de_pdf(pp.pdf_de(page, 210, 297, 15))
         page.evaluate("() => editor.classList.remove('sin-furigana')")
-        r = pp.comparar(app, textos)
+        r = pc.comparar(app, textos)
         anota(f"{nombre}: las mismas páginas que el PDF de Chrome (con el modo página puesto)",
               r["coincide"] and r["integro"], f"{r['paginas_calc']}/{r['paginas_pdf']}, desvío {r['desvio_max']}")
         vista_bien(page, nombre)
@@ -183,7 +159,7 @@ def prueba_calculo(page, nav, url):
 
 def prueba_documento(page):
     print("\n== 2. El documento no cambia ==")
-    html = pp.textos()["con títulos"] + pp.textos()["con furigana"]
+    html = pc.textos()["con títulos"] + pc.textos()["con furigana"]
     preparar(page, html, modo=False)
     antes = page.evaluate("""() => ({html: editor.innerHTML, doc: htmlDocumento(),
         caja: JSON.stringify(editor.getBoundingClientRect()),
@@ -216,7 +192,7 @@ def prueba_documento(page):
 def prueba_formas(page, nav):
     print("\n== 3. Texto suelto, párrafos que cruzan varias hojas, furigana al 60 %, documento vacío ==")
     azar = random.Random(7)
-    largo = "".join(azar.choice(pp.FRASES) for _ in range(160))
+    largo = "".join(azar.choice(pc.FRASES) for _ in range(160))
     # Texto suelto (la primera línea de un documento nuevo no lleva <div>) de
     # más de una hoja, y un párrafo de casi tres hojas.
     preparar(page, largo + "<div>" + largo + largo + "</div><div>おわり</div>")
@@ -231,7 +207,7 @@ def prueba_formas(page, nav):
     anota("texto suelto: el cálculo con las reglas puestas es el mismo que desde cero", r["igual"], repr(r))
 
     datos = dict(DATOS_POR_DEFECTO, furigana=60)
-    html = pp.textos()["con furigana"]
+    html = pc.textos()["con furigana"]
     preparar(page, html, datos=datos)
     app = calculo(page)
     ref_pagina = nav.new_page(viewport={"width": 1100, "height": 800})
@@ -239,9 +215,9 @@ def prueba_formas(page, nav):
     ref_pagina.evaluate("""([html, css, modo]) => {
         editor.innerHTML = html; anclarRubies(); aplicarCSSDatos(css); aplicarTema('claro');
         const st = document.createElement('style'); st.textContent = modo; document.head.append(st);
-        editor.blur(); }""", [html, css_de_datos(datos), pp.css_modo_pagina(210, 15)])
+        editor.blur(); }""", [html, css_de_datos(datos), pc.css_modo_pagina(210, 15)])
     ref_pagina.evaluate("() => document.fonts.ready")
-    ref = ref_pagina.evaluate(pp.JS_PAGINAS, [ALTO_NOMINAL, False])
+    ref = ref_pagina.evaluate(pc.JS_PAGINAS, [ALTO_NOMINAL, False])
     ref_pagina.close()
     anota("furigana al 60 %: las mismas páginas que el script del estudio",
           app["paginas"] == ref["paginas"], f"{len(app['paginas'])} y {len(ref['paginas'])}")
@@ -277,7 +253,7 @@ def hoja_del_cursor(page):
 
 def prueba_escribir(page, cdp):
     print("\n== 4. Escribir en modo página ==")
-    html = pp.textos()["largo (informativo)"]
+    html = pc.textos()["largo (informativo)"]
     preparar(page, html)
     c = calculo(page)
     hojas = len(c["paginas"])
@@ -360,7 +336,7 @@ def prueba_escribir(page, cdp):
 
 def prueba_cursor(page):
     print("\n== 5. Clic en el hueco, flechas, marcas y vertical ==")
-    preparar(page, pp.textos()["largo (informativo)"])
+    preparar(page, pc.textos()["largo (informativo)"])
     tipos = page.evaluate("() => resultadoPaginas.paginas.map((k) => resultadoPaginas.lineas[k].i === 0 ? 'p' : 'f')")
     for tipo, nombre in (("f", "dentro de un párrafo"), ("p", "con un párrafo")):
         k = next(k for k, t in enumerate(tipos) if k and t == tipo)
@@ -433,7 +409,7 @@ def prueba_cursor(page):
 
 def prueba_numeros(page):
     print("\n== 6. Números en la capa (los datos los pone la 6h.3) ==")
-    preparar(page, pp.textos()["con títulos"])
+    preparar(page, pc.textos()["con títulos"])
     hay = page.evaluate("() => document.querySelectorAll('#hojas .numero').length")
     anota("sin numeración no hay números", hay == 0)
     casos = [
@@ -469,7 +445,7 @@ def numeros_en_pantalla(page):
 
 def prueba_numeracion_datos(page):
     print("\n== 9. Numeración desde los datos del documento (RF-41) ==")
-    preparar(page, pp.textos()["con títulos"])
+    preparar(page, pc.textos()["con títulos"])
     total = page.evaluate("() => resultadoPaginas.p0.length")
     casos = [
         {"activa": True},
@@ -522,18 +498,6 @@ def prueba_numeracion_datos(page):
     page.evaluate("() => configurarNumeracion({activa: false, total: false})")
 
 
-# Lo que se ve de cada número de la pantalla: texto, lado y dónde empieza (mm
-# desde el borde izquierdo de la hoja), como numeros_de_pdf lo saca del PDF.
-JS_NUMEROS = """() => {
-  const z = zoomEfectivo();
-  return [...document.querySelectorAll('#hojas .hoja')].map((h) => {
-    const n = h.querySelector('.numero'); const caja = h.getBoundingClientRect();
-    if (!n) return {texto: '', lado: '', x: null};
-    const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect();
-    return {texto: n.textContent, lado: n.classList.contains('abajo') ? 'abajo' : 'arriba',
-            x: (r.left - caja.left) / z * 25.4 / 96};
-  });
-}"""
 
 
 def prueba_numeros_pdf(page):
@@ -550,12 +514,12 @@ def prueba_numeros_pdf(page):
     ]
     for nombre, crudo in casos:
         datos = normalizar({"numeracion": crudo})
-        preparar(page, pp.textos()[nombre], datos)
+        preparar(page, pc.textos()[nombre], datos)
         page.evaluate("(n) => configurarNumeracion(n)", datos["numeracion"])
         pantalla = page.evaluate(JS_NUMEROS)
         # Sin lecturas: el furigana de la primera línea de una hoja cae en la franja que lee numeros_de_pdf.
         page.evaluate("() => editor.classList.add('sin-furigana')")
-        pdf = pp.numeros_de_pdf(pp.pdf_de(page, 210, 297, 15))
+        pdf = pc.numeros_de_pdf(pp.pdf_de(page, 210, 297, 15))
         page.evaluate("() => editor.classList.remove('sin-furigana')")
         # Se lee la franja del lado de la posición elegida: pypdf da a veces una
         # coordenada falsa a un trozo de texto del cuerpo, y en la otra franja sobra.
@@ -579,9 +543,9 @@ def prueba_numeros_pdf(page):
     anota("RF-41: el número del PDF usa la letra y el tamaño del de la pantalla",
           igual and fuente[1] == f"{TAMANO_NUMERO_PX}px", repr(fuente))
     # Sin numeración, el PDF no lleva nada en los márgenes.
-    preparar(page, pp.textos()["con títulos"])
+    preparar(page, pc.textos()["con títulos"])
     page.evaluate("() => configurarNumeracion({activa: false})")
-    pdf = pp.numeros_de_pdf(pp.pdf_de(page, 210, 297, 15))
+    pdf = pc.numeros_de_pdf(pp.pdf_de(page, 210, 297, 15))
     anota("RF-41: sin numeración el PDF no lleva números", all(not q["arriba"] and not q["abajo"] for q in pdf))
 
 
@@ -608,7 +572,7 @@ JS_HOJA_DE_LA_LETRA = """() => {
 
 def prueba_navegar(page):
     print("\n== 11. Navegar por páginas (RF-42) ==")
-    preparar(page, pp.textos()["largo (informativo)"])
+    preparar(page, pc.textos()["largo (informativo)"])
     html_antes = html_doc(page)
     total = page.evaluate("() => resultadoPaginas.p0.length")
     malas = []
@@ -665,7 +629,7 @@ def prueba_navegar(page):
               False, "ninguna hoja de «con furigana» empieza por una palabra con furigana")
 
     # Con un cambio pendiente: recalcula antes de ir.
-    preparar(page, pp.textos()["largo (informativo)"])
+    preparar(page, pc.textos()["largo (informativo)"])
     cursor_en_hoja(page, 2)
     page.keyboard.press("Enter")
     for _ in range(30):
@@ -718,7 +682,7 @@ def prueba_navegar(page):
 def prueba_tiempos(page):
     print("\n== 7. Tiempos con más de 100 páginas ==")
     azar = random.Random(3)
-    html = "".join(pp._largo(azar) for _ in range(3))
+    html = "".join(pc._largo(azar) for _ in range(3))
     preparar(page, html, modo=False)
     t = page.evaluate("() => { const t0 = performance.now(); const r = modoPagina(true); return [performance.now() - t0, r.paginas]; }")
     print(f"        entrar en modo página: {t[0]:.0f} ms con {t[1]} hojas")
@@ -773,7 +737,7 @@ def prueba_tiempos(page):
 
 def prueba_zoom(page):
     print("\n== 8. Zoom en modo página (se amplía la vista; el texto no cambia) ==")
-    preparar(page, pp.textos()["largo (informativo)"])
+    preparar(page, pc.textos()["largo (informativo)"])
     base = calculo(page)["paginas"]
     html0 = html_doc(page)
     pdf0 = pp.textos_de_pdf(pp.pdf_de(page, 210, 297, 15))
@@ -820,7 +784,7 @@ def prueba_zoom(page):
 
 
 def main(ruta):
-    # Aquí y no arriba: prueba_6h_qt.py usa JS_VISTA y no necesita Playwright.
+    # Aquí y no arriba: Playwright solo hace falta al ejecutar este script.
     from playwright.sync_api import sync_playwright
 
     url = pathlib.Path(ruta).resolve().as_uri()

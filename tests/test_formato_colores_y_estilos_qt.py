@@ -5,97 +5,39 @@ y los diálogos nuevos funcionan con el Chromium de PySide6: tachado, color del
 texto, espaciado, actualizar un estilo según la selección, borrar un resaltado
 (y que se le quita al texto), los campos nuevos del diálogo de estilos y el
 motor de cambios por copia (Ctrl+Z de un estilo). Escribe el resultado en
-`tests/datos/prueba_6e_qt.md`.
+`tests/datos/test_formato_colores_y_estilos_qt.md`.
 
 Uso (en el .venv, desde la carpeta del proyecto):
-    pytest tests/prueba_6e_qt.py -s
-No entra en un `pytest` a secas (el nombre no empieza por test_): abre una
-ventana oculta y tarda unos segundos.
+    pytest tests/test_formato_colores_y_estilos_qt.py -s
+Marcador `qt` (pytest-qt): entra en `pytest -m "not lento"`; abre una ventana
+oculta y tarda unos segundos. Antes, `prueba_6e_qt.py` (6i.2, F3.5).
 """
-import json
-import pathlib
 import time
 
 import pytest
 
 pytest.importorskip("PySide6.QtWebEngineWidgets")
 
-from PySide6.QtCore import QEventLoop, Qt, QTimer  # noqa: E402
+import qt_comun as qt  # noqa: E402
 from PySide6.QtWebEngineCore import QWebEnginePage  # noqa: E402
-from PySide6.QtWidgets import QApplication, QToolButton  # noqa: E402
+from PySide6.QtWidgets import QToolButton  # noqa: E402
+from qt_comun import elegir, html, js, poner  # noqa: E402
+from qt_comun import pausa as _pausa  # noqa: E402
 
-RAIZ = pathlib.Path(__file__).resolve().parents[1]
-SALIDA = RAIZ / "tests/datos/prueba_6e_qt.md"
+pytestmark = pytest.mark.qt
+
 R = "<ruby>今日<rt>きょう</rt></ruby>"
-INFORME = []
-
-
-def _esperar(arrancar, senal=None, limite=20000):
-    bucle = QEventLoop()
-    caja = []
-
-    def fin(*args):
-        caja.append(args)
-        bucle.quit()
-
-    if senal is not None:
-        senal.connect(fin)
-        arrancar()
-    else:
-        arrancar(fin)
-    QTimer.singleShot(limite, bucle.quit)
-    bucle.exec()
-    if senal is not None:
-        senal.disconnect(fin)
-    if not caja:
-        raise TimeoutError("Qt no respondió a tiempo")
-    return caja[0]
-
-
-def _pausa(ms=150):
-    _esperar(lambda fin: QTimer.singleShot(ms, fin))
+INFORME = qt.Informe("test_formato_colores_y_estilos_qt")
+SALIDA = INFORME.salida
+anota = INFORME.anota
 
 
 @pytest.fixture(scope="module")
-def ventana():
-    app = QApplication.instance() or QApplication([])  # noqa: F841
-    from furiedit.ui.main_window import MainWindow
-
-    v = MainWindow()
-    v.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-    v.show()
-    if not v._cargado:
-        _esperar(lambda: None, v.view.loadFinished)
-    _pausa(300)
+def ventana(bot):
+    v = qt.abrir_ventana()
     yield v
     v.dirty = False  # que no pregunte por guardar
-    SALIDA.parent.mkdir(exist_ok=True)
-    SALIDA.write_text("\n".join(INFORME) + "\n", encoding="utf-8")
-    print(f"\nResultado escrito en {SALIDA}")
-
-
-def js(v, codigo):
-    """Evalúa en el editor y devuelve el resultado (como texto JSON, igual que la app)."""
-    texto = _esperar(lambda fin: v.view.page().runJavaScript(f"JSON.stringify({codigo})", 0, fin))[0]
-    return json.loads(texto) if texto else None
-
-
-def poner(v, html):
-    v._set_content(html, None, None)
-    _pausa(200)
-
-
-def elegir(v, ini, fin):
-    js(v, f"(seleccionar(rangoLetras(editor, {ini}, {fin})), true)")
-
-
-def html(v):
-    return js(v, "sinAnclas(editor.innerHTML)")
-
-
-def anota(nombre, ok, detalle=""):
-    INFORME.append(f"- {'OK' if ok else 'FALLO'}: {nombre}" + (f" — {detalle}" if detalle else ""))
-    return ok
+    INFORME.escribir()
 
 
 def test_barra_y_menus(ventana):
