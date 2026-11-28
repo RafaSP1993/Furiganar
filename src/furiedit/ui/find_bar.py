@@ -1,6 +1,6 @@
 """Barra de buscar y reemplazar (abajo de la ventana)."""
 import json
-from typing import Callable
+from collections.abc import Callable
 
 from PySide6.QtWidgets import QCheckBox, QLabel, QLineEdit, QPushButton, QToolBar, QWidget
 

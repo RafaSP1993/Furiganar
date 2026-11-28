@@ -7,31 +7,49 @@ también, 私 + たち es un pronombre. El resultado son tramos
 texto. También están aquí los colores de cada categoría y el CSS que los pinta,
 para que el panel (iconos) y el editor (CSS) usen los mismos.
 """
-from typing import Callable
+import itertools
+from collections.abc import Callable, Sequence
 
 from . import readings
+from .services.css_builder import (
+    ALFA_FONDO,
+    CATEGORIAS,
+    CLAVES,
+    CONTRASTE_TRAZO,
+    TEMAS,
+    color_tema,
+    contraste,
+    css_analisis,
+    fondo,
+    luminancia,
+    mezcla,
+    trazo,
+)
 
-# Categorías que ve el usuario, en el orden del panel: (clave, nombre, color en
-# temas claros, color en tema oscuro). La clave da nombre al resaltado: g-verbo.
-# Catorce colores no pueden ser todos muy distintos: los parecidos van en
-# categorías que casi nunca van juntas, y el panel deja quedarse con pocas.
-CATEGORIAS = [
-    ("verbo", "Verbo", "#e03131", "#ff8787"),
-    ("adjetivo-i", "Adjetivo -i", "#f08c00", "#ffc078"),
-    ("adjetivo-na", "Adjetivo -na", "#f2b705", "#ffe066"),
-    ("adverbio", "Adverbio", "#2f9e44", "#8ce99a"),
-    ("sustantivo", "Sustantivo", "#1c7ed6", "#74c0fc"),
-    ("nombre-propio", "Nombre propio", "#5f3dc4", "#b197fc"),
-    ("numero", "Número", "#0c8599", "#63e6be"),
-    ("pronombre", "Pronombre personal", "#d6336c", "#faa2c1"),
-    ("demostrativo", "Demostrativo", "#ae3ec9", "#e599f7"),
-    ("adnominal", "Adnominal", "#a0652a", "#e0a96d"),
-    ("conjuncion", "Conjunción", "#74870f", "#c0d460"),
-    ("interjeccion", "Interjección", "#15aabf", "#66d9e8"),
-    ("particula", "Partícula", "#868e96", "#ced4da"),
-    ("auxiliar", "Auxiliar", "#82c91e", "#c0eb75"),
+__all__ = [
+    "ALFA_FONDO",
+    "CATEGORIAS",
+    "CLAVES",
+    "CONJUGABLES",
+    "CONTRASTE_TRAZO",
+    "NOMINALES",
+    "POR_POS1",
+    "PRONOMBRES_PERSONALES",
+    "SUFIJO_CAMBIA",
+    "TEMAS",
+    "TERMINACIONES_PARTICULA",
+    "analizar",
+    "analizar_documento",
+    "categoria",
+    "color_tema",
+    "contraste",
+    "css_analisis",
+    "fondo",
+    "luminancia",
+    "mezcla",
+    "recuento",
+    "trazo",
 ]
-CLAVES = [c[0] for c in CATEGORIAS]
 
 # pos1 de UniDic -> categoría. 名詞, 代名詞 y 形状詞 se deciden en categoria().
 # Lo que no está (接頭辞, 接尾辞, 記号, 補助記号, 空白) no se colorea por sí solo.
@@ -102,15 +120,19 @@ def analizar(
     verbo); si no, cada trozo lleva su categoría (食べ verbo, まし た auxiliar).
     """
     lista = (analizador or readings.tokens)(texto)
-    grupos: list[list] = []  # [inicio, fin, categoría]
+    grupos: list[tuple[int, int, str]] = []  # (inicio, fin, categoría)
     prefijo: int | None = None  # inicio de un prefijo (お, ご, 第) que espera su palabra
     for k, tok in enumerate(lista):
         ini, fin = tok.inicio, tok.inicio + len(tok.texto)
         previo = lista[k - 1] if k else None
-        pegado = grupos[-1] if grupos and grupos[-1][1] == ini and previo else None
-        if pegado and _une(pegado, tok, previo, terminaciones):
-            pegado[1] = fin
-            continue
+        pegado = grupos[-1] if grupos and grupos[-1][1] == ini and previo is not None else None
+        if pegado is not None and previo is not None:
+            nueva_cat, unir = _une(pegado[2], tok, previo, terminaciones)
+            if unir:
+                grupos[-1] = (pegado[0], fin, nueva_cat)
+                continue
+            if nueva_cat != pegado[2]:
+                grupos[-1] = (pegado[0], pegado[1], nueva_cat)
         if tok.tipo == "接頭辞":
             prefijo = ini
             continue
@@ -118,36 +140,48 @@ def analizar(
         if cat is None and tok.tipo == "接尾辞":  # sufijo sin sustantivo delante (食べ方)
             cat = SUFIJO_CAMBIA.get(tok.pos2, "sustantivo")
         if cat is not None:
-            pegado_al_prefijo = prefijo is not None and previo is not None and previo.inicio == prefijo \
+            pegado_al_prefijo = (
+                prefijo is not None
+                and previo is not None
+                and previo.inicio == prefijo
                 and prefijo + len(previo.texto) == ini
-            grupos.append([prefijo if pegado_al_prefijo else ini, fin, cat])
+            )
+            grupos.append((prefijo if pegado_al_prefijo and prefijo is not None else ini, fin, cat))
         prefijo = None
-    return [(a, b, c) for a, b, c in grupos]
+    return grupos
 
 
-def _une(grupo: list, tok: readings.Token, previo: readings.Token, terminaciones: bool) -> bool:
-    """¿tok se colorea junto con el grupo que tiene justo delante? Puede cambiar su categoría."""
-    cat = grupo[2]
+def _une(cat: str, tok: readings.Token, previo: readings.Token, terminaciones: bool) -> tuple[str, bool]:
+    """Devuelve (categoría resultante para el grupo previo, si tok se une al grupo)."""
     if cat in NOMINALES and tok.tipo == "接尾辞":  # 私たち, 田中さん, 三人, 日本的
-        grupo[2] = SUFIJO_CAMBIA.get(tok.pos2, cat)
-        return True
-    if cat in NOMINALES and previo.tipo == "名詞" and previo.pos3 == "サ変可能" \
-            and tok.tipo == "動詞" and tok.base in ("する", "為る"):  # 勉強する
-        grupo[2] = "verbo"
-        return True
-    if cat in NOMINALES and previo.tipo == "名詞" and previo.pos3 == "形状詞可能" \
-            and tok.tipo == "助動詞" and tok.texto == "な":  # 元気な: es un adjetivo -na
-        grupo[2] = "adjetivo-na"
-        return terminaciones
-    return terminaciones and cat in CONJUGABLES and _es_terminacion(tok, previo)
+        return SUFIJO_CAMBIA.get(tok.pos2, cat), True
+    if (
+        cat in NOMINALES
+        and previo.tipo == "名詞"
+        and previo.pos3 == "サ変可能"
+        and tok.tipo == "動詞"
+        and tok.base in ("する", "為る")
+    ):  # 勉強する
+        return "verbo", True
+    if (
+        cat in NOMINALES
+        and previo.tipo == "名詞"
+        and previo.pos3 == "形状詞可能"
+        and tok.tipo == "助動詞"
+        and tok.texto == "な"
+    ):  # 元気な: es un adjetivo -na
+        return "adjetivo-na", terminaciones
+    if terminaciones and cat in CONJUGABLES and _es_terminacion(tok, previo):
+        return cat, True
+    return cat, False
 
 
 def analizar_documento(
     texto: str,
-    cortes: list[int] = (),
+    cortes: Sequence[int] = (),
     terminaciones: bool = True,
     analizador: Callable[[str], list[readings.Token]] | None = None,
-) -> list[list]:
+) -> list[list[int | str]]:
     """Tramos [inicio, fin, categoría] del texto visible del editor.
 
     Las posiciones van en unidades UTF-16, que son las que cuenta JavaScript
@@ -160,103 +194,17 @@ def analizar_documento(
         u16.append(u16[-1] + (2 if ord(c) > 0xFFFF else 1))
     a_python = {v: i for i, v in enumerate(u16)}
     limites = sorted({0, len(texto), *(a_python[c] for c in cortes if c in a_python)})
-    out = []
-    for a, b in zip(limites, limites[1:]):
+    out: list[list[int | str]] = []
+    for a, b in itertools.pairwise(limites):
         for ini, fin, cat in analizar(texto[a:b], terminaciones, analizador):
             out.append([u16[a + ini], u16[a + fin], cat])
     return out
 
 
-def recuento(tramos) -> dict[str, int]:
+def recuento(tramos: Sequence[tuple[int, int, str] | Sequence[int | str]]) -> dict[str, int]:
     """Cuántas palabras hay de cada categoría (todas las claves, aunque sea 0)."""
     out = dict.fromkeys(CLAVES, 0)
     for _ini, _fin, cat in tramos:
-        out[cat] = out.get(cat, 0) + 1
+        clave = str(cat)
+        out[clave] = out.get(clave, 0) + 1
     return out
-
-
-# ---------- colores ----------
-
-# Papel y tinta de cada tema: los mismos --papel y --tinta de editor.html
-# (prueba_analisis.py comprueba que no se separan).
-TEMAS = {
-    "claro": ("#fcfbf8", "#1f1f1f"),
-    "sepia": ("#f6eedc", "#3b2f22"),
-    "oscuro": ("#242427", "#e6e3dc"),
-}
-ALFA_FONDO = {"claro": 0.30, "sepia": 0.30, "oscuro": 0.32}  # transparencia del fondo de color
-CONTRASTE_TRAZO = 3.0  # mínimo para el subrayado (WCAG, elementos que no son texto)
-
-
-def _rgb(color: str) -> tuple[int, int, int]:
-    color = color.lstrip("#")
-    return tuple(int(color[i:i + 2], 16) for i in (0, 2, 4))
-
-
-def _hex(rgb) -> str:
-    return "#" + "".join(f"{round(max(0, min(255, c))):02x}" for c in rgb)
-
-
-def luminancia(color: str) -> float:
-    def canal(c: int) -> float:
-        c /= 255
-        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-
-    r, g, b = (canal(c) for c in _rgb(color))
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def contraste(a: str, b: str) -> float:
-    la, lb = sorted((luminancia(a), luminancia(b)), reverse=True)
-    return (la + 0.05) / (lb + 0.05)
-
-
-def mezcla(color: str, fondo: str, alfa: float) -> str:
-    """Color que se ve al poner color con transparencia alfa sobre fondo."""
-    return _hex(alfa * c + (1 - alfa) * f for c, f in zip(_rgb(color), _rgb(fondo)))
-
-
-def color_tema(clave: str, tema: str) -> str:
-    _c, _n, claro, oscuro = next(c for c in CATEGORIAS if c[0] == clave)
-    return oscuro if tema == "oscuro" else claro
-
-
-def fondo(clave: str, tema: str) -> str:
-    """Fondo de color con transparencia (#rrggbbaa)."""
-    return color_tema(clave, tema) + f"{round(ALFA_FONDO[tema] * 255):02x}"
-
-
-def trazo(clave: str, tema: str) -> str:
-    """Color del subrayado: el de la categoría, oscurecido (o aclarado en el tema
-    oscuro) lo justo para que se distinga del papel."""
-    color, papel = color_tema(clave, tema), TEMAS[tema][0]
-    hacia = "#ffffff" if tema == "oscuro" else "#000000"
-    paso = 0.0
-    while contraste(color, papel) < CONTRASTE_TRAZO and paso < 1:
-        paso += 0.05
-        color = mezcla(hacia, color_tema(clave, tema), paso)
-    return color
-
-
-def css_analisis() -> str:
-    """CSS de los colores del análisis. Solo en pantalla: el PDF sale sin análisis.
-
-    Fondo de color por defecto; con la clase analisis-subrayado en <html>,
-    subrayado de color (así no choca con los resaltados manuales de la Fase 6c).
-    En vertical se queda el fondo: Chromium no pinta el subrayado de
-    ::highlight en texto vertical (comprobado con Chrome 153 el 2026-11-19).
-    """
-    reglas = []
-    for clave, *_ in CATEGORIAS:
-        h = f"::highlight(g-{clave})"
-        reglas.append(f":root {h} {{ background-color: {fondo(clave, 'claro')}; }}")
-        reglas.append(f":root.tema-sepia {h} {{ background-color: {fondo(clave, 'sepia')}; }}")
-        reglas.append(f":root.tema-oscuro {h} {{ background-color: {fondo(clave, 'oscuro')}; }}")
-    for clave, *_ in CATEGORIAS:
-        h = f"::highlight(g-{clave})"
-        for tema, raiz in [("claro", ":root"), ("sepia", ":root.tema-sepia"), ("oscuro", ":root.tema-oscuro")]:
-            reglas.append(
-                f"{raiz}.analisis-subrayado:not(.vertical) {h} {{ background-color: transparent; "
-                f"text-decoration: underline 0.12em {trazo(clave, tema)}; }}"
-            )
-    return "@media screen {\n  " + "\n  ".join(reglas) + "\n}\n"

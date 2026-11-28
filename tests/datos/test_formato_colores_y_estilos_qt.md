@@ -1,0 +1,22 @@
+# Fase 6e en la app (2026-11-28 18:18)
+
+- OK: la barra tiene N S P T y la T sale tachada — ['N', 'S', 'P', 'T']
+- OK: hay botón de color del texto con su menú
+- OK: el menú Espaciado tiene cinco opciones
+- OK: Formato tiene Actualizar estilo y Quitar formato con Ctrl+Espacio — ['Negrita', 'Subrayado', 'Puntos de énfasis (傍点)', 'Tachado', 'Espaciado entre caracteres', 'Tipo de carácter', 'Cifras en horizontal (縦中横)', 'Tamaño del furigana', 'Numeración de páginas…', '', 'Quitar resaltado', 'Editar resaltados…', 'Quitar color del texto', 'Editar colores del texto…', '', 'Estilos…', 'Actualizar estilo según la selección', '', 'Quitar formato\tCtrl+Espacio']
+- OK: Formato → Tachado — <div>私は<ruby>今日<rt>きょう</rt></ruby><s>とても</s>元気です。</div>
+- OK: color del texto con nombre — <div>私は<ruby>今日<rt>きょう</rt></ruby><s><span data-c="c1">とても</span></s>元気です。</div>
+- OK: el color sale del CSS de los datos (tema oscuro) — rgb(255, 138, 128)
+- OK: espaciado entre caracteres — <div>私は<ruby>今日<rt>きょう</rt></ruby><s><span data-c="c1" style="letter-spacing: 0.1em;">とても</span></s>元気です。</div>
+- OK: el menú marca el espaciado de la selección
+- OK: Quitar formato lo quita todo — <div>私は<ruby>今日<rt>きょう</rt></ruby>とても元気です。</div>
+- OK: estilo de párrafo — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文</div>
+- OK: Editar → Deshacer quita el estilo (motor por copia) — <div><ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文</div>
+- OK: y Rehacer lo vuelve a poner — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文</div>
+- OK: negrita en la palabra con furigana que abre un título: no se pierde nada — <div class="e-titulo1"><b><ruby>今日<rt>きょう</rt></ruby></b>の題</div><div>本文</div>
+- OK: Actualizar estilo según la selección — tamano=18.0 subrayado=True
+- OK: quitar un resaltado de la tabla se lo quita al texto — <div>緑と<mark data-r="r1">黄</mark></div>
+- OK: diálogo de estilos: 字下げ, interlineado y espaciado — {'id': 'titulo1', 'nombre': 'Título 1', 'fuente': '', 'tamano': 26, 'negrita': True, 'subrayado': False, 'bouten': False, 'color': '', 'alineacion': 'izquierda', 'sangria': 0.0, 'primera': 1.5, 'interlineado': 2.6, 'espaciado': 0.05, 'antes': 1.2, 'despues': 0.5}
+- OK: Eliminar estilo (sin usos, sin preguntar)
+- OK: Normal no se puede eliminar
+- OK: diálogo de colores: añadir uno con sus dos tonos — {'id': 'c5', 'nombre': 'Nuevo color', 'claro': '#6a1b9a', 'oscuro': '#ce93d8'}

@@ -727,6 +727,37 @@
     sacarCursorDeRuby();
   }
 
+  // Añadir furigana en segundo plano (Fase 2). Python calcula el furigana en
+  // otro hilo mientras el usuario puede seguir escribiendo: al pedir el HTML se
+  // guardan la versión del documento (cambios) y la selección, y al volver solo
+  // se reemplaza si las dos siguen igual. Si no, devuelve false y Python avisa.
+  let pedidoFurigana = null;
+
+  function pedirSeleccionFurigana() {
+    const html = htmlSeleccion();
+    const sel = window.getSelection();
+    pedidoFurigana = { version: cambios, rango: sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null };
+    return { html: html, version: cambios };
+  }
+
+  // html === null: no hay nada que cambiar; solo se quita la selección automática.
+  function terminarPedidoFurigana(version, html) {
+    const p = pedidoFurigana;
+    pedidoFurigana = null;
+    const sel = window.getSelection();
+    if (!p || !p.rango || p.version !== version || cambios !== version || !sel.rangeCount) return false;
+    const r = sel.getRangeAt(0);
+    try {
+      if (r.compareBoundaryPoints(Range.START_TO_START, p.rango) !== 0 ||
+          r.compareBoundaryPoints(Range.END_TO_END, p.rango) !== 0) return false;
+    } catch (e) {
+      return false;  // el rango del pedido ya no está en el documento (se abrió otro)
+    }
+    if (html === null) sel.collapseToEnd();
+    else reemplazarSeleccion(html);
+    return true;
+  }
+
   // --- Edición manual (Fase 4) ---
 
   // Ruby sobre el que se hizo clic derecho (lo usa el menú contextual).

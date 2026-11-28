@@ -4,6 +4,7 @@ import sys
 from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
 from PySide6.QtWidgets import QApplication
 
+from .log import configure_logging
 from .ui.main_window import MainWindow
 
 
@@ -16,6 +17,7 @@ def _instalar_traduccion(app: QApplication) -> None:
 
 
 def main() -> None:
+    configure_logging()
     app = QApplication(sys.argv)
     app.setOrganizationName("FuriEdit")  # carpeta de datos: …/FuriEdit/FuriEdit
     app.setApplicationName("FuriEdit")

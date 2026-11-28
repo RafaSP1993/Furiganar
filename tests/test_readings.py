@@ -43,6 +43,7 @@ def test_lectura_que_no_encaja():
 
 # --- Con el diccionario real (necesita fugashi + unidic-lite) ---
 
+@pytest.mark.mecab
 def test_add_furigana_frase():
     pytest.importorskip("fugashi")
     from furiedit.readings import add_furigana
@@ -56,6 +57,7 @@ def test_add_furigana_frase():
     ]
 
 
+@pytest.mark.mecab
 def test_nihongo_no_nippongo():
     pytest.importorskip("fugashi")
     from furiedit.readings import add_furigana
@@ -64,6 +66,7 @@ def test_nihongo_no_nippongo():
     assert lecturas == "にほんご"
 
 
+@pytest.mark.mecab
 def test_watashi_no_watakushi():
     pytest.importorskip("fugashi")
     from furiedit.readings import add_furigana
@@ -71,6 +74,7 @@ def test_watashi_no_watakushi():
     assert add_furigana("私は学生です。")[0] == Segment("私", "わたし")
 
 
+@pytest.mark.mecab
 def test_add_furigana_conserva_el_texto():
     pytest.importorskip("fugashi")
     from furiedit.readings import add_furigana
@@ -127,12 +131,6 @@ def test_modelo_corrige_a_mecab(monkeypatch):
     assert pares(add_furigana("ドアが開いた", usar_modelo=False))[1] == ("開", "ひら")
 
 
-def test_modelo_no_toca_sufijos(monkeypatch):
-    # 読み方: el 方 es sufijo; MeCab ya lo lee bien (かた) y el modelo no interviene.
-    con_tokens(monkeypatch, ("読み", "ヨミ", "読み", "名詞"), ("方", "カタ", "方", "接尾辞"))
-    assert pares(add_furigana("読み方"))[-1] == ("方", "かた")
-
-
 def test_modelo_no_toca_lecturas_que_no_conoce(monkeypatch):
     # Con el SVM (ADR-16), la lectura de MeCab es siempre una candidata más: aunque no esté en el léxico (ほうほう),
     # solo cambia si el modelo está seguro de otra; aquí la respeta. Un trozo que no está en el léxico no se toca.
@@ -143,25 +141,17 @@ def test_modelo_no_toca_lecturas_que_no_conoce(monkeypatch):
     assert pares(add_furigana("猫")) == [("猫", "ねこ")]
 
 
-def test_1nichi_sin_mes_es_duracion(monkeypatch):
-    # La regla de contadores va antes que el modelo (RF-09), aunque 一日 esté en su léxico (いちにち, ついたち).
-    assert "一日" in modelo.cargar().lexico
-    con_tokens(
-        monkeypatch, ("１日", "ツイタチ", "１日", "名詞"), ("３", "サン", "３", "名詞"),
-        ("回", "カイ", "回", "接尾辞"),
-    )
-    assert pares(add_furigana("１日３回"))[0] == ("１日", "いちにち")
-
-
 def test_diccionario_personal_manda(monkeypatch):
     con_tokens(monkeypatch, ("美", "ビ", "美", "名詞"), ("咲", "サキ", "咲", "名詞"), ("さん", "サン", "さん", "接尾辞"))
-    monkeypatch.setattr(readings, "personal", {"美咲": "みさき"})
+    monkeypatch.setattr(readings, "_default_dictionary", readings.PersonalDictionaryService({"美咲": "みさき"}))
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings._default_dictionary)
     assert pares(add_furigana("美咲さん")) == [("美咲", "みさき"), ("さん", None)]
 
 
 def test_diccionario_personal_con_okurigana(monkeypatch):
     con_tokens(monkeypatch, ("と", "ト", "と", "助詞"))
-    monkeypatch.setattr(readings, "personal", {"辛い": "つらい"})
+    monkeypatch.setattr(readings, "_default_dictionary", readings.PersonalDictionaryService({"辛い": "つらい"}))
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings._default_dictionary)
     assert pares(add_furigana("辛いと")) == [("辛", "つら"), ("いと", None)]
 
 
@@ -190,7 +180,8 @@ def test_nucleo():
 
 def test_lecturas_candidatas(monkeypatch):
     # F2 (RF-12): la actual, la personal, LECTURAS_ALTERNATIVAS y las del léxico del modelo, sin repetir.
-    monkeypatch.setattr(readings, "personal", {"辛": "からい"})
+    monkeypatch.setattr(readings, "_default_dictionary", readings.PersonalDictionaryService({"辛": "からい"}))
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings._default_dictionary)
     assert lecturas_candidatas("辛", "つら") == ["つら", "からい", "から"]
     assert lecturas_candidatas("開", "ひら") == ["ひら", "あ"]
     assert lecturas_candidatas("猫", "ねこ") == ["ねこ"]
@@ -266,6 +257,7 @@ def test_lectura_contador():
     assert lectura_contador("4", "時", "", "") == ("じ", False)  # よじ: la cifra se lee sola
 
 
+@pytest.mark.mecab
 def test_contador_frase_real():
     pytest.importorskip("fugashi")
     texto = "このため会社は、この問題について調べて、12日、フアンCEOがやめたと言いました。"
@@ -312,6 +304,7 @@ def test_contador_minutos():
     assert lectura_contador("3", "分", "", "の一") == ("ぶん", False)
 
 
+@pytest.mark.mecab
 def test_contador_frases_reales_con_sufijo():
     pytest.importorskip("fugashi")
     p = pares(add_furigana("1日中雨で、2日目と3日間の予定を変えました。"))

@@ -9,8 +9,7 @@ dist/
 .vscode/
 tests/datos/rendimiento.txt
 ml/datos/
-tests/datos/control_informe.txt
-tests/datos/tokens_mecab.txt
+tests/datos/control_informe.md
 
 # Artículos de prensa del conjunto de control: tienen derechos de autor y no se versionan (6i, 2026-11-21)
 tests/datos/textos_control_prensa.md
@@ -21,6 +20,9 @@ tests/datos/pegado_web_*.html
 
 # Respaldos de antes de cada fase (con Git ya no hacen falta)
 respaldos/
+
+# Archivos que ya no sirven, a la espera de borrarlos a mano
+to_delete/
 
 # Pruebas sueltas en la raíz
 /test*.html
