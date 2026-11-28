@@ -26,13 +26,17 @@ def quitar(lista: list[str], ruta: str) -> list[str]:
     return [r for r in lista if _clave(r) != clave]
 
 
-def limpiar(valor) -> list[str]:
+def limpiar(valor: object) -> list[str]:
     """Lo que devuelve QSettings -> lista de textos. Con un solo elemento,
     QSettings devuelve un texto en vez de una lista, y sin nada, None."""
     if isinstance(valor, str):
-        valor = [valor]
+        items: list[object] = [valor]
+    elif isinstance(valor, (list, tuple)):
+        items = list(valor)
+    else:
+        items = []
     out: list[str] = []
-    for r in valor or []:
+    for r in items:
         if isinstance(r, str) and r.strip() and _clave(r) not in map(_clave, out):
             out.append(r)
     return out[:MAXIMO]

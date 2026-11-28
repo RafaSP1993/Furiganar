@@ -9,7 +9,6 @@ Uso:  pytest tests/test_modelo.py -v
 """
 import gzip
 import json
-import sys
 import time
 from pathlib import Path
 
@@ -43,7 +42,9 @@ def toks(texto, lista):
 
 def con_tokens(monkeypatch, lista):
     monkeypatch.setattr(readings, "tokens", lambda texto: toks(texto, lista))
-    monkeypatch.setattr(readings, "personal", {})
+    dicc = readings.PersonalDictionaryService()
+    monkeypatch.setattr(readings, "_default_dictionary", dicc)
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", dicc)
 
 
 def lectura(segmentos, texto, palabra):
@@ -97,9 +98,8 @@ def test_json_formato_y_tamano():
 
 def test_entrena_y_predice_con_las_mismas_funciones():
     """ml/candidatas_modelo.py entrena con las mismas funciones que usa la app para predecir."""
-    sys.path.append(str(RAIZ / "ml"))
-    import candidatas as cand
-    import candidatas_modelo as cm
+    from ml import candidatas as cand
+    from ml import candidatas_modelo as cm
 
     assert cm.contexto is modelo.contexto and cm.rasgos_par is modelo.rasgos_par
     assert cm.candidatas_de is modelo.candidatas_de and cm.SALIDA == modelo.RUTA
@@ -214,7 +214,9 @@ def test_vecinas_tras_reanalizar(monkeypatch):
         return toks(t, primero)
 
     monkeypatch.setattr(readings, "tokens", falso)
-    monkeypatch.setattr(readings, "personal", {})
+    dicc = readings.PersonalDictionaryService()
+    monkeypatch.setattr(readings, "_default_dictionary", dicc)
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", dicc)
     segs = add_furigana(texto)
     assert len(llamadas) == 2 and llamadas[1] == texto[3:]  # se reanaliza lo que sigue a 2時間
     assert lectura(segs, texto, "方") == solo_modelo(texto, "方", "ほう", primero)
@@ -270,7 +272,9 @@ def test_va_despues_del_diccionario_y_los_contadores(monkeypatch):
     """RF-09: el diccionario personal y la regla de contadores van antes que el modelo."""
     texto, lista = KAIIN
     con_tokens(monkeypatch, lista)
-    monkeypatch.setattr(readings, "personal", {"方": "ほう"})
+    dicc = readings.PersonalDictionaryService({"方": "ほう"})
+    monkeypatch.setattr(readings, "_default_dictionary", dicc)
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", dicc)
     assert lectura(add_furigana(texto), texto, "方") == "ほう"
     con_tokens(monkeypatch, [("１日", "ツイタチ", "１日", N), ("３", "サン", "３", N), ("回", "カイ", "回", "接尾辞")])
     assert [(s.text, s.ruby) for s in add_furigana("１日３回")][0] == ("１日", "いちにち")
@@ -278,9 +282,10 @@ def test_va_despues_del_diccionario_y_los_contadores(monkeypatch):
 
 def test_sin_archivo_lee_como_mecab(monkeypatch, tmp_path):
     """Sin archivo de modelo la app funciona igual, con la lectura de MeCab (y F2 sin las del léxico)."""
-    monkeypatch.setattr(modelo, "_modelo", None)  # se deshace al acabar: los demás tests usan el de verdad
-    monkeypatch.setattr(modelo, "_leido", False)
-    assert modelo.cargar(tmp_path / "no_hay.json") is None
+    sin_modelo = modelo.ReadingModelProvider(tmp_path / "no_hay.json")
+    assert sin_modelo.get() is None
+    monkeypatch.setattr(modelo, "_default_provider", sin_modelo)
+    monkeypatch.setattr(readings._default_analyzer, "_model_provider", sin_modelo)
     texto, lista = KAIIN
     con_tokens(monkeypatch, lista)
     assert lectura(add_furigana(texto), texto, "方") == "ほう"
@@ -293,7 +298,9 @@ def test_sin_archivo_lee_como_mecab(monkeypatch, tmp_path):
 def test_f2_ofrece_las_lecturas_del_lexico(monkeypatch):
     """F2 ofrece las lecturas del léxico del modelo (de más a menos frecuente, solo en hiragana), con el número en
     kanji (ADR-14)."""
-    monkeypatch.setattr(readings, "personal", {})
+    dicc = readings.PersonalDictionaryService()
+    monkeypatch.setattr(readings, "_default_dictionary", dicc)
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", dicc)
     m = modelo.cargar()
     assert m.lecturas("方")[:2] == ["かた", "ほう"]
     assert m.lecturas("１日") == m.lecturas("一日") == ["いちにち", "ついたち"]

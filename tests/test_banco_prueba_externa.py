@@ -29,15 +29,13 @@ las frases agrupadas por palabra y lectura, con la palabra marcada y las dudosas
 
 Uso:  pytest tests/test_banco_prueba_externa.py -v     (unos minutos: busca fugas en Aozora entero)
 """
-import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from ml import banco, knp
+from ml import candidatas as cand
+
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.append(str(RAIZ / "ml"))
-import banco  # noqa: E402
-import candidatas as cand  # noqa: E402
-import knp  # noqa: E402
 
 EXTERNO = banco.BANCO / "externo.tsv"
 INFORME = banco.BANCO / "informe_externo.md"

@@ -12,7 +12,6 @@ from furiedit.conversion import (
     tablas_busqueda,
 )
 
-
 # ---------- ひらがな ⇄ カタカナ ----------
 
 def test_hiragana_a_katakana():

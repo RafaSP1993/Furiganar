@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..document import NUMERO_INICIO_MAX, NUMERO_TEXTO_MAX, texto_numero
+from ..presenters.estilo import es_estilo_base, nuevo_id, puede_quitar_fila, texto_parrafos, texto_sitios
 
 # Color de un resaltado nuevo, hasta que el usuario elija el suyo.
 COLOR_NUEVO = "#e3d7f4"
@@ -253,10 +254,7 @@ class DialogoColores(QDialog):
             self.tabla.item(n, 0).data(Qt.ItemDataRole.UserRole)
             for n in range(self.tabla.rowCount())
         } | set(self.usos)
-        n = 1
-        while f"{self.prefijo}{n}" in usados:
-            n += 1
-        return f"{self.prefijo}{n}"
+        return nuevo_id(self.prefijo, usados)
 
     def _doble_clic(self, fila: int, columna: int) -> None:
         if columna >= 1:
@@ -279,13 +277,13 @@ class DialogoColores(QDialog):
         fila = self.tabla.currentRow()
         if fila < 0:
             return
-        if self.tabla.rowCount() == 1:
+        if not puede_quitar_fila(self.tabla.rowCount()):
             QMessageBox.information(self, self.windowTitle(), f"Tiene que quedar al menos un {self.que}.")
             return
         celda = self.tabla.item(fila, 0)
         veces = self.usos.get(celda.data(Qt.ItemDataRole.UserRole), 0)
         if veces:
-            sitios = "1 sitio" if veces == 1 else f"{veces} sitios"
+            sitios = texto_sitios(veces)
             B = QMessageBox.StandardButton
             resp = QMessageBox.question(
                 self, self.windowTitle(),
@@ -492,7 +490,7 @@ class DialogoEstilos(QDialog):
         if not 0 <= fila < len(self.estilos):
             return
         e = self.estilos[fila]
-        normal = e["id"] == "normal"
+        normal = es_estilo_base(e["id"])
         self._cargando = True
         self.nombre.setText(e["nombre"])
         self.fuente.clear()
@@ -587,12 +585,12 @@ class DialogoEstilos(QDialog):
     def _eliminar(self) -> None:
         """Quita el estilo actual; sus párrafos volverán a Normal (menos Normal, que es la base)."""
         fila = self.lista.currentRow()
-        if not 0 <= fila < len(self.estilos) or self.estilos[fila]["id"] == "normal":
+        if not 0 <= fila < len(self.estilos) or es_estilo_base(self.estilos[fila]["id"]):
             return
         e = self.estilos[fila]
         veces = self.usos.get(e["id"], 0)
         if veces:
-            parrafos = "1 párrafo" if veces == 1 else f"{veces} párrafos"
+            parrafos = texto_parrafos(veces)
             B = QMessageBox.StandardButton
             resp = QMessageBox.question(
                 self, "Eliminar estilo",
@@ -613,10 +611,7 @@ class DialogoEstilos(QDialog):
 
     def _nuevo_id(self) -> str:
         usados = {e["id"] for e in self.estilos} | set(self.usos)
-        n = 1
-        while f"estilo{n}" in usados:
-            n += 1
-        return f"estilo{n}"
+        return nuevo_id("estilo", usados)
 
     def _aceptar(self) -> None:
         self._guardar_actual()

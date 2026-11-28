@@ -10,11 +10,26 @@ Se entrena en `ml/candidatas_modelo.py` (scikit-learn solo allí), que importa d
 `contexto_mecab`, `rasgos_par`, `puntuar`, `frenado` y `Modelo`: **una sola fuente** para entrenar y predecir. Los
 pesos están en `modelo_lecturas.json` ({tipo, nota, umbral, lexico, pesos}).
 """
-import json
+
+from __future__ import annotations
+
 import math
 import re
+import threading
 from bisect import bisect_right
+from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from pydantic import ValidationError
+
+from .log import get_logger
+from .schemas import ModeloLecturasData
+
+if TYPE_CHECKING:
+    from .readings import Token
+
+logger = get_logger(__name__)
 
 RUTA = Path(__file__).with_name("modelo_lecturas.json")
 _KANA = "ぁ-ゟ゠-ヿー"
@@ -44,11 +59,13 @@ def canonico(texto: str) -> str:
 
     Solo de 1 a 9999 y sin ceros a la izquierda; lo demás se deja igual (007, 12345).
     """
-    def cambiar(m):
+
+    def cambiar(m: re.Match[str]) -> str:
         cifras = m.group().translate(str.maketrans("０１２３４５６７８９", "0123456789"))
         if cifras.startswith("0") or int(cifras) > 9999:
             return m.group()
         return _en_kanji(int(cifras))
+
     return _CIFRAS.sub(cambiar, texto)
 
 
@@ -61,8 +78,10 @@ def nucleo(texto: str, ini: int, fin: int) -> tuple[int, int]:
     開いた -> 開 · 通り -> 通 · １日 -> １日
     """
     m = _BORDE_KANA.fullmatch(texto[ini:fin])
+    if m is None or not m.group(1):
+        return ini, fin
     i = ini + m.start(1)
-    return (i, i + len(m.group(1))) if m.group(1) else (ini, fin)
+    return i, i + len(m.group(1))
 
 
 def caracteristicas(texto: str, ini: int, fin: int, n: int = 3) -> list[str]:
@@ -82,24 +101,50 @@ def caracteristicas(texto: str, ini: int, fin: int, n: int = 3) -> list[str]:
     return f
 
 
-def contexto(frase: str, i: int, j: int, pos1, pos2, ant1, ant2, sig1, sig2, particula, numero, suru) -> tuple:
+def contexto(
+    frase: str,
+    i: int,
+    j: int,
+    pos1: str,
+    pos2: str,
+    ant1: str,
+    ant2: str,
+    sig1: str,
+    sig2: str,
+    particula: int | str,
+    numero: int | str,
+    suru: int | str,
+) -> tuple[str, ...]:
     """Rasgos de contexto de un trozo: caracteres alrededor (sin la forma) y MeCab de las vecinas."""
-    return tuple(caracteristicas(frase, i, j)[1:]) + (
-        f"pos={pos1}|{pos2}", f"ant={ant1}|{ant2}", f"sig={sig1}|{sig2}", f"part={particula}", f"num={numero}",
-        f"suru={suru}")
+    return (
+        *caracteristicas(frase, i, j)[1:],
+        f"pos={pos1}|{pos2}",
+        f"ant={ant1}|{ant2}",
+        f"sig={sig1}|{sig2}",
+        f"part={particula}",
+        f"num={numero}",
+        f"suru={suru}",
+    )
 
 
-def _token_en(inicios, finales, pos):
+def _token_en(inicios: Sequence[int], finales: Sequence[int], pos: int) -> int | None:
     k = bisect_right(inicios, pos) - 1
     return k if k >= 0 and pos < finales[k] else None
 
 
-def contexto_mecab(toks, frase: str, i: int, j: int, inicios=None, finales=None) -> tuple:
+def contexto_mecab(
+    toks: Sequence[Token],
+    frase: str,
+    i: int,
+    j: int,
+    inicios: Sequence[int] | None = None,
+    finales: Sequence[int] | None = None,
+) -> tuple[str, ...]:
     """El contexto de frase[i:j] a partir de los tokens de MeCab de la frase (readings.tokens), como en los datos.
 
     inicios y finales (las posiciones de los tokens) se pueden dar ya calculados: la app los calcula una vez por texto.
     """
-    if inicios is None:
+    if inicios is None or finales is None:
         inicios = [tk.inicio for tk in toks]
         finales = [tk.inicio + len(tk.texto) for tk in toks]
     k0, k1 = _token_en(inicios, finales, i), _token_en(inicios, finales, j - 1)
@@ -108,29 +153,45 @@ def contexto_mecab(toks, frase: str, i: int, j: int, inicios=None, finales=None)
     sig = toks[k1 + 1] if k1 is not None and k1 + 1 < len(toks) else None
     kp = _token_en(inicios, finales, i - 1) if i > 0 else None
     numero = i > 0 and (frase[i - 1] in _DIGITOS or (kp is not None and kp != k0 and toks[kp].pos2 == "数詞"))
-    return contexto(frase, i, j, pal.tipo if pal else "", pal.pos2 if pal else "", ant.tipo if ant else "BOS",
-                    ant.pos2 if ant else "", sig.tipo if sig else "EOS", sig.pos2 if sig else "",
-                    int(bool(ant) and ant.tipo == "助詞"), int(numero),
-                    int(bool(sig) and sig.base in ("する", "為る")))
+    return contexto(
+        frase,
+        i,
+        j,
+        pal.tipo if pal else "",
+        pal.pos2 if pal else "",
+        ant.tipo if ant else "BOS",
+        ant.pos2 if ant else "",
+        sig.tipo if sig else "EOS",
+        sig.pos2 if sig else "",
+        int(ant is not None and ant.tipo == "助詞"),
+        int(numero),
+        int(sig is not None and sig.base in ("する", "為る")),
+    )
 
 
 # ---------------------------------------------------------------- pares (una sola fuente para entrenar y predecir)
 
 
-def frenado(tipo: str, parte: str, preferidas) -> bool:
+def frenado(tipo: str, parte: str, preferidas: Iterable[str]) -> bool:
     """Frenos (RF-11, criterio 2, y RF-09): no actúa en sufijos ni prefijos, ni en un trozo que contiene una palabra
     de LECTURAS_PREFERIDAS (la tabla manda sobre el modelo: 日本, 西日本 → にほん)."""
     return tipo in SIN_MODELO or any(p in parte for p in preferidas)
 
 
-def candidatas_de(lec: dict | None, mecab: str) -> list[str]:
+def candidatas_de(lec: dict[str, int] | None, mecab: str) -> list[str]:
     """Lecturas candidatas: las del léxico más la de MeCab; [] si no hay nada que decidir."""
     if not lec or not _HIRA.fullmatch(mecab or ""):
         return []
     return list(lec) + ([mecab] if mecab not in lec else [])
 
 
-def rasgos_par(trozo: str, c: str, mecab: str, lec: dict, ctx) -> list[str]:
+def rasgos_par(
+    trozo: str,
+    c: str,
+    mecab: str,
+    lec: dict[str, int],
+    ctx: tuple[str, ...],
+) -> list[str]:
     n, tope = lec.get(c, 0), max(lec.values())
     rel = max(-3.0, round(2 * (math.log10(n + 1) - math.log10(tope + 1))) / 2)
     out = [f"c={c}", f"tc={trozo}|{c}", f"rel={rel}"]
@@ -143,7 +204,14 @@ def rasgos_par(trozo: str, c: str, mecab: str, lec: dict, ctx) -> list[str]:
     return out
 
 
-def puntuar(pesos: dict, trozo, cands, mecab, lec, ctx) -> tuple[str, float]:
+def puntuar(
+    pesos: dict[str, float],
+    trozo: str,
+    cands: Sequence[str],
+    mecab: str,
+    lec: dict[str, int],
+    ctx: tuple[str, ...],
+) -> tuple[str, float]:
     """(mejor candidata, su probabilidad entre las candidatas)."""
     puntos = [sum(pesos.get(r, 0.0) for r in set(rasgos_par(trozo, c, mecab, lec, ctx))) for c in cands]
     tope = max(puntos)
@@ -155,36 +223,73 @@ def puntuar(pesos: dict, trozo, cands, mecab, lec, ctx) -> tuple[str, float]:
 class Modelo:
     """El modelo exportado (Python puro)."""
 
-    def __init__(self, datos: dict):
-        self.lexico, self.pesos, self.umbral = datos["lexico"], datos["pesos"], datos["umbral"]
+    def __init__(self, datos: ModeloLecturasData | dict[str, Any]):
+        validado = datos if isinstance(datos, ModeloLecturasData) else ModeloLecturasData.model_validate(datos)
+        self.lexico: dict[str, dict[str, int]] = validado.lexico
+        self.pesos: dict[str, float] = validado.pesos
+        self.umbral: float = validado.umbral
 
     @classmethod
-    def leer(cls, ruta: Path = RUTA) -> "Modelo":
-        return cls(json.loads(Path(ruta).read_text(encoding="utf-8")))
+    def leer(cls, ruta: Path = RUTA) -> Modelo:
+        validado = ModeloLecturasData.model_validate_json(Path(ruta).read_text(encoding="utf-8"))
+        return cls(validado)
 
-    def decidir(self, trozo: str, mecab: str, ctx) -> str:
+    def decidir(self, trozo: str, mecab: str, ctx: tuple[str, ...]) -> str:
         """La lectura final del trozo: la de MeCab salvo que el modelo esté seguro de otra."""
         lec = self.lexico.get(trozo)
         cands = candidatas_de(lec, mecab)
-        if len(cands) < 2:
+        if lec is None or len(cands) < 2:
             return mecab
         mejor, p = puntuar(self.pesos, trozo, cands, mecab, lec, ctx)
         return mejor if mejor != mecab and p >= self.umbral else mecab
 
     def lecturas(self, texto: str) -> list[str]:
-        """Lecturas del léxico para un trozo (開 -> あ, ひら; １日 -> いちにち, ついたち), de más a menos frecuente, para
-        F2 (RF-12). Solo las que están en hiragana."""
+        """Lecturas del léxico para un trozo (開 -> あ, ひら; １日 -> いちにち, ついたち).
+
+        Ordenadas de más a menos frecuente para F2 (RF-12). Solo las que están en hiragana.
+        """
         return [r for r in self.lexico.get(canonico(texto), {}) if _HIRA.fullmatch(r)]
 
 
-_modelo: Modelo | None = None
-_leido = False
+class ReadingModelProvider:
+    """Proveedor inyectable del modelo de lecturas (carga perezosa con caché y bloqueo de hilos)."""
+
+    def __init__(self, ruta: Path = RUTA) -> None:
+        self.ruta = ruta
+        self._modelo: Modelo | None = None
+        self._leido = False
+        self._lock = threading.Lock()
+
+    def get(self, ruta: Path | None = None) -> Modelo | None:
+        """El modelo de la app (None si no hay archivo de modelo: la app funciona igual, sin él)."""
+        with self._lock:
+            objetivo = ruta if ruta is not None else self.ruta
+            if not self._leido or (ruta is not None and objetivo != self.ruta):
+                self.ruta = objetivo
+                if objetivo.exists():
+                    try:
+                        self._modelo = Modelo.leer(objetivo)
+                    except (OSError, ValidationError, ValueError) as err:
+                        logger.warning("No se pudo cargar el modelo de lecturas %s: %s", objetivo, err)
+                        self._modelo = None
+                else:
+                    logger.info("No existe archivo de modelo en %s; se usará solo MeCab.", objetivo)
+                    self._modelo = None
+                self._leido = True
+            return self._modelo
+
+    def reset(self, ruta: Path | None = None) -> None:
+        """Invalida la caché del modelo."""
+        with self._lock:
+            if ruta is not None:
+                self.ruta = ruta
+            self._modelo = None
+            self._leido = False
+
+
+_default_provider = ReadingModelProvider()
 
 
 def cargar(ruta: Path = RUTA) -> Modelo | None:
-    """El modelo de la app (None si no hay archivo de modelo: la app funciona igual, sin él). Se lee una sola vez."""
-    global _modelo, _leido
-    if not _leido:
-        _modelo = Modelo.leer(ruta) if ruta.exists() else None
-        _leido = True
-    return _modelo
+    """El modelo por defecto de la app (delegado en ReadingModelProvider)."""
+    return _default_provider.get(ruta if ruta != RUTA else None)

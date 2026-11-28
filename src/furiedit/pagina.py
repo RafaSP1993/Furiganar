@@ -27,7 +27,7 @@ def util_px() -> tuple[float, float]:
     return ancho * PX_POR_MM, alto * PX_POR_MM
 
 
-def para_editor() -> dict:
+def para_editor() -> dict[str, int | float]:
     """Las medidas que necesita el editor (configurarPagina), en mm y en px."""
     ancho_px, alto_px = util_px()
     return {

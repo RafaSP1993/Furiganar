@@ -27,15 +27,12 @@ Partición oficial por documento (ADR-15):
   id/train.id) e id/test.id → test.
 - Wikipedia: id/train.id, id/dev.id e id/test.id (id/inappropriate.id no está en el corpus).
 """
-import sys
 import zipfile
 from pathlib import Path
 
-ML = Path(__file__).resolve().parent
-if str(ML) not in sys.path:
-    sys.path.append(str(ML))
+from ml.candidatas import ES_KANJI, a_hiragana, canonico, trozos_tanaka
 
-from candidatas import ES_KANJI, a_hiragana, canonico, trozos_tanaka  # noqa: E402
+ML = Path(__file__).resolve().parent
 
 DATOS = ML / "datos"
 ZIPS = {"kwdlc": DATOS / "kwdlc.zip", "wikipedia": DATOS / "wikipedia.zip"}

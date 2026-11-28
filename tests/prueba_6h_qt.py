@@ -53,8 +53,8 @@ from PySide6.QtPdf import QPdfDocument  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-import prueba_modo_pagina as p6  # noqa: E402  (JS_VISTA)
 import estudio_modo_pagina as pp  # noqa: E402  (textos y comparación)
+import prueba_modo_pagina as p6  # noqa: E402  (JS_VISTA)
 
 from furiedit import document  # noqa: E402
 

@@ -13,24 +13,25 @@ buscar fugas. Solo biblioteca estándar; no necesita MeCab; no toca la app.
   la más larga de las dos), y las
   entradas de Wikipedia de las páginas pegadas.
 
-Lo usa tests/test_rf11_banco.py, que escribe los informes en tests/datos/banco/ (no se versionan: llevan
+Lo usa tests/test_banco_de_pruebas.py, que escribe los informes en tests/datos/banco/ (no se versionan: llevan
 frases de los corpus).
 """
+import gzip
+import hashlib
 import random
 import re
-import sys
 import unicodedata
+import zlib
 from collections import Counter, defaultdict
-from html.parser import HTMLParser
+from datetime import date
 from pathlib import Path
+
+from furiedit.html_utils import HtmlElement, es_elemento, etiqueta, parsear_documento
+from ml import candidatas as cand
+from ml import knp
 
 ML = Path(__file__).resolve().parent
 RAIZ = ML.parent
-if str(ML) not in sys.path:
-    sys.path.append(str(ML))
-
-import candidatas as cand  # noqa: E402
-import knp  # noqa: E402
 
 TESTS = RAIZ / "tests" / "datos"
 BANCO = TESTS / "banco"
@@ -45,51 +46,46 @@ TITULOS_WEB = ("インドネシア語", "ポルトガル", "同君連合")  # en
 # ---------------------------------------------------------------- textos de las capas 4 y 5
 
 
-class _Editor(HTMLParser):
-    """Párrafos del <div id="editor"> de un archivo de FuriEdit (sin las lecturas de <rt>)."""
+class _Parrafos:
+    """Párrafos del <div id="editor"> (sin las lecturas de <rt>): un párrafo por cada </div>, como el
+    HTMLParser de antes de la Fase 2. Los <br> dan un salto de línea (también dentro de <rt>)."""
 
-    def __init__(self):
-        super().__init__()
-        self.parrafos, self._dentro, self._nivel, self._rt, self._actual = [], False, 0, 0, []
+    def __init__(self) -> None:
+        self.parrafos: list[str] = []
+        self._actual: list[str] = []
 
-    def handle_starttag(self, tag, attrs):
-        if tag == "div" and dict(attrs).get("id") == "editor":
-            self._dentro, self._nivel = True, 0
-        elif self._dentro and tag == "div":
-            self._nivel += 1
-        elif self._dentro and tag == "rt":
-            self._rt += 1
-        elif self._dentro and tag == "br":
-            self._actual.append("\n")
-
-    def handle_endtag(self, tag):
-        if not self._dentro:
-            return
-        if tag == "rt":
-            self._rt -= 1
-        elif tag == "div":
-            if self._nivel == 0:
-                self._dentro = False
-            else:
-                self._nivel -= 1
-            self._cerrar()
-
-    def handle_data(self, data):
-        if self._dentro and not self._rt:
-            self._actual.append(data)
-
-    def _cerrar(self):
+    def cerrar(self) -> None:
         texto = "".join(self._actual).strip()
         if texto:
             self.parrafos.append(texto)
         self._actual = []
 
+    def recorrer(self, el: HtmlElement, en_rt: bool = False) -> None:
+        if not es_elemento(el):
+            return
+        tag = etiqueta(el)
+        if tag == "br":
+            self._actual.append("\n")
+        en_rt = en_rt or tag == "rt"
+        if el.text and not en_rt:
+            self._actual.append(el.text)
+        for hijo in el:
+            self.recorrer(hijo, en_rt)
+            if hijo.tail and not en_rt:
+                self._actual.append(hijo.tail)
+        if tag == "div":
+            self.cerrar()
+
 
 def parrafos_html(ruta: Path) -> list[str]:
     """Párrafos de texto de un documento guardado con FuriEdit (las páginas web pegadas)."""
-    p = _Editor()
-    p.feed(Path(ruta).read_text(encoding="utf-8"))
-    return p.parrafos
+    doc = parsear_documento(Path(ruta).read_text(encoding="utf-8"))
+    editor = doc.get_element_by_id("editor", None)
+    if editor is None:
+        return []
+    lector = _Parrafos()
+    lector.recorrer(editor)  # el </div> del propio editor cierra el último párrafo
+    return lector.parrafos
 
 
 def partir_frases(texto: str) -> list[str]:
@@ -282,7 +278,7 @@ def informe_corpus(lexico, resultados: dict, fugas_halladas, entradas, vigilados
     resultados: {corpus: (por_parte, no_vistas)}.
     """
     out = ["# Banco de pruebas, parte 1: corpus nuevos y fugas (6i, tarea 6)", "",
-           "Generado por `tests/test_rf11_banco.py` con `ml/banco.py` y `ml/knp.py`. No se versiona (lleva frases "
+           "Generado por `tests/test_banco_de_pruebas.py` con `ml/banco.py` y `ml/knp.py`. No se versiona (lleva frases "
            "de los corpus). Léxico: `ml/datos/candidatas_lexico.json.gz` (tarea 12, Tanaka + Aozora). "
            f"Semilla {SEMILLA}.", "", "## Recuentos por parte (partición oficial, ADR-15)", ""]
     for corpus, (por_parte, _) in resultados.items():
@@ -338,11 +334,6 @@ def muestra_md(muestras: dict) -> str:
 # parte: train, dev, test o excluido (fuga). pliegue: 0..4 en train y dev (validación cruzada por grupos
 # de la capa 1), vacío en test y excluido. fugas.tsv (se versiona): las frases de Tanaka y Aozora que
 # salen del entrenamiento por fuga (Aozora: solo esa frase; la obra sigue en su parte).
-
-import gzip  # noqa: E402
-import hashlib  # noqa: E402
-import zlib  # noqa: E402
-from datetime import date  # noqa: E402
 
 PARTICION = BANCO / "particion.tsv.gz"
 FUGAS = BANCO / "fugas.tsv"
@@ -554,8 +545,8 @@ def leeme(resumen: dict, fugas_, fuentes: dict[str, Path], vigilados: dict) -> s
     corpus_ = ("tanaka", "aozora", "kwdlc", "wikipedia")
     partes = ("train", "dev", "test", "excluido")
     out = ["# Banco de pruebas de la 6i (tarea 6): partición congelada", "",
-           f"Congelado el {date.today().isoformat()} con `python ml/banco.py` (semilla {SEMILLA}). **No se rehace**: "
-           "`tests/test_rf11_banco.py` comprueba que, con los mismos datos, sale exactamente lo mismo. Plan de la 6i, "
+           f"Congelado el {date.today().isoformat()} con `python -m ml.banco` (semilla {SEMILLA}). **No se rehace**: "
+           "`tests/test_banco_de_pruebas.py` comprueba que, con los mismos datos, sale exactamente lo mismo. Plan de la 6i, "
            "§5.1; ADR-15.", "", "## Archivos", "",
            "| Archivo | Qué es | ¿Git? |", "|---|---|---|",
            "| `particion.tsv.gz` | Una fila por unidad (frase de Tanaka, obra de Aozora, documento de KWDLC y "

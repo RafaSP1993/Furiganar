@@ -16,17 +16,15 @@ frases de los corpus):
 
 Uso:  pytest tests/test_banco_de_pruebas.py -v      (el informe tarda unos minutos: recorre Aozora entero)
 """
-import sys
 import zipfile
 from pathlib import Path
 
 import pytest
 
+from ml import banco, knp
+from ml import candidatas as cand
+
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.append(str(RAIZ / "ml"))
-import banco  # noqa: E402
-import candidatas as cand  # noqa: E402
-import knp  # noqa: E402
 
 KNP_EJEMPLO = """# S-ID:doc1-1 JUMAN:6.1 KNP:3.1 MOD:2023/05/21
 * 2D
