@@ -12,15 +12,15 @@ scikit-learn, numpy y scipy solo aquí.
 Datos (no se versionan, en `ml/datos/`):
 - `caracteristicas_mecab.tsv.gz` (6i, tarea 6, parte 5): filas de `train` y `dev` con la lectura de referencia, la de
   MeCab y las características de MeCab de las vecinas (se rehace con `FURIEDIT_CARACTERISTICAS=1 pytest
-  tests/test_rf11_banco_comparacion.py`);
+  tests/test_comparacion_mecab_y_modelo.py`);
 - `candidatas_ejemplos.tsv.gz` (6i, tarea 12): para contar el léxico de Tanaka.
 
 Escribe `src/furiedit/modelo_lecturas.json` ({tipo, nota, umbral, lexico, pesos}, compacto, ≤ 2 MB; se versiona).
 
 Uso (desde la raíz del repositorio):
-  python ml/candidatas_modelo.py convertir   pasa al formato de la app el modelo que midió la comparación de la 6i
+  python -m ml.candidatas_modelo convertir   pasa al formato de la app el modelo que midió la comparación de la 6i
                                              (ml/datos/modelo_candidatas_svm.json), sin reentrenar
-  python ml/candidatas_modelo.py entrenar    reentrena con la configuración elegida (scikit-learn y los datos de
+  python -m ml.candidatas_modelo entrenar    reentrena con la configuración elegida (scikit-learn y los datos de
                                              ml/datos/) y escribe el JSON de la app
 """
 import gzip
@@ -29,18 +29,17 @@ import sys
 import time
 from array import array
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, TypeAlias
+
+from furiedit.modelo import RUTA as SALIDA
+from furiedit.modelo import candidatas_de, contexto, rasgos_par
+from ml import banco
+from ml import candidatas as cand
 
 ML = Path(__file__).resolve().parent
 RAIZ = ML.parent
-for _p in (str(ML), str(RAIZ / "src")):
-    if _p not in sys.path:
-        sys.path.append(_p)
-
-import banco  # noqa: E402
-import candidatas as cand  # noqa: E402
-from furiedit.modelo import RUTA as SALIDA  # noqa: E402
-from furiedit.modelo import candidatas_de, contexto, rasgos_par  # noqa: E402
 
 CARACTERISTICAS = cand.DATOS / "caracteristicas_mecab.tsv.gz"
 COMPARACION = cand.DATOS / "modelo_candidatas_svm.json"  # el JSON que midió la comparación de la 6i
@@ -55,7 +54,7 @@ NOTA = ("SVM lineal de candidatas (ADR-16): LinearSVC(C=0,1), train + dev de Tan
         "anotado de Wikipedia (CC BY-SA 4.0) de ku-nlp, sin Aozora; mínimo 1, umbral 0,5, poda 0,05. Ver "
         "ml/candidatas_modelo.py")
 
-DESCARTES = Counter()  # filas que no se usan por una etiqueta falsa
+DESCARTES: Counter[str] = Counter()  # filas que no se usan por una etiqueta falsa
 
 
 def etiqueta_falsa(corpus: str, trozo: str, frase: str, fin: int) -> bool:
@@ -67,16 +66,20 @@ def etiqueta_falsa(corpus: str, trozo: str, frase: str, fin: int) -> bool:
 # Fila: (corpus, parte, frase, inicio, fin, trozo, referencia, mecab, campos de MeCab); el contexto se calcula al
 # vuelo con ctx(fila), para no guardar millones de cadenas.
 CORP, PARTE, FRASE, INI, FIN, TROZO, REF, MECAB, CTX = range(9)
+# Any a propósito: se indexa con las constantes de arriba (ints en tiempo de ejecución), y mypy no puede
+# saber qué tipo sale de cada posición; el orden de los campos es el de la línea de arriba. Solo anotación (T7b).
+Fila: TypeAlias = tuple[Any, ...]
 
 
-def ctx(f) -> tuple:
+def ctx(f: Fila) -> tuple[str, ...]:
     return contexto(f[FRASE], f[INI], f[FIN], *f[CTX])
 
 
 # ---------------------------------------------------------------- datos
 
 
-def leer_filas(ruta: Path = CARACTERISTICAS) -> list[tuple]:
+def leer_filas(ruta: Path = CARACTERISTICAS) -> list[Fila]:
+    comunes: dict[str, str]
     out, comunes = [], {}
     campos = ("pos1", "pos2", "ant_pos1", "ant_pos2", "sig_pos1", "sig_pos2", "ant_particula", "numero_delante",
               "sigue_suru")
@@ -93,12 +96,12 @@ def leer_filas(ruta: Path = CARACTERISTICAS) -> list[tuple]:
     return out
 
 
-def contar(filas) -> dict:
+def contar(filas: list[Fila]) -> dict[tuple[str, str], dict[str, Counter[str]]]:
     """{(corpus, parte): {trozo: Counter(lectura)}}: Tanaka y Aozora de los ejemplos de la tarea 12 (sin tope),
     KWDLC y Wikipedia de las filas (que no tienen tope)."""
     particion = {(c, u): p for c, u, _, p, _ in banco.cargar_particion()}
     fugas_aozora = {f for c, _, f in banco.cargar_fugas() if c == "aozora"}
-    out = defaultdict(lambda: defaultdict(Counter))
+    out: dict[tuple[str, str], dict[str, Counter[str]]] = defaultdict(lambda: defaultdict(Counter))
     for r in cand.leer_ejemplos():
         c = r["corpus"]
         parte = particion.get((c, r["origen"]))
@@ -113,9 +116,10 @@ def contar(filas) -> dict:
     return out
 
 
-def lexico(cuentas, corpus, partes, minimo: int) -> dict:
+def lexico(cuentas: dict[tuple[str, str], dict[str, Counter[str]]], corpus: tuple[str, ...], partes: tuple[str, ...],
+           minimo: int) -> dict[str, dict[str, int]]:
     """{trozo: {lectura: ejemplos}}: trozos con ≥ 2 lecturas de ≥ minimo ejemplos (solo esas lecturas)."""
-    total = defaultdict(Counter)
+    total: defaultdict[str, Counter[str]] = defaultdict(Counter)
     for c in corpus:
         for p in partes:
             for t, lec in cuentas.get((c, p), {}).items():
@@ -131,12 +135,13 @@ def lexico(cuentas, corpus, partes, minimo: int) -> dict:
 # ---------------------------------------------------------------- entrenar y exportar
 
 
-def entrenar(filas, lex: dict) -> tuple[dict, dict]:
+def entrenar(filas: list[Fila], lex: dict[str, dict[str, int]]) -> tuple[dict[str, float], dict[str, int]]:
     """Pesos {rasgo: peso} del SVM lineal sobre pares (trozo, candidata), y un resumen."""
     import numpy as np
     from scipy.sparse import csr_matrix
     from sklearn.svm import LinearSVC
 
+    vocab: dict[str, int]
     vocab, indices, indptr, y = {}, array("i"), [0], []
     usadas = sin_ref = 0
     for f in filas:
@@ -150,7 +155,7 @@ def entrenar(filas, lex: dict) -> tuple[dict, dict]:
         usadas += 1
         contexto_f = ctx(f)
         for c in cands:
-            for r in set(rasgos_par(f[TROZO], c, f[MECAB], lec, contexto_f)):
+            for r in set(rasgos_par(f[TROZO], c, f[MECAB], lec, contexto_f)):  # type: ignore[arg-type]  # lec no es None: hay ≥ 2 candidatas
                 indices.append(vocab.setdefault(r, len(vocab)))
             indptr.append(len(indices))
             y.append(int(c == f[REF]))
@@ -164,11 +169,11 @@ def entrenar(filas, lex: dict) -> tuple[dict, dict]:
                    "rasgos": len(vocab)}
 
 
-def podar(pesos: dict, poda: float = PODA) -> dict:
+def podar(pesos: dict[str, float], poda: float = PODA) -> dict[str, float]:
     return {r: round(w, 2) for r, w in pesos.items() if abs(w) >= poda}
 
 
-def escribir(lex: dict, pesos: dict, ruta: Path = SALIDA, nota: str = NOTA) -> int:
+def escribir(lex: dict[str, dict[str, int]], pesos: dict[str, float], ruta: Path = SALIDA, nota: str = NOTA) -> int:
     """Escribe el JSON de la app y devuelve su tamaño en bytes (falla si pasa de TOPE_BYTES)."""
     datos = {"tipo": TIPO, "nota": nota, "umbral": UMBRAL, "lexico": lex, "pesos": pesos}
     texto = json.dumps(datos, ensure_ascii=False, separators=(",", ":"))
@@ -179,7 +184,7 @@ def escribir(lex: dict, pesos: dict, ruta: Path = SALIDA, nota: str = NOTA) -> i
     return tamano
 
 
-def exportar(ruta: Path = SALIDA, log=print) -> dict:
+def exportar(ruta: Path = SALIDA, log: Callable[[str], None] = print) -> dict[str, int]:
     """Reentrena con train + dev la configuración elegida y escribe el JSON de la app."""
     t0 = time.time()
     log("leyendo las características y contando el léxico…")
@@ -197,7 +202,7 @@ def exportar(ruta: Path = SALIDA, log=print) -> dict:
     return out
 
 
-def convertir(origen: Path = COMPARACION, ruta: Path = SALIDA, log=print) -> dict:
+def convertir(origen: Path = COMPARACION, ruta: Path = SALIDA, log: Callable[[str], None] = print) -> dict[str, int]:
     """Pasa al formato de la app el JSON que midió la comparación de la 6i, sin reentrenar (mismos pesos)."""
     datos = json.loads(Path(origen).read_text(encoding="utf-8"))
     esperado = {"tipo": "svm", "variante": "sin Aozora", "minimo": MINIMO, "umbral": UMBRAL, "poda": str(PODA)}
@@ -211,8 +216,8 @@ def convertir(origen: Path = COMPARACION, ruta: Path = SALIDA, log=print) -> dic
 
 
 if __name__ == "__main__":
-    ordenes = {"convertir": convertir, "entrenar": exportar}
+    ordenes: dict[str, Callable[..., dict[str, int]]] = {"convertir": convertir, "entrenar": exportar}
     orden = sys.argv[1] if len(sys.argv) > 1 else ""
     if orden not in ordenes:
-        sys.exit("Uso: python ml/candidatas_modelo.py convertir | entrenar")
+        sys.exit("Uso: python -m ml.candidatas_modelo convertir | entrenar")
     ordenes[orden]()

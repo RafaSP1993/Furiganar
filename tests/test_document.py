@@ -85,6 +85,15 @@ def test_datos_estropeados(tmp_path):
     assert datos == DATOS_POR_DEFECTO
 
 
+def test_normalizar_es_idempotente_y_no_admite_un_salto_de_linea_final():
+    """Cortar la fuente en 64 no deja un espacio al final (normalizar dos veces da lo mismo) y un id o un color
+    con un salto de línea al final no valen (RF-16)."""
+    una = normalizar({"estilos": [{"id": "x", "fuente": "a" * 63 + " b"}]})
+    assert normalizar(una) == una
+    sucios = normalizar({"resaltados": [{"id": "r9\n", "color": "#fff"}, {"id": "r8", "color": "#fff\n"}]})
+    assert [r["id"] for r in sucios["resaltados"]] == ["r1", "r2", "r3", "r4"]  # los dos se descartan
+
+
 def test_el_json_no_cierra_el_script(tmp_path):
     """Un nombre con «</script>» no puede partir la etiqueta del <head>."""
     datos = {"resaltados": [{"id": "r1", "nombre": "</script><b>ja</b>", "color": "#ffe9a8"}]}
@@ -521,7 +530,7 @@ def test_el_texto_importado_se_guarda_y_se_lee_igual(tmp_path):
 from furiedit.document import NUMERACION_POR_DEFECTO, numero_con_formato, texto_numero  # noqa: E402
 
 
-def test_rf41_sin_la_clave_no_hay_numeracion(tmp_path):
+def test_sin_la_clave_no_hay_numeracion(tmp_path):
     """Un documento antiguo (sin la clave) y uno nuevo se abren sin numeración."""
     assert DATOS_POR_DEFECTO["numeracion"] == NUMERACION_POR_DEFECTO
     assert NUMERACION_POR_DEFECTO["activa"] is False
@@ -535,7 +544,7 @@ def test_rf41_sin_la_clave_no_hay_numeracion(tmp_path):
     assert load(str(f))[1]["numeracion"] == NUMERACION_POR_DEFECTO
 
 
-def test_rf41_numeracion_valida():
+def test_numeracion_valida():
     buena = {"activa": True, "posicion": "arriba-derecha", "formato": "kanji", "inicio": 9,
              "primera": False, "prefijo": "- ", "sufijo": " -", "total": True}
     assert normalizar({"numeracion": buena})["numeracion"] == buena
@@ -543,7 +552,7 @@ def test_rf41_numeracion_valida():
     assert normalizar({"numeracion": {"activa": True}})["numeracion"] == {**NUMERACION_POR_DEFECTO, "activa": True}
 
 
-def test_rf41_numeracion_tira_lo_que_no_vale():
+def test_numeracion_tira_lo_que_no_vale():
     mala = {"activa": "sí", "posicion": "en medio", "formato": "romano", "inicio": "9",
             "primera": 0, "prefijo": 5, "sufijo": None, "total": "no"}
     assert normalizar({"numeracion": mala})["numeracion"] == NUMERACION_POR_DEFECTO
@@ -562,7 +571,7 @@ def test_rf41_numeracion_tira_lo_que_no_vale():
     assert n["sufijo"] == "1234567890"
 
 
-def test_rf41_numeracion_se_guarda_y_no_toca_el_texto(tmp_path):
+def test_numeracion_se_guarda_y_no_toca_el_texto(tmp_path):
     f = tmp_path / "doc.html"
     texto = "<div><ruby>漢<rt>かん</rt></ruby>字</div>"
     numeracion = {**NUMERACION_POR_DEFECTO, "activa": True, "formato": "ancho", "inicio": 3}
@@ -572,14 +581,14 @@ def test_rf41_numeracion_se_guarda_y_no_toca_el_texto(tmp_path):
     assert html == texto
 
 
-def test_rf41_normalizar_conserva_las_otras_claves_con_numeracion():
+def test_normalizar_conserva_las_otras_claves_con_numeracion():
     datos = normalizar({"furigana": 55, "numeracion": {"activa": True}, "futura": {"x": 1}})
     assert datos["furigana"] == 55
     assert datos["futura"] == {"x": 1}
     assert datos["numeracion"]["activa"] is True
 
 
-def test_rf41_numero_con_formato():
+def test_numero_de_pagina_con_formato():
     assert numero_con_formato(12, "arabe") == "12"
     assert numero_con_formato(12, "ancho") == "１２"
     # Como counter(page, japanese-informal).
@@ -590,7 +599,7 @@ def test_rf41_numero_con_formato():
     assert numero_con_formato(10000, "kanji") == "10000"
 
 
-def test_rf41_texto_numero():
+def test_texto_del_numero_de_pagina():
     n = {**NUMERACION_POR_DEFECTO, "activa": True}
     assert [texto_numero(n, k, 3) for k in range(3)] == ["1", "2", "3"]
     assert texto_numero({**n, "activa": False}, 0, 3) == ""
@@ -602,12 +611,12 @@ def test_rf41_texto_numero():
     assert texto_numero({**n, "total": True, "formato": "kanji"}, 1, 12) == "二 / 十二"
 
 
-def test_rf41_sin_numeracion_no_hay_page():
+def test_sin_numeracion_no_hay_regla_page():
     assert "@page" not in css_de_datos(DATOS_POR_DEFECTO)
     assert "@page" not in css_de_datos({"numeracion": {"activa": False, "total": True}})
 
 
-def test_rf41_css_de_la_numeracion():
+def test_css_de_la_numeracion():
     css = css_de_datos({"numeracion": {"activa": True}})
     assert "@page { @bottom-center { content: counter(page, decimal); font: 14px/1 " in css
     assert "@page :first" not in css and "@counter-style" not in css
@@ -621,7 +630,7 @@ def test_rf41_css_de_la_numeracion():
     assert "counter(page, furiedit-ancho)" in ancho
 
 
-def test_rf41_css_empezar_en_n_portada_y_total():
+def test_css_de_la_numeracion_empezar_portada_y_total():
     css = css_de_datos({"numeracion": {"activa": True, "inicio": 9, "primera": False, "total": True,
                                        "prefijo": "- ", "sufijo": " -", "formato": "kanji"}})
     assert ('content: "- " counter(page, japanese-informal) " / " counter(pages, japanese-informal) " -";'
@@ -630,7 +639,7 @@ def test_rf41_css_empezar_en_n_portada_y_total():
     assert "@page :first { counter-set: page 3; }" in css_de_datos({"numeracion": {"activa": True, "inicio": 3}})
 
 
-def test_rf41_el_texto_alrededor_no_rompe_el_css(tmp_path):
+def test_el_texto_alrededor_del_numero_no_rompe_el_css(tmp_path):
     """El prefijo lo escribe el usuario: comillas, barras y </style> van escapados."""
     css = css_de_datos({"numeracion": {"activa": True, "prefijo": '"</style>', "sufijo": "\\"}})
     assert '"</style>' not in css and "</style>" not in css
@@ -641,7 +650,7 @@ def test_rf41_el_texto_alrededor_no_rompe_el_css(tmp_path):
     assert html == "texto" and datos["numeracion"]["prefijo"] == "</style>"
 
 
-def test_rf41_el_archivo_lleva_la_numeracion(tmp_path):
+def test_el_archivo_lleva_la_numeracion(tmp_path):
     f = tmp_path / "doc.html"
     save(str(f), "texto", {"numeracion": {"activa": True, "posicion": "abajo-derecha"}})
     crudo = f.read_text(encoding="utf-8")

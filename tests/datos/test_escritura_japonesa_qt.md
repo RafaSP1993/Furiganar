@@ -1,0 +1,35 @@
+# Fase 6f en la app (2026-11-28 18:18)
+
+- OK: menú Insertar entre Furigana y Formato — ['Archivo', 'Editar', 'Furigana', 'Insertar', 'Formato', 'Ver', 'Ayuda']
+- OK: Formato → Tipo de carácter con cuatro opciones — ['Hiragana (ひらがな)', 'Katakana (カタカナ)', 'Ancho completo (全角)', 'Medio ancho (半角)']
+- OK: Formato → Cifras en horizontal (縦中横), marcable
+- OK: Insertar: símbolos, números en círculo (20) y flechas — ['Salto de página\tCtrl+Intro', '', '「」    Comillas (かぎかっこ)', '『』    Comillas dobles (二重かぎかっこ)', '（）    Paréntesis (丸かっこ)', '【】    Corchetes (隅付きかっこ)', '〔〕    Corchetes de concha (亀甲かっこ)', '', '〜    Raya ondulada (波ダッシュ)', '…    Puntos suspensivos (三点リーダー)', '……    Puntos suspensivos dobles (……)', '・    Punto medio (中黒)', '※    Nota (米印)', '〇    Cero (漢数字のゼロ)', '々    Repetición de kanji (踊り字)', '〃    Ídem (同じく記号)', '〒    Código postal (郵便記号)', '', 'Números en círculo', 'Flechas y figuras']
+- OK: Ver → Estadísticas
+- OK: la barra de búsqueda tiene las dos casillas — ['Ignorar 全角/半角', 'Ignorar ひらがな/カタカナ']
+- OK: Formato → Tipo de carácter → Ancho completo (tres párrafos, furigana, negrita) — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>のテスト</div><div>ガイコクゴと<b>パン</b></div><div>ＡＢＣ</div>
+- OK: avisa de la palabra con furigana que se ha saltado — Se han saltado 1 palabra con furigana (cambia la lectura con F2).
+- OK: Editar → Deshacer lo deja como estaba (un paso) — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>のﾃｽﾄ</div><div>ｶﾞｲｺｸｺﾞと<b>ﾊﾟﾝ</b></div><div>ABC</div>
+- OK: ひらがな → カタカナ — <div>ヒラガナ</div>
+- OK: sin selección, avisa y no cambia nada — Selecciona primero el texto que quieres convertir.
+- OK: Formato → Cifras en horizontal — <div>平成<span class="tcy">12</span>年3月</div><div>二つ目</div>
+- OK: en vertical ocupan una casilla (alto en em) — 1.00
+- OK: el menú sale marcado
+- OK: con letras avisa y no hace nada — Selecciona de 2 a 4 cifras (por ejemplo, 12) para ponerlas en horizontal.
+- OK: el editor usa line-break: strict
+- OK: horizontal: ninguna línea empieza por kana pequeña, ー o puntuación (20 líneas) — []
+- OK: horizontal: sin strict sí pasaría (la prueba mide algo) — ['ー', 'っ', 'っ', 'ー']
+- OK: vertical: ninguna línea empieza por kana pequeña, ー o puntuación (35 líneas) — []
+- OK: vertical: sin strict sí pasaría (la prueba mide algo) — ['ー', 'ー', 'ー', 'ー', 'ー', 'ー']
+- OK: PDF prueba_6f_horizontal.pdf — 43434 bytes
+- OK: PDF prueba_6f_vertical.pdf — 44325 bytes
+- OK: la barra de estado da el recuento de la selección y el del documento — 6 de 10 caracteres
+- OK: Ver → Estadísticas: documento y selección — <table><tr><td></td><td style='padding:2px 0 2px 18px' align='right'><b>Documento</b></td><td style='padding:2px 0 2px 18px' align='right'><b>Selección</b></td></tr><tr><td>Caracteres (文字数)</td><td st
+- OK: sin selección, solo el del documento — 10 caracteres
+- OK: sin casillas, exacta — 1 de 1
+- OK: Ignorar 全角/半角 — 2 de 2
+- OK: y además Ignorar ひらがな/カタカナ — 3 de 3
+- OK: Reemplazar todo con las dos casillas — <div class="e-titulo1">外国語</div><div>と<b>外国語</b>と外国語</div>
+- OK: y se deshace de un paso — <div class="e-titulo1">ガイコクゴ</div><div>と<b>ｶﾞｲｺｸｺﾞ</b>とがいこくご</div>
+- OK: Insertar → 「」 escribe la pareja — <div>あ「」い</div>
+- OK: con selección de dos párrafos, la envuelve — <div>「<ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文」</div>
+- OK: Insertar → Números en círculo → ① — <div>①「<ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文」</div>

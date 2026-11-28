@@ -33,27 +33,26 @@ Escribe en ml/datos/ (no se versiona):
 Los textos de control y la noticia (tests/datos/) solo se usan para medir la cobertura: nunca entran
 en el léxico ni en los ejemplos (son las capas 4 y 5 del banco de pruebas).
 
-Uso (desde la raíz del repositorio):  python ml/candidatas.py
+Uso (desde la raíz del repositorio):  python -m ml.candidatas
 """
 import gzip
+import importlib.util
 import io
 import itertools
 import json
 import random
 import re
-import sys
 import zipfile
 from collections import Counter, defaultdict
+from collections.abc import Iterator, Set
 from pathlib import Path
+from typing import Any, TypeAlias
+
+from furiedit.modelo import canonico  # noqa: F401  (ADR-14; una sola fuente con la app, 6i.1)
+from ml.dataset import ejemplos as ejemplos_tanaka
 
 ML = Path(__file__).resolve().parent
 RAIZ = ML.parent
-for _p in (str(ML), str(RAIZ / "src")):
-    if _p not in sys.path:
-        sys.path.append(_p)
-
-from dataset import ejemplos as ejemplos_tanaka  # noqa: E402
-from furiedit.modelo import canonico  # noqa: E402,F401  (ADR-14; una sola fuente con la app, 6i.1)
 
 DATOS = ML / "datos"
 AOZORA = DATOS / "aozora_dataset.zip"
@@ -69,7 +68,15 @@ MINIMOS = (1, 5, 10, 20)  # ejemplos por lectura que se cuentan en el informe (n
 POR_LECTURA = 20  # ejemplos por lectura en la muestra
 SEMILLA = 0
 
-_KANJI = "㐀-䶿一-鿿々〆ヶ"  # el mismo que tests/test_rf11_conjunto_de_control.py
+# Tipos de los datos (solo anotaciones: no cambian el comportamiento; T7b).
+Tramo: TypeAlias = tuple[int, int, str, str]  # (inicio, fin, trozo de kanji, lectura)
+Trozo: TypeAlias = tuple[int, int, str, str, str]  # (inicio, fin, trozo canónico, lectura, número delante)
+Cuenta: TypeAlias = tuple[str, str, str]  # (trozo, lectura sin normalizar, número delante)
+Crudas: TypeAlias = dict[str, Counter[Cuenta]]  # {corpus: cuentas en crudo}
+Mapa: TypeAlias = dict[Cuenta, tuple[str, str, int] | None]  # ver construir()
+Lexico: TypeAlias = dict[str, dict[str, list[int]]]  # {trozo: {lectura: [n_tanaka, n_aozora]}}
+
+_KANJI = "㐀-䶿一-鿿々〆ヶ"  # el mismo que tests/banco_comun.py
 ES_KANJI = re.compile(f"[{_KANJI}]")
 TRAMO_KANJI = re.compile(f"[{_KANJI}]+")
 _KANA_DENTRO = re.compile(r"[ぁ-ゖァ-ヴー]+")  # kana dentro de un núcleo (ヵ y ヶ van con los kanji)
@@ -94,7 +101,13 @@ def vocal(c: str) -> str | None:
 
 
 def a_hiragana(s: str) -> str:
-    """Katakana -> hiragana, sin espacios (ー se queda)."""
+    """Katakana -> hiragana, sin espacios (ー se queda).
+
+    Una de tres funciones parecidas, a propósito distintas (H-29; no se unifican): hace lo mismo que
+    `furiedit.readings.kata_to_hira` (solo la katakana de ancho completo ァ..ヶ) y además quita los espacios, de
+    ancho normal y completo, para comparar lecturas de los corpus. `furiedit.conversion.a_hiragana` es la del menú
+    Tipo de carácter: pasa también la katakana de medio ancho y no toca ヵ ヶ.
+    """
     s = "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in s)
     return s.replace(" ", "").replace("　", "")
 
@@ -116,7 +129,7 @@ def variantes(lectura: str) -> list[str]:
     return ["".join(p) for p in itertools.product(*opciones)]
 
 
-def normalizar(lectura: str, atestiguadas: Counter | None = None) -> str | None:
+def normalizar(lectura: str, atestiguadas: Counter[str] | None = None) -> str | None:
     """Lectura en hiragana sin ー; None si no es una lectura en kana.
 
     atestiguadas: lecturas del mismo trozo sin ー en los datos ({lectura: ejemplos}).
@@ -127,7 +140,7 @@ def normalizar(lectura: str, atestiguadas: Counter | None = None) -> str | None:
         if not formas:
             return None
         vistas = [f for f in formas if atestiguadas and atestiguadas.get(f)]
-        lectura = max(vistas, key=lambda f: atestiguadas[f]) if vistas else formas[0]
+        lectura = max(vistas, key=lambda f: atestiguadas[f]) if vistas else formas[0]  # type: ignore[index]  # atestiguadas no es None si vistas tiene algo
     return lectura if _HIRAGANA.fullmatch(lectura) else None
 
 
@@ -136,7 +149,7 @@ def normalizar(lectura: str, atestiguadas: Counter | None = None) -> str | None:
 # forma canónica, la lectura ya en hiragana y sin espacios pero aún con ー (se normaliza al construir el
 # léxico) y, en Aozora, el 漢数字 que va justo delante del trozo ("" si no hay).
 
-def leer_aozora(ruta: Path = AOZORA, descartes: Counter | None = None):
+def leer_aozora(ruta: Path = AOZORA, descartes: Counter[str] | None = None) -> Iterator[tuple[str, str, list[Trozo]]]:
     """Frases del corpus de furigana de Aozora, leídas directamente del zip."""
     descartes = descartes if descartes is not None else Counter()
     with zipfile.ZipFile(ruta) as z:
@@ -145,6 +158,7 @@ def leer_aozora(ruta: Path = AOZORA, descartes: Counter | None = None):
                 continue
             origen = "/".join(nombre.split("/")[1:3])  # autor/obra
             with io.TextIOWrapper(z.open(nombre), encoding="utf-8") as f:
+                fichas: list[list[str]]
                 frase, fichas = None, []
                 for linea in itertools.chain(f, ["行番号: fin"]):
                     linea = linea.rstrip("\r\n")
@@ -164,9 +178,10 @@ def leer_aozora(ruta: Path = AOZORA, descartes: Counter | None = None):
                         fichas.append(partes)
 
 
-def _trozos_aozora(frase, fichas, descartes):
+def _trozos_aozora(frase: str, fichas: list[list[str]], descartes: Counter[str]) -> tuple[str, list[Trozo]] | None:
     """Sitúa cada trozo en la frase; None si alguno no está (la frase se descarta)."""
     frase = frase.replace("|", "").replace("｜", "").replace("\t", " ")
+    trozos: list[Trozo]
     trozos, pos, numero = [], 0, None  # numero: (inicio, fin) del 漢数字 de justo antes
     for sup, lectura, tipo in fichas:
         if not sup:  # el corpus deja vacíos algunos trozos de puntuación (…, !)
@@ -183,12 +198,12 @@ def _trozos_aozora(frase, fichas, descartes):
     return frase, trozos
 
 
-def trozos_tanaka(hw: str, r: str, frase: str, i: int, fin: int):
+def trozos_tanaka(hw: str, r: str, frase: str, i: int, fin: int) -> list[Tramo] | None:
     """Trozos de kanji de una entrada de Tanaka con su lectura; None si no se pueden alinear."""
     m = _NUCLEO.fullmatch(hw)
-    if not m.group(1):
+    if not m.group(1):  # type: ignore[union-attr]  # el patrón encaja con cualquier texto
         return None
-    a, b = m.span(1)
+    a, b = m.span(1)  # type: ignore[union-attr]  # ídem
     pre, suf = a_hiragana(hw[:a]), a_hiragana(hw[b:])
     lectura = a_hiragana(r)
     if not (lectura.startswith(pre) and lectura.endswith(suf)) or len(lectura) <= len(pre) + len(suf):
@@ -216,9 +231,10 @@ def trozos_tanaka(hw: str, r: str, frase: str, i: int, fin: int):
             for n, (x, y) in enumerate(tramos) if ES_KANJI.search(centro[x:y])]
 
 
-def leer_tanaka(ruta: Path = TANAKA, descartes: Counter | None = None):
+def leer_tanaka(ruta: Path = TANAKA, descartes: Counter[str] | None = None) -> Iterator[tuple[str, str, list[Trozo]]]:
     """Frases del corpus Tanaka con las palabras que llevan lectura (ml/dataset.py)."""
     descartes = descartes if descartes is not None else Counter()
+    trozos: list[Trozo]
     actual, trozos, n = None, [], 0
     for hw, r, frase, i, j in ejemplos_tanaka(ruta):
         if frase is not actual:  # cada línea A: es un objeto nuevo
@@ -236,7 +252,8 @@ def leer_tanaka(ruta: Path = TANAKA, descartes: Counter | None = None):
         yield f"tanaka:{n}", actual, trozos
 
 
-def fuentes(tanaka: Path = TANAKA, aozora: Path = AOZORA, descartes: Counter | None = None):
+def fuentes(tanaka: Path = TANAKA, aozora: Path = AOZORA,
+            descartes: Counter[str] | None = None) -> Iterator[tuple[str, str, str, list[Trozo]]]:
     """(corpus, origen, frase, trozos) de los dos corpus (se salta el que no existe)."""
     if tanaka and Path(tanaka).exists():
         for origen, frase, trozos in leer_tanaka(tanaka, descartes):
@@ -248,9 +265,11 @@ def fuentes(tanaka: Path = TANAKA, aozora: Path = AOZORA, descartes: Counter | N
 
 # ---------------------------------------------------------------- léxico
 
-def contar(tanaka: Path = TANAKA, aozora: Path = AOZORA):
+def contar(tanaka: Path = TANAKA, aozora: Path = AOZORA) -> tuple[Crudas, Counter[str], Counter[str]]:
     """Primera pasada: {corpus: Counter((trozo, lectura sin normalizar, número))}, frases y descartes."""
-    crudas = {c: Counter() for c in CORPUS}
+    crudas: Crudas = {c: Counter() for c in CORPUS}
+    frases: Counter[str]
+    descartes: Counter[str]
     frases, descartes = Counter(), Counter()
     for corpus, _, _, trozos in fuentes(tanaka, aozora, descartes):
         frases[corpus] += 1
@@ -258,18 +277,21 @@ def contar(tanaka: Path = TANAKA, aozora: Path = AOZORA):
     return crudas, frases, descartes
 
 
-def construir(crudas):
+def construir(crudas: Crudas) -> tuple[Lexico, Mapa]:
     """(léxico, mapa) desde las cuentas en crudo.
 
     léxico: {trozo: {lectura: [n_tanaka, n_aozora]}}.
     mapa: {(trozo, cruda, número): (trozo final, lectura, caracteres que se le añaden delante) o None}; con
     número, (一日, いちにち, 1) si 一 + 日 se unen y (日, にち, 0) si no (ADR-14).
     """
-    atestiguadas = defaultdict(Counter)  # lecturas sin ー de cada trozo entero (sin número delante)
+    atestiguadas: defaultdict[str, Counter[str]]  # lecturas sin ー de cada trozo entero (sin número delante)
+    atestiguadas = defaultdict(Counter)
     for c in CORPUS:
         for (t, r, num), n in crudas[c].items():
             if "ー" not in r and not num:
                 atestiguadas[t][r] += n
+    mapa: Mapa
+    lexico: Lexico
     mapa, lexico = {}, defaultdict(lambda: defaultdict(lambda: [0, 0]))
     for k, c in enumerate(CORPUS):
         for clave, n in crudas[c].items():
@@ -283,42 +305,46 @@ def construir(crudas):
                     if len(vistas) == 1:  # una sola lectura del trozo entero que acaba en la del contador
                         mapa[clave] = (entero, vistas[0], len(num))
             if mapa[clave]:
-                t, lectura, _ = mapa[clave]
+                t, lectura, _ = mapa[clave]  # type: ignore[misc]  # no es None: se comprueba en el if de arriba
                 lexico[t][lectura][k] += n
     lexico = {t: {r: v for r, v in sorted(lec.items(), key=lambda x: -sum(x[1]))}
               for t, lec in sorted(lexico.items())}
     return lexico, mapa
 
 
-def lecturas_con(lec: dict, minimo: int = 1, corpus: str | None = None) -> list[str]:
+def lecturas_con(lec: dict[str, list[int]], minimo: int = 1, corpus: str | None = None) -> list[str]:
     """Lecturas de un trozo con al menos `minimo` ejemplos (de los dos corpus o de uno)."""
     k = CORPUS.index(corpus) if corpus else None
     return [r for r, v in lec.items() if (v[k] if k is not None else sum(v)) >= minimo]
 
 
-def ambiguos(lexico: dict, minimo: int = 1, corpus: str | None = None) -> set[str]:
+def ambiguos(lexico: Lexico, minimo: int = 1, corpus: str | None = None) -> set[str]:
     """Trozos con dos o más lecturas con al menos `minimo` ejemplos cada una."""
     return {t for t, lec in lexico.items() if len(lecturas_con(lec, minimo, corpus)) >= 2}
 
 
-def guardar_lexico(lexico: dict, ruta: Path = LEXICO) -> None:
+def guardar_lexico(lexico: Lexico, ruta: Path = LEXICO) -> None:
     with gzip.open(ruta, "wt", encoding="utf-8") as f:
         json.dump(lexico, f, ensure_ascii=False, separators=(",", ":"))
 
 
-def cargar_lexico(ruta: Path = LEXICO) -> dict:
+def cargar_lexico(ruta: Path = LEXICO) -> Lexico:
     with gzip.open(ruta, "rt", encoding="utf-8") as f:
         return json.load(f)
 
 
-def escribir_ejemplos(mapa, elegidos: set[str], ruta: Path = EJEMPLOS, tanaka: Path = TANAKA,
-                      aozora: Path = AOZORA, muestra: set[str] = frozenset(), vigilar: set[str] = frozenset()):
+def escribir_ejemplos(mapa: Mapa, elegidos: set[str], ruta: Path = EJEMPLOS, tanaka: Path = TANAKA,
+                      aozora: Path = AOZORA, muestra: Set[str] = frozenset(), vigilar: Set[str] = frozenset()
+                      ) -> tuple[int, dict[tuple[str, str], list[tuple[str, str, str, int, int]]], Counter[str]]:
     """Segunda pasada: los ejemplos de los trozos elegidos (los ambiguos), en TSV comprimido.
 
     Devuelve (filas escritas, muestra {(trozo, lectura): [(corpus, origen, frase, ini, fin)]},
     frases de `vigilar` que aparecen tal cual en los corpus).
     """
     azar = random.Random(SEMILLA)
+    vistos: Counter[tuple[str, str]]
+    reservas: defaultdict[tuple[str, str], list[tuple[str, str, str, int, int]]]
+    fugas: Counter[str]
     vistos, reservas, filas, fugas = Counter(), defaultdict(list), 0, Counter()
     with gzip.open(ruta, "wt", encoding="utf-8", newline="\n") as f:
         f.write("corpus\torigen\tfrase\tinicio\tfin\ttrozo\tlectura\n")
@@ -346,24 +372,35 @@ def escribir_ejemplos(mapa, elegidos: set[str], ruta: Path = EJEMPLOS, tanaka: P
     return filas, reservas, fugas
 
 
-def leer_ejemplos(ruta: Path = EJEMPLOS):
+def leer_ejemplos(ruta: Path = EJEMPLOS) -> Iterator[dict[str, Any]]:
     """Filas del archivo de ejemplos como diccionarios (inicio y fin, enteros)."""
     with gzip.open(ruta, "rt", encoding="utf-8") as f:
         cabecera = f.readline().rstrip("\n").split("\t")
         for linea in f:
-            fila = dict(zip(cabecera, linea.rstrip("\n").split("\t")))
+            fila: dict[str, Any] = dict(zip(cabecera, linea.rstrip("\n").split("\t")))
             fila["inicio"], fila["fin"] = int(fila["inicio"]), int(fila["fin"])
             yield fila
 
 
 # ---------------------------------------------------------------- textos reales (cobertura)
 
-def leer_textos(ruta: Path) -> dict:
-    """{clave: [Parrafo]} de un archivo con la notación de los textos de control (tests/)."""
-    if str(RAIZ / "tests") not in sys.path:
-        sys.path.append(str(RAIZ / "tests"))
-    from test_rf11_conjunto_de_control import leer_parrafo
+# -> Any a propósito: el módulo se carga por su ruta en tiempo de ejecución (sin tocar sys.path), así que mypy no
+# puede saber qué contiene; quien lo usa sabe qué pide (tests/banco_comun.py: Parrafo, leer_parrafo...).
+def _modulo_de_tests(nombre: str) -> Any:
+    """Un módulo de tests/ (que no es un paquete) cargado por su ruta, sin tocar sys.path (H-26)."""
+    spec = importlib.util.spec_from_file_location(f"_tests_{nombre}", RAIZ / "tests" / f"{nombre}.py")
+    if spec is None or spec.loader is None:
+        raise ImportError(f"No se encuentra tests/{nombre}.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
 
+
+def leer_textos(ruta: Path) -> dict[str, list[Any]]:
+    """{clave: [Parrafo]} de un archivo con la notación de los textos de control (tests/)."""
+    leer_parrafo = _modulo_de_tests("banco_comun").leer_parrafo
+
+    out: dict[str, list[Any]]
     out, clave = {}, None
     for linea in Path(ruta).read_text(encoding="utf-8").splitlines():
         if linea.startswith("## "):
@@ -374,22 +411,22 @@ def leer_textos(ruta: Path) -> dict:
     return out
 
 
-def referencia(textos: dict) -> Counter:
+def referencia(textos: dict[str, list[Any]]) -> Counter[tuple[str, str]]:
     """Counter((trozo canónico, lectura)) de un texto anotado: la primera lectura de 《a|b》; sin 《?》."""
     return Counter((canonico(p.texto[w.ini:w.fin]), w.lecturas[0]) for ps in textos.values() for p in ps
                    for w in p.palabras if w.lecturas)
 
 
-def frases_de(textos: dict) -> set[str]:
+def frases_de(textos: dict[str, list[Any]]) -> set[str]:
     """Frases de los textos (para ver si alguna está en los corpus: fuga)."""
-    out = set()
+    out: set[str] = set()
     for ps in textos.values():
         for p in ps:
             out.update(x for x in re.split(r"(?<=[。！？])", p.texto) if len(x) >= 8)
     return out
 
 
-def cobertura(lexico: dict, palabras: list[tuple[str, list[str]]]) -> dict:
+def cobertura(lexico: Lexico, palabras: list[tuple[str, list[str]]]) -> dict[str, int]:
     """Cuántas palabras con kanji podría decidir el modelo, por mínimo de ejemplos por lectura.
 
     palabras: [(trozo, lecturas de referencia)] ([] si el texto no está anotado).
@@ -410,7 +447,7 @@ def cobertura(lexico: dict, palabras: list[tuple[str, list[str]]]) -> dict:
     return out
 
 
-def palabras_anotadas(textos: dict) -> list[tuple[str, list[str]]]:
+def palabras_anotadas(textos: dict[str, list[Any]]) -> list[tuple[str, list[str]]]:
     return [(p.texto[w.ini:w.fin], w.lecturas) for ps in textos.values() for p in ps
             for w in p.palabras if w.lecturas]
 
@@ -428,6 +465,8 @@ def palabras_tanaka_40(minimo: int = 10, tanaka: Path = TANAKA) -> tuple[list[st
     palabras».
 
     Devuelve (palabras, sus trozos de kanji)."""
+    por_palabra: defaultdict[str, Counter[str]]
+    trozos: defaultdict[str, set[str]]
     por_palabra, trozos = defaultdict(Counter), defaultdict(set)
     for hw, r, frase, i, j in ejemplos_tanaka(tanaka):
         t = trozos_tanaka(hw, r, frase, i, j)  # aquí sin la otra grafía: como ml/modelo.py, por palabra
@@ -442,9 +481,9 @@ def _fmt(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
-def _barras(crudas, mapa) -> Counter:
+def _barras(crudas: Crudas, mapa: Mapa) -> Counter[str]:
     """Cómo se resolvió cada ー: por la forma vista en los datos, por defecto o sin resolver (ejemplos)."""
-    out = Counter()
+    out: Counter[str] = Counter()
     for c in CORPUS:
         for (t, r, num), n in crudas[c].items():
             if "ー" not in r:
@@ -461,10 +500,14 @@ def _barras(crudas, mapa) -> Counter:
     return out
 
 
-def informe(lexico, frases, descartes, crudas, mapa, filas, fugas, tanaka40, textos_cobertura) -> str:
+def informe(lexico: Lexico, frases: Counter[str], descartes: Counter[str], crudas: Crudas, mapa: Mapa, filas: int,
+            fugas: Counter[str], tanaka40: tuple[list[str], set[str]],
+            textos_cobertura: dict[str, dict[str, int]]) -> str:
     total_t = sum(sum(sum(v) for v in lec.values()) for lec in lexico.values())
     con_barra = _barras(crudas, mapa)
     palabras40, trozos40 = tanaka40
+    numeros: Counter[str]
+    unidos: Counter[str]
     numeros, unidos = Counter(), Counter()
     for (t, r, num), n in crudas["aozora"].items():
         if num:
@@ -543,7 +586,8 @@ def contexto(frase: str, i: int, j: int, lectura: str, margen: int = 25) -> str:
     return f"{frase[max(0, i - margen):i]}【{frase[i:j]}（{lectura}）】{frase[j:j + margen]}"
 
 
-def muestra_md(lexico, reservas, elegidos: list[str]) -> str:
+def muestra_md(lexico: Lexico, reservas: dict[tuple[str, str], list[tuple[str, str, str, int, int]]],
+               elegidos: list[str]) -> str:
     L = ["# Muestra para revisar (6i, tarea 12)", "",
          f"{POR_LECTURA} ejemplos al azar (semilla {SEMILLA}) de cada lectura con ≥ 10 ejemplos de los trozos "
          "ambiguos más frecuentes. Para cada uno: ¿la lectura entre paréntesis es la correcta en esa frase? "

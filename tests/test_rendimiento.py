@@ -13,6 +13,8 @@ TEXTO = Path(__file__).parent / "datos" / "texto_largo.txt"
 LIMITE_S = 3.0
 
 
+@pytest.mark.mecab
+@pytest.mark.lento
 def test_rendimiento_autofurigana():
     pytest.importorskip("fugashi")
     from furiedit.render import furiganize_html
