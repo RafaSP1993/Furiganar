@@ -23,8 +23,10 @@ import re
 import unicodedata
 import zlib
 from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator
 from datetime import date
 from pathlib import Path
+from typing import Any, TypeAlias
 
 from furiedit.html_utils import HtmlElement, es_elemento, etiqueta, parsear_documento
 from ml import candidatas as cand
@@ -42,6 +44,9 @@ PARECIDO = 0.8  # trigramas compartidos para una fuga «casi igual»
 LARGO_IGUAL = 6  # caracteres (normalizados) para buscar una frase igual
 LARGO_MINIMO = 10  # caracteres (normalizados) para buscar fugas casi iguales
 TITULOS_WEB = ("インドネシア語", "ポルトガル", "同君連合")  # entradas de Wikipedia de pegado_web_2 a _4
+
+# Una fuga: (texto vigilado, su frase, corpus, parte, origen, frase del corpus, tipo, parecido). Solo anotación (T7b).
+Fuga: TypeAlias = tuple[str, str, str, str, str, str, str, float]
 
 # ---------------------------------------------------------------- textos de las capas 4 y 5
 
@@ -130,7 +135,7 @@ class Vigilancia:
     """Busca las frases vigiladas en las frases de un corpus: iguales tras normalizar o casi iguales."""
 
     def __init__(self, vigilados: dict[str, list[str]]):
-        self.frases = []  # (fuente, frase, normalizada, trigramas)
+        self.frases: list[tuple[str, str, str, set[str]]] = []  # (fuente, frase, normalizada, trigramas)
         self.exactas = defaultdict(list)
         self.indice = defaultdict(list)
         for fuente, frases in vigilados.items():
@@ -153,7 +158,7 @@ class Vigilancia:
         if len(n) < LARGO_MINIMO:
             return out
         tri = trigramas(n)
-        cuenta = Counter()
+        cuenta: Counter[int] = Counter()
         for t in tri:
             for k in self.indice.get(t, ()):
                 cuenta[k] += 1
@@ -166,7 +171,8 @@ class Vigilancia:
         return out
 
 
-def frases_corpus(tanaka=cand.TANAKA, aozora=cand.AOZORA, zips=None):
+def frases_corpus(tanaka: Path = cand.TANAKA, aozora: Path = cand.AOZORA,
+                  zips: dict[str, Path] | None = None) -> Iterator[tuple[str, str, str, str]]:
     """(corpus, parte, origen, frase) de los cuatro corpus (se salta el que falta).
 
     En KWDLC y Wikipedia se usa el texto original (org/), que en Wikipedia conserva los paréntesis.
@@ -179,7 +185,7 @@ def frases_corpus(tanaka=cand.TANAKA, aozora=cand.AOZORA, zips=None):
                 yield corpus, parte or "", doc, frase
 
 
-def fugas(vigilados: dict[str, list[str]], frases):
+def fugas(vigilados: dict[str, list[str]], frases: Iterable[tuple[str, str, str, str]]) -> list[Fuga]:
     """[(fuente, frase vigilada, corpus, parte, origen, frase del corpus, tipo, parecido)]."""
     v = Vigilancia(vigilados)
     out = []
@@ -190,10 +196,11 @@ def fugas(vigilados: dict[str, list[str]], frases):
     return out
 
 
-def entradas_wikipedia(ruta=None, titulos=TITULOS_WEB) -> list[tuple[str, str, str]]:
+def entradas_wikipedia(ruta: Path | None = None,
+                       titulos: tuple[str, ...] = TITULOS_WEB) -> list[tuple[str, str, str]]:
     """(título, documento, primera frase) de las entradas de Wikipedia que empiezan por uno de los títulos."""
     ruta = ruta or knp.ZIPS["wikipedia"]
-    primeras = {}
+    primeras: dict[str, tuple[str | None, str]] = {}
     for parte, doc, frase in knp.leer_org("wikipedia", ruta):
         primeras.setdefault(doc, (parte, frase))
     return [(t, doc, f"{p}: {f}") for doc, (p, f) in primeras.items() for t in titulos
@@ -203,13 +210,16 @@ def entradas_wikipedia(ruta=None, titulos=TITULOS_WEB) -> list[tuple[str, str, s
 # ---------------------------------------------------------------- recuentos y muestra
 
 
-def recuentos(corpus: str, lexico: dict, ruta=None):
+def recuentos(corpus: str, lexico: cand.Lexico, ruta: Path | None = None
+              ) -> tuple[dict[str, Counter[str]], Counter[tuple[str, str]]]:
     """{parte: Counter} y Counter((trozo, lectura)) de las lecturas no vistas en el léxico.
 
     Puntos de decisión: trozos con dos o más lecturas de ≥ MINIMO ejemplos en el léxico de la tarea 12.
     Lectura no vista: el trozo tiene ≥ 50 ejemplos en el léxico y ninguna de sus lecturas aquí está en él.
     """
     ambiguos = cand.ambiguos(lexico, MINIMO)
+    por_parte: defaultdict[str, Counter[str]]
+    no_vistas: Counter[tuple[str, str]]
     por_parte, no_vistas, docs = defaultdict(Counter), Counter(), defaultdict(set)
     for parte, doc, sid, frase, ts, mal in knp.leer(corpus, ruta):
         c = por_parte[parte]
@@ -236,8 +246,10 @@ def recuentos(corpus: str, lexico: dict, ruta=None):
     return dict(por_parte), no_vistas
 
 
-def muestra(corpus: str, n: int = POR_CORPUS, ruta=None, semilla: int = SEMILLA):
+def muestra(corpus: str, n: int = POR_CORPUS, ruta: Path | None = None,
+            semilla: int = SEMILLA) -> list[tuple[str, str, str, str, str, str]]:
     """n trozos al azar (muestreo de reserva, semilla fija): (parte, sid, trozo, lectura, número, contexto)."""
+    reserva: list[tuple[str, str, str, str, str, str]]
     azar, reserva, vistos = random.Random(semilla), [], 0
     for parte, doc, sid, frase, ts, _ in knp.leer(corpus, ruta):
         for i, j, t, r, num in ts:
@@ -263,7 +275,7 @@ def _n(x: int) -> str:
     return f"{x:,}".replace(",", ".")
 
 
-def tabla_recuentos(corpus: str, por_parte: dict) -> str:
+def tabla_recuentos(corpus: str, por_parte: dict[str, Counter[str]]) -> str:
     partes = [p for p in ("train", "dev", "test") if p in por_parte]
     filas = [f"| {corpus} | " + " | ".join(partes) + " | total |", "|---|" + "---|" * (len(partes) + 1)]
     for clave in ORDEN:
@@ -272,7 +284,10 @@ def tabla_recuentos(corpus: str, por_parte: dict) -> str:
     return "\n".join(filas)
 
 
-def informe_corpus(lexico, resultados: dict, fugas_halladas, entradas, vigilados) -> str:
+def informe_corpus(lexico: cand.Lexico,
+                   resultados: dict[str, tuple[dict[str, Counter[str]], Counter[tuple[str, str]]]],
+                   fugas_halladas: list[Fuga], entradas: list[tuple[str, str, str]],
+                   vigilados: dict[str, list[str]]) -> str:
     """Informe de la parte 1 en Markdown.
 
     resultados: {corpus: (por_parte, no_vistas)}.
@@ -312,7 +327,7 @@ def informe_corpus(lexico, resultados: dict, fugas_halladas, entradas, vigilados
     return "\n".join(out)
 
 
-def muestra_md(muestras: dict) -> str:
+def muestra_md(muestras: dict[str, list[tuple[str, str, str, str, str, str]]]) -> str:
     out = ["# Banco de pruebas, parte 1: muestra de los corpus nuevos", "",
            f"{POR_CORPUS} trozos al azar de cada corpus (semilla {SEMILLA}), para comprobar las convenciones de JUMAN "
            "y si las lecturas son manuales. No se versiona.", ""]
@@ -359,19 +374,20 @@ def grupos_casi_iguales(frases: dict[str, str]) -> dict[str, str]:
     claves = list(frases)
     padre = list(range(len(claves)))
 
-    def raiz(k):
+    def raiz(k: int) -> int:
         while padre[k] != k:
             padre[k] = padre[padre[k]]
             k = padre[k]
         return k
 
-    def unir(a, b):
+    def unir(a: int, b: int) -> None:
         ra, rb = raiz(a), raiz(b)
         if ra != rb:
             padre[max(ra, rb)] = min(ra, rb)
 
     azar = random.Random(SEMILLA)
     coef = [(azar.randrange(1, _PRIMO), azar.randrange(_PRIMO)) for _ in range(_BANDAS * _FILAS)]
+    normales: dict[str, int]
     normales, tris, cubos = {}, [], defaultdict(list)
     for k, u in enumerate(claves):
         n = _normal_tanaka(frases[u])
@@ -426,16 +442,19 @@ def _sha(ruta: Path) -> str:
     return h.hexdigest()[:16]
 
 
-def construir_particion(vigilados: dict[str, list[str]], lexico: dict, tanaka=cand.TANAKA, aozora=cand.AOZORA,
-                        zips=None):
+def construir_particion(vigilados: dict[str, list[str]], lexico: cand.Lexico, tanaka: Path = cand.TANAKA,
+                        aozora: Path = cand.AOZORA, zips: dict[str, Path] | None = None
+                        ) -> tuple[list[tuple[str, str, str, str, str]], list[tuple[str, str, str]], dict[str, Any]]:
     """(filas de la partición, fugas de Tanaka y Aozora, informe).
 
     filas: [(corpus, unidad, grupo, parte, pliegue)], ordenadas.
     """
     zips = zips if zips is not None else knp.ZIPS
     v = Vigilancia(vigilados)
+    frases_aozora: Counter[str]
     frases_tanaka, frases_aozora, fugas_frase, docs_fuga = {}, Counter(), [], defaultdict(set)
     ambiguos = cand.ambiguos(lexico, MINIMO)
+    puntos: defaultdict[tuple[str, str], Counter[str]]
     puntos = defaultdict(Counter)  # (corpus, unidad) -> puntos de decisión; se suman por parte al final
     lecturas = defaultdict(set)  # (corpus, unidad) -> {(trozo, lectura)} de los trozos ambiguos
     for corpus, origen, frase, trozos in cand.fuentes(tanaka, aozora):
@@ -485,21 +504,24 @@ def construir_particion(vigilados: dict[str, list[str]], lexico: dict, tanaka=ca
         docs = knp.particion(corpus, ruta)
         de_train = sorted(d for d, p in docs.items() if p != "test")
         random.Random(SEMILLA).shuffle(de_train)
-        pliegue = {d: str(k % PLIEGUES) for k, d in enumerate(de_train)}
+        pliegue = {d: str(k % PLIEGUES) for k, d in enumerate(de_train)}  # type: ignore[assignment]  # reusa el nombre
         for d, p in docs.items():
             if d in docs_fuga[corpus]:
                 filas.append((corpus, d, d, "excluido", ""))
             else:
-                filas.append((corpus, d, d, p, pliegue.get(d, "")))
+                filas.append((corpus, d, d, p, pliegue.get(d, "")))  # type: ignore[attr-defined]  # ídem
     filas.sort()
     fugas_aozora = sorted((c, o, f) for c, o, f in fugas_frase if c == "aozora")
     fugas_tanaka = sorted((c, o, f) for c, o, f in fugas_frase if c == "tanaka")
     return filas, fugas_tanaka + fugas_aozora, _resumen(filas, puntos, lecturas, frases_aozora, tamanos, docs_fuga)
 
 
-def _resumen(filas, puntos, lecturas, frases_aozora, tamanos, docs_fuga) -> dict:
+def _resumen(filas: list[tuple[str, str, str, str, str]], puntos: defaultdict[tuple[str, str], Counter[str]],
+             lecturas: defaultdict[tuple[str, str], set[tuple[str, str]]], frases_aozora: Counter[str],
+             tamanos: Counter[str], docs_fuga: defaultdict[str, set[str]]) -> dict[str, Any]:
     """Recuentos para el LEEME: unidades, frases y puntos de decisión por corpus y parte."""
-    r = {"unidades": Counter(), "frases": Counter(), "puntos": Counter(), "cobertura": {}}
+    r: dict[str, Any] = {"unidades": Counter(), "frases": Counter(), "puntos": Counter(), "cobertura": {}}
+    por_parte: defaultdict[str, defaultdict[str, set[str]]]
     por_parte = defaultdict(lambda: defaultdict(set))  # parte -> trozo -> lecturas
     todas = defaultdict(set)
     for corpus, u, g, parte, _ in filas:
@@ -520,7 +542,8 @@ def _resumen(filas, puntos, lecturas, frases_aozora, tamanos, docs_fuga) -> dict
     return r
 
 
-def guardar_particion(filas, fugas_, ruta: Path = PARTICION, ruta_fugas: Path = FUGAS) -> None:
+def guardar_particion(filas: list[tuple[str, str, str, str, str]], fugas_: list[tuple[str, str, str]],
+                      ruta: Path = PARTICION, ruta_fugas: Path = FUGAS) -> None:
     ruta.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(ruta, "wt", encoding="utf-8", newline="\n") as f:
         f.write("corpus\tunidad\tgrupo\tparte\tpliegue\n")
@@ -541,7 +564,8 @@ def cargar_fugas(ruta: Path = FUGAS) -> list[tuple[str, ...]]:
     return [tuple(ln.split("\t")) for ln in lineas]
 
 
-def leeme(resumen: dict, fugas_, fuentes: dict[str, Path], vigilados: dict) -> str:
+def leeme(resumen: dict[str, Any], fugas_: list[tuple[str, str, str]], fuentes: dict[str, Path],
+          vigilados: dict[str, list[str]]) -> str:
     corpus_ = ("tanaka", "aozora", "kwdlc", "wikipedia")
     partes = ("train", "dev", "test", "excluido")
     out = ["# Banco de pruebas de la 6i (tarea 6): partición congelada", "",

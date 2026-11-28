@@ -126,12 +126,7 @@ check_untyped_defs = true
 warn_return_any = true
 no_implicit_reexport = true
 
-# ml/: al ser un paquete (Fase 2, H-26) mypy ya resuelve sus imports y lo lee entero por primera vez: da 44
-# avisos en modo normal y 136 en estricto (scripts de entrenamiento sin anotar). No se tocan sin reentrenar y
-# comparar el modelo: se callan hasta anotarlos en una tarea aparte.
-[[tool.mypy.overrides]]
-module = ["ml.*"]
-ignore_errors = true
+# ml/ (T7b, 6i.2): anotado entero y comprobado como el resto, en modo normal (ya sin `ignore_errors`).
 
 # Las vistas Qt no se comprueban (ADR-19).
 [[tool.mypy.overrides]]
@@ -140,5 +135,9 @@ ignore_errors = true
 
 # Librerías sin tipos.
 [[tool.mypy.overrides]]
-module = ["fugashi", "fugashi.*", "unidic_lite", "sklearn", "sklearn.*", "scipy", "scipy.*", "lxml", "lxml.*"]
+module = [
+    "fugashi", "fugashi.*", "unidic_lite", "lxml", "lxml.*",
+    # Opcionales (grupo `ml`, solo para entrenar): puede que no estén instaladas.
+    "sklearn", "sklearn.*", "scipy", "scipy.*", "numpy", "numpy.*",
+]
 ignore_missing_imports = true

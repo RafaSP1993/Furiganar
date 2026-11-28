@@ -28,9 +28,11 @@ Partición oficial por documento (ADR-15):
 - Wikipedia: id/train.id, id/dev.id e id/test.id (id/inappropriate.id no está en el corpus).
 """
 import zipfile
+from collections.abc import Iterator
 from pathlib import Path
+from typing import TypeAlias
 
-from ml.candidatas import ES_KANJI, a_hiragana, canonico, trozos_tanaka
+from ml.candidatas import ES_KANJI, Tramo, Trozo, a_hiragana, canonico, trozos_tanaka
 
 ML = Path(__file__).resolve().parent
 
@@ -41,9 +43,10 @@ PARTES = {
     "wikipedia": {"train": "id/train.id", "dev": "id/dev.id", "test": "id/test.id"},
 }
 _NUMERICOS = set("0123456789０１２３４５６７８９〇一二三四五六七八九十百千万億兆.．,，")
+Morfema: TypeAlias = tuple[str, str, str, str]  # (forma, lectura, categoría, subcategoría); solo anotación (T7b)
 
 
-def morfemas(linea: str):
+def morfemas(linea: str) -> Morfema | None:
     """(forma, lectura, categoría, subcategoría) de una línea de morfema; None si no lo es."""
     if not linea or linea[0] in "#*+" or linea.startswith("EOS"):
         return None
@@ -54,8 +57,9 @@ def morfemas(linea: str):
     return partes[0], partes[1], partes[3], partes[5]
 
 
-def frases(texto: str):
+def frases(texto: str) -> Iterator[tuple[str, list[Morfema]]]:
     """(sid, [morfemas]) de cada frase de un archivo .knp."""
+    ms: list[Morfema]
     sid, ms = None, []
     for linea in texto.splitlines():
         if linea.startswith("# S-ID:"):
@@ -75,7 +79,7 @@ def es_numero(forma: str, sub: str) -> bool:
     return sub == "数詞" and all(c in _NUMERICOS for c in forma)
 
 
-def alinear(forma: str, lectura: str, frase: str, i: int, j: int):
+def alinear(forma: str, lectura: str, frase: str, i: int, j: int) -> list[Tramo] | None:
     """Trozos de kanji de un morfema con su lectura (trozos_tanaka); None si no se pueden alinear.
 
     Los anotadores de Wikipedia dejan a veces dos lecturas válidas (日本 にっぽん/にほん, 他 た/ほか): se
@@ -85,16 +89,17 @@ def alinear(forma: str, lectura: str, frase: str, i: int, j: int):
     alineadas = [trozos_tanaka(forma, x, frase, i, j) for x in lecturas]
     if not alineadas or any(a is None for a in alineadas):
         return None
-    if any([t[:3] for t in a] != [t[:3] for t in alineadas[0]] for a in alineadas):
+    if any([t[:3] for t in a] != [t[:3] for t in alineadas[0]]  # type: ignore[union-attr]  # ninguna es None (arriba)
+           for a in alineadas):
         return None
     out = []
-    for k, (x, y, c, _) in enumerate(alineadas[0]):
-        lecs = list(dict.fromkeys(a[k][3] for a in alineadas))
+    for k, (x, y, c, _) in enumerate(alineadas[0]):  # type: ignore[arg-type]  # ídem
+        lecs = list(dict.fromkeys(a[k][3] for a in alineadas))  # type: ignore[index]  # ídem
         out.append((x, y, c, "/".join(lecs)))
     return out
 
 
-def trozos(ms):
+def trozos(ms: list[Morfema]) -> tuple[str, list[Trozo], int]:
     """(frase, [(inicio, fin, trozo canónico, lectura, número)]) como los lectores de candidatas.py.
 
     Devuelve también cuántos morfemas con kanji no se pudieron alinear (forma y lectura no encajan).
@@ -123,7 +128,7 @@ def _nombre(n: str) -> str:
     return n.replace("\\", "/")
 
 
-def particion(corpus: str, ruta: Path | None = None) -> dict:
+def particion(corpus: str, ruta: Path | None = None) -> dict[str, str]:
     """{documento: parte} con la partición oficial del corpus."""
     ruta = ruta or ZIPS[corpus]
     out = {}
@@ -135,7 +140,8 @@ def particion(corpus: str, ruta: Path | None = None) -> dict:
     return out
 
 
-def leer(corpus: str, ruta: Path | None = None, partes=("train", "dev", "test")):
+def leer(corpus: str, ruta: Path | None = None, partes: tuple[str, ...] = ("train", "dev", "test")
+         ) -> Iterator[tuple[str, str, str, str, list[Trozo], int]]:
     """(parte, documento, sid, frase, trozos, morfemas sin alinear) de cada frase del corpus."""
     ruta = ruta or ZIPS[corpus]
     docs = particion(corpus, ruta)
@@ -153,7 +159,7 @@ def leer(corpus: str, ruta: Path | None = None, partes=("train", "dev", "test"))
                 yield parte, doc, sid, frase, ts, mal
 
 
-def leer_org(corpus: str, ruta: Path | None = None):
+def leer_org(corpus: str, ruta: Path | None = None) -> Iterator[tuple[str | None, str, str]]:
     """(parte, documento, frase) del texto original (org/: en Wikipedia, con lo que había entre paréntesis)."""
     ruta = ruta or ZIPS[corpus]
     docs = particion(corpus, ruta)

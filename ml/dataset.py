@@ -5,6 +5,7 @@ http://ftp.edrdg.org/pub/Nihongo/examples.utf.gz
 """
 import gzip
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 KANJI = re.compile(r"[㐀-鿿々]")
@@ -13,7 +14,7 @@ ENT = re.compile(r"^(?P<hw>[^(\[{~]+)(?:\((?P<r>[^)]*)\))?(?:\[(?P<s>[^\]]*)\])?
 CORPUS = Path(__file__).parent / "datos" / "examples.utf.gz"
 
 
-def ejemplos(ruta=CORPUS):
+def ejemplos(ruta: Path = CORPUS) -> Iterator[tuple[str, str, str, int, int]]:
     """Genera (palabra, lectura, frase, inicio, fin) para cada entrada con lectura en kana."""
     with gzip.open(ruta, "rt", encoding="utf-8") as f:
         frase = None
