@@ -30,8 +30,9 @@ ALINEACIONES = {
     "justificado": "justify",
 }
 
-ID_VALIDO = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
-COLOR_VALIDO = re.compile(r"^#[0-9A-Fa-f]{3,8}$")
+# \Z y no $: $ acepta también un salto de línea al final («a\n» valdría como id o como color).
+ID_VALIDO = re.compile(r"^[A-Za-z0-9_-]{1,32}\Z")
+COLOR_VALIDO = re.compile(r"^#[0-9A-Fa-f]{3,8}\Z")
 _FUENTE_PROHIBIDA = re.compile(r'["\'\\{};<>]')
 
 PosicionNumero = Literal["abajo-centro", "abajo-derecha", "abajo-izquierda", "arriba-centro", "arriba-derecha"]
@@ -217,7 +218,8 @@ class EstiloParrafo(BaseModel):
     @classmethod
     def _limpiar_fuente(cls, v: Any) -> str:
         limpia = _FUENTE_PROHIBIDA.sub("", str(v if v is not None else ""))
-        return re.sub(r"\s+", " ", limpia).strip()[:64]
+        # El último strip(): al cortar en 64 puede quedar un espacio al final y normalizar dejaría de ser idempotente.
+        return re.sub(r"\s+", " ", limpia).strip()[:64].strip()
 
     @field_validator("negrita", "subrayado", "bouten", mode="before")
     @classmethod

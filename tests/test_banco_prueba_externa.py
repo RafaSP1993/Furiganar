@@ -32,15 +32,16 @@ Uso:  pytest tests/test_banco_prueba_externa.py -v     (unos minutos: busca fuga
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from banco_comun import COLUMNAS
+from banco_comun import leer_externo as leer
+
 from ml import banco, knp
 from ml import candidatas as cand
 
 RAIZ = Path(__file__).resolve().parent.parent
 
-EXTERNO = banco.BANCO / "externo.tsv"
 INFORME = banco.BANCO / "informe_externo.md"
 MINIMO = 15
-COLUMNAS = ("id", "palabra", "inicio", "fin", "lecturas", "frase", "registro", "dificil", "confianza", "nota")
 REGISTROS = ("noticia", "blog", "foro", "manual", "diálogo", "aviso", "correo", "enciclopedia", "receta")
 CONFIANZAS = ("alta", "media", "baja")
 # Palabra → clases de lectura (cada clase necesita MINIMO frases). Plan de la parte 3 (ESTADO, 2026-11-22).
@@ -76,30 +77,6 @@ def _hiragana(s: str) -> bool:
 
 def lecturas_de(palabra: str) -> set[str]:
     return {x for clase in PALABRAS.get(palabra, ()) for x in clase.split("|")} | set(OTRAS.get(palabra, ()))
-
-
-def leer(ruta: Path = EXTERNO) -> tuple[list[dict], list[str]]:
-    """(filas, errores de lectura del archivo). Cada fila es un dict con las COLUMNAS (inicio y fin, enteros)."""
-    lineas = Path(ruta).read_text(encoding="utf-8").splitlines()
-    errores = []
-    if not lineas or tuple(lineas[0].split("\t")) != COLUMNAS:
-        return [], [f"cabecera distinta de {COLUMNAS}"]
-    filas = []
-    for n, ln in enumerate(lineas[1:], 2):
-        if not ln.strip():
-            continue
-        partes = ln.split("\t")
-        if len(partes) != len(COLUMNAS):
-            errores.append(f"línea {n}: {len(partes)} columnas en vez de {len(COLUMNAS)}")
-            continue
-        fila = dict(zip(COLUMNAS, partes))
-        try:
-            fila["inicio"], fila["fin"] = int(fila["inicio"]), int(fila["fin"])
-        except ValueError:
-            errores.append(f"línea {n} ({fila['id']}): inicio o fin no son números")
-            continue
-        filas.append(fila)
-    return filas, errores
 
 
 def clase(fila: dict) -> str:

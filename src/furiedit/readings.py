@@ -91,7 +91,13 @@ def trozos_kanji(texto: str) -> list[str]:
 
 
 def kata_to_hira(s: str) -> str:
-    """Katakana -> hiragana (ァ..ヶ están a 0x60 de ぁ..ゖ). El resto no cambia."""
+    """Katakana -> hiragana (ァ..ヶ están a 0x60 de ぁ..ゖ). El resto no cambia.
+
+    Una de tres funciones parecidas, a propósito distintas (H-29; no se unifican porque cambiaría lecturas): esta es
+    la de las lecturas de MeCab y de los kana de las palabras; incluye ヵ y ヶ y no toca ヽヾ ni el medio ancho.
+    `furiedit.conversion.a_hiragana` (menú Tipo de carácter) pasa también el medio ancho y ヽヾ, y no toca ヵ ヶ;
+    `ml.candidatas.a_hiragana` hace lo mismo que esta y además quita los espacios.
+    """
     return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in s)
 
 

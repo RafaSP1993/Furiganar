@@ -23,7 +23,6 @@ dev = [
     "pytest",
     "pytest-cov",            # cobertura
     "pytest-qt",             # tests de las vistas con qtbot (T7)
-    "hypothesis",            # propiedades de RF-16, RF-08 y RF-25 (T7)
     "ruff",                  # lint y formato
     "mypy",                  # tipos
     "playwright",            # pruebas de Chrome (prueba_*.py; ADR-19)

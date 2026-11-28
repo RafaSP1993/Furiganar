@@ -10,7 +10,7 @@ un párrafo por línea) con el furigana de referencia en la notación de Aozora 
 
 Todo kanji del texto lleva su referencia. El test pasa cada párrafo por el camino de
 Añadir furigana (render.furiganize_html, como hace la app con el documento) y compara cada
-palabra anotada con lo que sale. Escribe tests/datos/control_informe.txt con:
+palabra anotada con lo que sale. Escribe tests/datos/control_informe.md con:
 
 - aciertos y fallos por texto, y cada fallo en su contexto con el furigana de la app;
 - qué cambia el modelo de lecturas (con y sin modelo: gana, pierde);
@@ -28,75 +28,23 @@ Uso:  pytest tests/test_conjunto_de_control.py -v
 """
 import re
 from collections import Counter
-from dataclasses import dataclass
-from html import escape, unescape
-from pathlib import Path
 
 import pytest
+from banco_comun import (
+    DATOS,
+    ES_KANJI,
+    LECTURA,
+    PRENSA,
+    TEXTOS_PRENSA,
+    Palabra,
+    comparar,
+    defectos,
+    furigana_alrededor,
+    segmentos_app,
+    textos,
+)
 
-DATOS = Path(__file__).parent / "datos"
-DEFECTOS = DATOS / "textos_control_defectos.tsv"
-INFORME = DATOS / "control_informe.txt"
-PRENSA = DATOS / "textos_control_prensa.md"  # no se versiona (derechos de autor)
-TEXTOS_PRENSA = {"shuri", "itami", "kataller", "imizu", "takamachi"}  # sus claves: pueden faltar
-
-_KANJI = "㐀-䶿一-鿿々〆ヶ"
-_ANOTACION = re.compile(rf"｜([^｜《》]+)《([^《》]*)》|([{_KANJI}]+)《([^《》]*)》")
-_ES_KANJI = re.compile(rf"[{_KANJI}]")
-_LECTURA = re.compile(r"[ぁ-ゖー]+")
-_SEGMENTO = re.compile(r"<ruby>(.*?)<rt>(.*?)</rt></ruby>|<[^>]*>|[^<]+", re.S)
-
-
-@dataclass
-class Palabra:
-    ini: int
-    fin: int
-    lecturas: list[str]  # [] = no se evalúa (《?》)
-
-
-@dataclass
-class Parrafo:
-    texto: str
-    palabras: list[Palabra]
-
-
-def leer_parrafo(linea: str) -> Parrafo:
-    """Separa el texto y sus anotaciones."""
-    texto, palabras, pos = "", [], 0
-    for m in _ANOTACION.finditer(linea):
-        base, lectura = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
-        texto += linea[pos:m.start()]
-        lecturas = [] if lectura == "?" else lectura.split("|")
-        palabras.append(Palabra(len(texto), len(texto) + len(base), lecturas))
-        texto += base
-        pos = m.end()
-    return Parrafo(texto + linea[pos:], palabras)
-
-
-def textos() -> dict[str, list[Parrafo]]:
-    """Todos los textos de control: {clave: párrafos}."""
-    out: dict[str, list[Parrafo]] = {}
-    for archivo in sorted(DATOS.glob("textos_control_*.md")):
-        clave = None
-        for linea in archivo.read_text(encoding="utf-8").splitlines():
-            if linea.startswith("## "):
-                clave = linea[3:].split(" · ")[0].strip()
-                assert clave not in out, f"clave repetida: {clave}"
-                out[clave] = []
-            elif clave and linea.strip():
-                out[clave].append(leer_parrafo(linea))
-    return out
-
-
-def defectos() -> dict[tuple[str, str, int], str]:
-    """Fallos conocidos: {(texto, palabra, aparición): nota}."""
-    out = {}
-    if DEFECTOS.exists():
-        for linea in DEFECTOS.read_text(encoding="utf-8").splitlines():
-            if linea.strip() and not linea.startswith("#") and not linea.startswith("texto\t"):
-                texto, palabra, aparicion, *nota = linea.split("\t")
-                out[(texto, palabra, int(aparicion))] = nota[0] if nota else ""
-    return out
+INFORME = DATOS / "control_informe.md"
 
 
 def test_textos_de_control_bien_anotados():
@@ -108,93 +56,14 @@ def test_textos_de_control_bien_anotados():
             assert not re.search("[｜《》]", p.texto), f"{clave}: anotación mal cerrada en «{p.texto[:40]}…»"
             cubierto = set()
             for w in p.palabras:
-                assert w.fin > w.ini and _ES_KANJI.search(p.texto[w.ini:w.fin]), (clave, p.texto[w.ini:w.fin])
-                assert all(_LECTURA.fullmatch(x) for x in w.lecturas), (clave, p.texto[w.ini:w.fin], w.lecturas)
+                assert w.fin > w.ini and ES_KANJI.search(p.texto[w.ini:w.fin]), (clave, p.texto[w.ini:w.fin])
+                assert all(LECTURA.fullmatch(x) for x in w.lecturas), (clave, p.texto[w.ini:w.fin], w.lecturas)
                 cubierto.update(range(w.ini, w.fin))
-            sin = [c for i, c in enumerate(p.texto) if _ES_KANJI.match(c) and i not in cubierto]
+            sin = [c for i, c in enumerate(p.texto) if ES_KANJI.match(c) and i not in cubierto]
             assert not sin, f"{clave}: kanji sin lectura de referencia {sin} en «{p.texto[:40]}…»"
     for texto, palabra, aparicion in defectos():
         assert texto in todos or (texto in TEXTOS_PRENSA and not PRENSA.exists()), (
             f"defecto de un texto que no existe: {texto}")
-
-
-def _segmentos(html: str):
-    """Segmentos (texto, lectura) del HTML que devuelve furiganize_html."""
-    from furiedit.readings import Segment
-
-    out = []
-    for m in _SEGMENTO.finditer(html):
-        if m.group(1) is not None:
-            out.append(Segment(unescape(m.group(1)), unescape(m.group(2))))
-        elif not m.group(0).startswith("<"):
-            out.append(Segment(unescape(m.group(0))))
-    return out
-
-
-def _app(texto: str, usar_modelo: bool = True):
-    """Segmentos de un párrafo por el camino de Añadir furigana (como un <div> del documento)."""
-    from furiedit.readings import add_furigana
-    from furiedit.render import furiganize_html
-
-    analizar = add_furigana if usar_modelo else (lambda t: add_furigana(t, usar_modelo=False))
-    segs = _segmentos(furiganize_html(f"<div>{escape(texto, quote=False)}</div>", analizar))
-    assert "".join(s.text for s in segs) == texto, "Añadir furigana ha cambiado el texto"
-    return segs
-
-
-def lectura_en(frase: str, ini: int, fin: int, analizar) -> str:
-    """Lectura que da el analizador (texto -> segmentos) a frase[ini:fin] ('?' si no se puede aislar).
-
-    (Antes en tests/informe_lecturas.py, quitado en la 6i.1.)"""
-    from furiedit.readings import kata_to_hira
-
-    pos, partes = 0, []
-    for seg in analizar(frase):
-        a, b = pos, pos + len(seg.text)
-        pos = b
-        if b <= ini or a >= fin:
-            continue
-        if a < ini or b > fin:  # el segmento sobresale de la palabra
-            if seg.ruby is None:  # texto sin lectura: se toma la parte que cae dentro
-                partes.append(kata_to_hira(seg.text[max(ini, a) - a: min(fin, b) - a]))
-                continue
-            return "?(" + seg.text + "=" + seg.ruby + ")"
-        partes.append(seg.ruby if seg.ruby else kata_to_hira(seg.text))
-    return "".join(partes)
-
-
-def _comparar(texto, palabras, segs):
-    """[(ini, fin, esperadas, obtenida)] por palabra; si la app corta distinto, por grupo de palabras seguidas."""
-    out, k = [], 0
-    while k < len(palabras):
-        j = k  # grupo de palabras anotadas sin nada entre ellas
-        while j + 1 < len(palabras) and palabras[j + 1].ini == palabras[j].fin:
-            j += 1
-        grupo = palabras[k:j + 1]
-        sueltas = [(w, lectura_en(texto, w.ini, w.fin, lambda _: segs)) for w in grupo]
-        if any(o.startswith("?") for _, o in sueltas) and all(w.lecturas for w in grupo):
-            # La app pone una lectura sobre varias palabras de la referencia: se compara el grupo entero.
-            esperadas = [""]
-            for w in grupo:
-                esperadas = [a + b for a in esperadas for b in w.lecturas]
-            ini, fin = grupo[0].ini, grupo[-1].fin
-            out.append((ini, fin, esperadas, lectura_en(texto, ini, fin, lambda _: segs)))
-        else:
-            # Con un nombre sin referencia (《?》) en el grupo, lo que la app corta distinto no se puede evaluar.
-            out += [(w.ini, w.fin, w.lecturas, o) for w, o in sueltas if w.lecturas and not o.startswith("?")]
-        k = j + 1
-    return out
-
-
-def _furigana_alrededor(segs, ini, fin, margen=6):
-    """El furigana de la app alrededor de una palabra: 日本(にほん) 人(にん)."""
-    out, pos = [], 0
-    for s in segs:
-        a, b = pos, pos + len(s.text)
-        pos = b
-        if b > ini - margen and a < fin + margen:
-            out.append(f"{s.text}({s.ruby})" if s.ruby else s.text)
-    return " ".join(out)
 
 
 @pytest.mark.mecab
@@ -214,18 +83,18 @@ def test_ninguna_lectura_falla_salvo_los_defectos_conocidos(monkeypatch):
         cuenta = Counter()
         apariciones: Counter = Counter()
         for p in parrafos:
-            segs = _app(p.texto)
-            sin_modelo = {(i, f): o for i, f, _, o in _comparar(p.texto, p.palabras, _app(p.texto, False))}
+            segs = segmentos_app(p.texto)
+            sin_modelo = {(i, f): o for i, f, _, o in comparar(p.texto, p.palabras, segmentos_app(p.texto, False))}
             # Sin espacios: el mismo párrafo sin ningún espacio (las posiciones se trasladan).
             mapa = [i for i, c in enumerate(p.texto) if not c.isspace()]
             nuevo = {v: k for k, v in enumerate(mapa)}
             limpio = "".join(p.texto[i] for i in mapa)
             palabras_limpio = [Palabra(nuevo[w.ini], nuevo[w.fin - 1] + 1, w.lecturas) for w in p.palabras]
-            limpio_segs = _app(limpio)
+            limpio_segs = segmentos_app(limpio)
             sin_espacios = {
-                (mapa[i], mapa[f - 1] + 1): o for i, f, _, o in _comparar(limpio, palabras_limpio, limpio_segs)
+                (mapa[i], mapa[f - 1] + 1): o for i, f, _, o in comparar(limpio, palabras_limpio, limpio_segs)
             }
-            for ini, fin, esperadas, obtenida in _comparar(p.texto, p.palabras, segs):
+            for ini, fin, esperadas, obtenida in comparar(p.texto, p.palabras, segs):
                 palabra = p.texto[ini:fin]
                 apariciones[palabra] += 1
                 clave_def = (clave, palabra, apariciones[palabra])
@@ -234,7 +103,7 @@ def test_ninguna_lectura_falla_salvo_los_defectos_conocidos(monkeypatch):
                 contexto = f"{p.texto[max(0, ini - 10):ini]}【{palabra}】{p.texto[fin:fin + 10]}".strip("　 ")
                 if not bien:
                     linea = (f"{clave}\t{palabra}\t{apariciones[palabra]}\t{'|'.join(esperadas)}\tsale {obtenida}"
-                             f"\t{contexto}  =>  {_furigana_alrededor(segs, ini, fin)}")
+                             f"\t{contexto}  =>  {furigana_alrededor(segs, ini, fin)}")
                     if clave_def in conocidos:
                         vistos.add(clave_def)
                         detalle.append("  [conocido] " + linea)

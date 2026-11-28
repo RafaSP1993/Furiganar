@@ -15,7 +15,7 @@ Pasos (el informe se escribe antes de las características, para que sirva aunqu
    al final.
 2. **Capa 3** (`banco/externo.tsv`): cada frase entera por Añadir furigana; se mide la palabra marcada.
 3. **Capa 4**: las cuatro páginas, la noticia y el conjunto de control; cada palabra con kanji (la comparación de
-   `test_conjunto_de_control._comparar`: si la app pone una lectura sobre varias palabras de la referencia, se
+   `banco_comun.comparar`: si la app pone una lectura sobre varias palabras de la referencia, se
    compara el grupo).
 4. **Cifra aparte**: la parte `test` de KWDLC y Wikipedia, frase a frase, con la comparación por trozo de la parte 2
    (ruby igual, ruby que parte el trozo: se unen las lecturas; ruby sobre varios trozos: se comparan unidas; ruby que
@@ -44,9 +44,8 @@ from datetime import date
 from itertools import zip_longest
 from pathlib import Path
 
+import banco_comun as comun
 import pytest
-import test_banco_prueba_externa as externo
-import test_conjunto_de_control as control
 
 from furiedit.html_utils import HtmlElement, es_elemento, etiqueta, parsear_documento
 from ml import banco, knp
@@ -54,9 +53,9 @@ from ml import candidatas as cand
 
 RAIZ = Path(__file__).resolve().parent.parent
 
-lectura_en = control.lectura_en
+lectura_en = comun.lectura_en
 
-DATOS = control.DATOS
+DATOS = comun.DATOS
 INFORME = banco.BANCO / "informe_comparacion.md"
 CARACTERISTICAS = cand.DATOS / "caracteristicas_mecab.tsv.gz"
 NOTICIA = DATOS / "texto_auditoria_noticia.md"
@@ -159,7 +158,7 @@ def f1_macro(casos, sistema: str = "b") -> float | None:
 
 def _segs(texto: str):
     """(MeCab solo, MeCab + modelo): segmentos de un párrafo por Añadir furigana."""
-    return control._app(texto, False), control._app(texto, True)
+    return comun.segmentos_app(texto, False), comun.segmentos_app(texto, True)
 
 
 def _amb(lexico) -> set:
@@ -169,11 +168,11 @@ def _amb(lexico) -> set:
 def pares(texto, palabras, sa, sb):
     """[(ini, fin, esperadas, MeCab solo, MeCab + modelo)] con las mismas unidades para los dos sistemas.
 
-    Cada sistema se compara como en el control (`_comparar`); si uno compara un grupo de palabras y el otro palabra a
+    Cada sistema se compara como en el control (`comparar`); si uno compara un grupo de palabras y el otro palabra a
     palabra, manda el grupo, y la lectura del otro sistema sobre ese tramo sale de `lectura_en`.
     """
-    da = {(i, f): (e, o) for i, f, e, o in control._comparar(texto, palabras, sa)}
-    db = {(i, f): (e, o) for i, f, e, o in control._comparar(texto, palabras, sb)}
+    da = {(i, f): (e, o) for i, f, e, o in comun.comparar(texto, palabras, sa)}
+    db = {(i, f): (e, o) for i, f, e, o in comun.comparar(texto, palabras, sb)}
     tramos = set(da) | set(db)
     tramos = {s for s in tramos if not any(t != s and t[0] <= s[0] and s[1] <= t[1] for t in tramos)}
     out = []
@@ -243,12 +242,12 @@ def errores_anotacion(nombre: str, textos: dict) -> list[str]:
             cubierto = set()
             for w in p.palabras:
                 base = p.texto[w.ini:w.fin]
-                if not (w.fin > w.ini and control._ES_KANJI.search(base)):
+                if not (w.fin > w.ini and comun.ES_KANJI.search(base)):
                     out.append(f"{nombre} · {clave}: anotación sin kanji «{base}»")
-                if not all(control._LECTURA.fullmatch(x) for x in w.lecturas):
+                if not all(comun.LECTURA.fullmatch(x) for x in w.lecturas):
                     out.append(f"{nombre} · {clave}: lectura no válida {w.lecturas} en «{base}»")
                 cubierto.update(range(w.ini, w.fin))
-            sin = [c for i, c in enumerate(p.texto) if control._ES_KANJI.match(c) and i not in cubierto]
+            sin = [c for i, c in enumerate(p.texto) if comun.ES_KANJI.match(c) and i not in cubierto]
             if sin:
                 out.append(f"{nombre} · {clave}: kanji sin lectura {sin} en «{p.texto[:40]}…»")
     return out
@@ -300,7 +299,7 @@ def _capa3_bien(texto, i, f, esperadas, o) -> bool:
 
 
 def medir_capa3(amb):
-    filas, errores = externo.leer()
+    filas, errores = comun.leer_externo()
     casos, no_comp = [], []
     for fila in filas:
         texto, i, f = fila["frase"], fila["inicio"], fila["fin"]
@@ -322,7 +321,7 @@ def medir_textos(fuente: str, parrafos, amb, defectos=None, clave=None, fallos=N
             casos.append(Caso(fuente, p.texto, i, f, e, oa, ob, oa in e, ob in e, cand.canonico(p.texto[i:f]) in amb))
         if defectos is not None:  # como test_ninguna_lectura_falla_salvo_los_defectos_conocidos, para cada sistema
             for k, segs in enumerate((sa, sb)):
-                for i, f, e, o in control._comparar(p.texto, p.palabras, segs):
+                for i, f, e, o in comun.comparar(p.texto, p.palabras, segs):
                     palabra = p.texto[i:f]
                     apariciones[k][palabra] += 1
                     if o not in e and (clave, palabra, apariciones[k][palabra]) not in defectos:
@@ -338,7 +337,7 @@ def medir_corpus(corpus: str, amb):
         if not ts:
             continue
         frases += 1
-        palabras = [control.Palabra(i, j, list(dict.fromkeys(cand.normalizar(x) or x for x in r.split("/"))))
+        palabras = [comun.Palabra(i, j, list(dict.fromkeys(cand.normalizar(x) or x for x in r.split("/"))))
                     for i, j, t, r, num in ts]
         sa, sb = _segs(frase)
         for i, f, e, oa, ob in pares(frase, palabras, sa, sb):
@@ -664,7 +663,7 @@ def test_informe_de_la_comparacion(monkeypatch):
     paginas, problemas, avisos = comprobar_paginas()
     noticia = cand.leer_textos(NOTICIA) if NOTICIA.exists() else {}
     problemas += errores_anotacion(NOTICIA.name, noticia) if noticia else [f"falta {NOTICIA.name}"]
-    textos_control = control.textos()
+    textos_control = comun.textos()
     problemas += errores_anotacion("textos de control", textos_control)
 
     print("2/6 capa 3…", flush=True)
@@ -674,7 +673,7 @@ def test_informe_de_la_comparacion(monkeypatch):
     for n, (ps, _) in paginas.items():
         capas[f"web{n}"] = medir_textos(f"web{n}", ps, amb)
     capas["noticia"] = medir_textos("noticia", [p for v in noticia.values() for p in v], amb)
-    defectos = control.defectos()
+    defectos = comun.defectos()
     capas["control"] = [x for clave, ps in textos_control.items()
                         for x in medir_textos(clave, ps, amb, defectos, clave, fallos)]
 
