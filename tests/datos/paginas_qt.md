@@ -1,6 +1,6 @@
 # Modo página con el Chromium de PySide6 (prueba_paginas_qt.py)
 
-- Fecha: 2026-11-28 01:49
+- Fecha: 2026-11-28 03:34
 - Qt 6.12.0, PySide6 6.12.0, Chromium 140.0.7339.225
 - devicePixelRatio de la pantalla: 1.0
 - Fuente del editor: "BIZ UDMincho Medium", "BIZ UDMincho", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", "Hiragino Mincho ProN", serif
@@ -20,7 +20,7 @@ Ventana de altos con las mismas páginas en los seis textos: de -0.50 a +2.75 px
 | con salto manual | 11 | 11 | 0 | sí | 11/11 págs., desvío 0 | 11/11 págs., desvío 0 |
 | largo (informativo) | 44 | 44 | 0 | sí | 44/44 págs., desvío 0 | 44/44 págs., desvío 0 |
 
-Criterio del enfoque B: CUMPLE. Plan de reserva: todas iguales. Cálculo del texto largo (44 págs.): 156 ms.
+Criterio del enfoque B: CUMPLE. Plan de reserva: todas iguales. Cálculo del texto largo (44 págs.): 141 ms.
 
   - con títulos (B con el alto de la sonda): p2 calc «ながら手帳に予定を書き込んだ。新» pdf «も読むのがいちばんだ。昼過ぎに短» (1); p3 calc «週末は自転車に乗って、隣の町の市» pdf «を追いかけていた。祖母の家の庭に» (2); p4 calc «海の近くの町に住んでいたころ、毎» pdf «のない場所を探してみた。久しぶり» (2)
 Ventana de altos con las mismas páginas en los seis textos: de -0.25 a +4.00 px sobre el nominal (probado de −4 a +4 en pasos de 0.25).
@@ -36,7 +36,7 @@ Ventana de altos con las mismas páginas en los seis textos: de -0.25 a +4.00 px
 | con salto manual | 22 | 22 | 0 | sí | 22/22 págs., desvío 0 | 22/22 págs., desvío 0 |
 | largo (informativo) | 96 | 96 | 0 | sí | 96/96 págs., desvío 0 | 96/96 págs., desvío 0 |
 
-Criterio del enfoque B: CUMPLE. Plan de reserva: todas iguales. Cálculo del texto largo (96 págs.): 185 ms.
+Criterio del enfoque B: CUMPLE. Plan de reserva: todas iguales. Cálculo del texto largo (96 págs.): 165 ms.
 
   - con títulos (B con el alto de la sonda): p4 calc «夜になると、通りの灯りが一つずつ» pdf «くつもりだ。祖母の家の庭には、毎» (2); p5 calc «みた。雨の日は家で料理をして、新» pdf «週末は自転車に乗って、隣の町の市» (2); p6 calc «が光って見えた。週末は自転車に乗» pdf «雨の日は家で料理をして、新聞をゆ» (2)
 Ventana de altos con las mismas páginas en los seis textos: de -4.00 a +0.75 px sobre el nominal (probado de −4 a +4 en pasos de 0.25).
@@ -52,7 +52,7 @@ Ventana de altos con las mismas páginas en los seis textos: de -4.00 a +0.75 px
 | con salto manual | 27 | 27 | 0 | sí | 27/27 págs., desvío 0 | 27/27 págs., desvío 0 |
 | largo (informativo) | 129 | 129 | 0 | sí | 129/129 págs., desvío 0 | 129/129 págs., desvío 0 |
 
-Criterio del enfoque B: CUMPLE. Plan de reserva: todas iguales. Cálculo del texto largo (129 págs.): 147 ms.
+Criterio del enfoque B: CUMPLE. Plan de reserva: todas iguales. Cálculo del texto largo (129 págs.): 157 ms.
 
 
 ## @page y cajas de margen (printToPdf con QPageLayout A4, 15 mm)

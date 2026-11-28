@@ -1,9 +1,9 @@
 """Modo página (6h.1) con el Chromium de PySide6: lo que Playwright no puede probar.
 
-El estudio de `estudio_modo_pagina.py` se hizo con Chrome. La app usa el Chromium
+El estudio de `estudio_modo_pagina.py` se hizo con Chrome (lo común, en `paginas_comun.py`). La app usa el Chromium
 que trae PySide6 (otra versión) y exporta con `printToPdf` + `QPageLayout`,
 que redondea el tamaño de página por otro camino. Esta prueba repite lo
-importante dentro de Qt y escribe el resultado en `tests/datos/paginas_qt.md`:
+importante dentro de Qt y escribe el resultado en `tests/datos/test_pantalla_igual_al_pdf_qt.md`:
 
 1. Versiones: Qt, PySide6, Chromium y devicePixelRatio de la pantalla.
 2. Alto útil de la página: el nominal (en mm) y el que da la sonda de un bloque
@@ -19,72 +19,57 @@ importante dentro de Qt y escribe el resultado en `tests/datos/paginas_qt.md`:
    `QPageLayout`.
 
 Uso (en el .venv, desde la carpeta del proyecto):
-    pytest tests/prueba_paginas_qt.py -s
-No entra en un `pytest` a secas (el nombre no empieza por test_): abre una
-ventana oculta, genera unos cien PDF y tarda uno o dos minutos. Repetirla tras
+    pytest tests/test_pantalla_igual_al_pdf_qt.py -s
+Marcador `qt` (pytest-qt): entra en `pytest -m "not lento"`; abre una ventana
+oculta, genera unos cien PDF y tarda uno o dos minutos. Antes,
+`prueba_paginas_qt.py` (6i.2, F3.5). Repetirla tras
 cada actualización de PySide6: si B con el alto nominal deja de coincidir, avisa.
 """
 import json
-import pathlib
 import re
-import sys
 import time
-import unicodedata
 
 import pytest
 
 pytest.importorskip("PySide6.QtWebEngineWidgets")
 pytest.importorskip("PySide6.QtPdf")
 
+import paginas_comun as pp  # noqa: E402  (textos, script de B y comparación; H-15)
+import qt_comun as qt  # noqa: E402
 from PySide6 import __version__ as PYSIDE  # noqa: E402
-from PySide6.QtCore import QEventLoop, QMarginsF, QSizeF, Qt, QTimer, QUrl, qVersion  # noqa: E402
+from PySide6.QtCore import QMarginsF, QSizeF, Qt, QUrl, qVersion  # noqa: E402
 from PySide6.QtGui import QPageLayout, QPageSize  # noqa: E402
 from PySide6.QtPdf import QPdfDocument  # noqa: E402
 from PySide6.QtWebEngineWidgets import QWebEngineView  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
-
-sys.path.insert(0, str(pathlib.Path(__file__).parent))
-import estudio_modo_pagina as pp  # noqa: E402  (textos, script de B y comparación; sin Playwright)
 
 from furiedit.document import DATOS_POR_DEFECTO, css_de_datos  # noqa: E402
 
-URL_EDITOR = QUrl.fromLocalFile(str(pp.POR_DEFECTO))
-SALIDA = pp.RAIZ / "tests/datos/paginas_qt.md"
-# Tamaños con nombre de QPageSize (como hará la 6g); si no existe, en mm.
-IDS = {"A4": "A4", "A5": "A5", "B6 JIS": "JisB6"}
-INFORME = []
+pytestmark = pytest.mark.qt
+
+LIMITE = 60000  # ms: unos cien PDF
+INFORME = qt.Informe("test_pantalla_igual_al_pdf_qt")
+SALIDA = INFORME.salida
+_franjas = qt.franjas_pdf  # el texto de las franjas de arriba y abajo del PDF, con QtPdf
 
 
-# ---------------------------------------------------------------------------
-# Esperas: todo en Qt es asíncrono; aquí se espera con un QEventLoop.
-# ---------------------------------------------------------------------------
-
-
-def _esperar(arrancar, senal=None, limite=60000):
-    """Conecta a `senal` (o pasa la función de vuelta a `arrancar`) y espera."""
-    bucle = QEventLoop()
-    caja = []
-
-    def fin(*args):
-        caja.append(args)
-        bucle.quit()
-
-    if senal is not None:
-        senal.connect(fin)
-        arrancar()
-    else:
-        arrancar(fin)
-    QTimer.singleShot(limite, bucle.quit)
-    bucle.exec()
-    if senal is not None:
-        senal.disconnect(fin)
-    if not caja:
-        raise TimeoutError("Qt no respondió a tiempo")
-    return caja[0]
+def _esperar(arrancar, senal=None, limite=LIMITE):
+    return qt.esperar(arrancar, senal, limite)
 
 
 def _pausa(ms):
-    _esperar(lambda fin: QTimer.singleShot(ms, fin))
+    qt.pausa(ms)
+
+
+@pytest.fixture(scope="module")
+def vistas(bot):
+    editor, sonda = Vista(), Vista()
+    yield editor, sonda
+    INFORME.escribir()
+
+
+URL_EDITOR = QUrl.fromLocalFile(str(pp.POR_DEFECTO))
+# Tamaños con nombre de QPageSize (como hará la 6g); si no existe, en mm.
+IDS = {"A4": "A4", "A5": "A5", "B6 JIS": "JisB6"}
 
 
 class Vista:
@@ -133,58 +118,6 @@ def _textos_pdf(ruta):
     textos = [doc.getAllText(i).text() for i in range(doc.pageCount())]
     doc.close()
     return textos
-
-
-def _franjas(ruta, banda=40, extremos=40):
-    """Como pp.numeros_de_pdf pero con QtPdf: texto de las franjas de arriba y abajo.
-
-    QPdfDocument.getSelection(p1, p2) solo funciona si p1 y p2 caen encima de una
-    letra (si no, devuelve una selección vacía), así que se mira la posición de
-    cada letra. Solo las primeras y las últimas de la página: el número de las
-    cajas de margen se escribe antes o después del texto, no en medio, y mirar
-    todas tardaría demasiado. `bruto` es el final del texto de la página, para
-    el informe cuando algo falla.
-    """
-    doc = _leer_pdf(ruta)
-    salida = []
-    for i in range(doc.pageCount()):
-        tam = doc.pagePointSize(i)
-        w, h = tam.width(), tam.height()
-        texto = doc.getAllText(i).text()
-        n = len(texto)
-        indices = sorted(set(range(min(extremos, n))) | set(range(max(0, n - extremos), n)))
-        abajo, arriba, xs = "", "", []
-        for j in indices:
-            sel = doc.getSelectionAtIndex(i, j, 1)
-            letra = re.sub(r"\s", "", sel.text())
-            if "\u2f00" <= letra[:1] <= "\u2fdf":  # radical ⼀ en vez de 一 (como en Chrome)
-                letra = unicodedata.normalize("NFKC", letra)
-            if not letra:
-                continue  # saltos de línea que añade el lector: sin caja
-            caja = sel.boundingRectangle()
-            if caja.top() >= h - banda:
-                abajo += letra
-                xs.append(caja.left())
-            elif caja.bottom() <= banda:
-                arriba += letra
-                xs.append(caja.left())
-        salida.append({"abajo": abajo, "arriba": arriba, "ancho": w, "alto": h,
-                       "x": xs[:1], "bruto": re.sub(r"\s", " ", texto[-15:])})
-    doc.close()
-    return salida
-
-
-# ---------------------------------------------------------------------------
-
-
-@pytest.fixture(scope="module")
-def vistas():
-    app = QApplication.instance() or QApplication([])  # noqa: F841
-    editor, sonda = Vista(), Vista()
-    yield editor, sonda
-    SALIDA.parent.mkdir(exist_ok=True)
-    SALIDA.write_text("\n".join(INFORME) + "\n", encoding="utf-8")
-    print(f"\nResultado escrito en {SALIDA}")
 
 
 def _version_chromium(vista):
@@ -270,7 +203,7 @@ def _ventana(editor, nominal, ancho, margen, pdfs, paso=0.25, hasta=4):
 
 def test_saltos_de_pagina(vistas, tmp_path):
     editor, sonda = vistas
-    INFORME.append("# Modo página con el Chromium de PySide6 (prueba_paginas_qt.py)\n")
+    INFORME.append("# Modo página con el Chromium de PySide6 (test_pantalla_igual_al_pdf_qt.py)\n")
     INFORME.append(f"- Fecha: {time.strftime('%Y-%m-%d %H:%M')}")
     INFORME.append(f"- Qt {qVersion()}, PySide6 {PYSIDE}, Chromium {_version_chromium(editor)}")
     editor.cargar(URL_EDITOR)
