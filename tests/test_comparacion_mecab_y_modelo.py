@@ -37,7 +37,6 @@ import math
 import os
 import random
 import re
-import sys
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -46,14 +45,14 @@ from itertools import zip_longest
 from pathlib import Path
 
 import pytest
+import test_banco_prueba_externa as externo
+import test_conjunto_de_control as control
+
+from furiedit.html_utils import HtmlElement, es_elemento, etiqueta, parsear_documento
+from ml import banco, knp
+from ml import candidatas as cand
 
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.append(str(RAIZ / "ml"))
-import banco  # noqa: E402
-import candidatas as cand  # noqa: E402
-import knp  # noqa: E402
-import test_banco_prueba_externa as externo  # noqa: E402
-import test_conjunto_de_control as control  # noqa: E402
 
 lectura_en = control.lectura_en
 
@@ -189,29 +188,49 @@ def pares(texto, palabras, sa, sb):
 # ---------------------------------------------------------------- formato (paso 1)
 
 
-class _TrozosEditor(banco._Editor):
+def parrafos_editor(ruta: Path):
     """Cada trozo de texto no vacío de <div id="editor">: se corta en cada <div>, </div> y <br>.
 
-    Cuenta también las etiquetas de dentro que no son div, br ni ruby (el texto se mide sin ellas).
+    Cuenta también las etiquetas de dentro que no son div, br ni ruby (el texto se mide sin ellas). El texto de
+    <rt> no cuenta. Con lxml desde la Fase 2 (antes, un HTMLParser que heredaba de banco._Editor): mismas reglas.
     """
+    parrafos, otras, actual = [], Counter(), []
 
-    def __init__(self):
-        super().__init__()
-        self.otras = Counter()
+    def cerrar():
+        texto = "".join(actual).strip()
+        if texto:
+            parrafos.append(texto)
+        actual.clear()
 
-    def handle_starttag(self, tag, attrs):
-        if self._dentro and tag in ("div", "br"):
-            self._cerrar()
-        elif self._dentro and tag not in ("ruby", "rt", "rp"):
-            self.otras[tag] += 1
-        if tag != "br":
-            super().handle_starttag(tag, attrs)
+    def recorrer(el: HtmlElement, en_rt: bool) -> None:
+        if not es_elemento(el):  # comentarios
+            return
+        tag = etiqueta(el)
+        if tag in ("div", "br"):
+            cerrar()
+        elif tag not in ("ruby", "rt", "rp"):
+            otras[tag] += 1
+        en_rt = en_rt or tag == "rt"
+        if el.text and not en_rt:
+            actual.append(el.text)
+        for hijo in el:
+            recorrer(hijo, en_rt)
+            if hijo.tail and not en_rt:
+                actual.append(hijo.tail)
+        if tag == "div":
+            cerrar()
 
-
-def parrafos_editor(ruta: Path):
-    p = _TrozosEditor()
-    p.feed(ruta.read_text(encoding="utf-8"))
-    return p.parrafos, p.otras
+    editor = parsear_documento(ruta.read_text(encoding="utf-8")).get_element_by_id("editor", None)
+    if editor is None:
+        return parrafos, otras
+    if editor.text:
+        actual.append(editor.text)
+    for hijo in editor:
+        recorrer(hijo, False)
+        if hijo.tail:
+            actual.append(hijo.tail)
+    cerrar()  # el </div> del propio editor
+    return parrafos, otras
 
 
 def errores_anotacion(nombre: str, textos: dict) -> list[str]:
@@ -633,7 +652,7 @@ def test_informe_de_la_comparacion(monkeypatch):
     pytest.importorskip("fugashi")
     from furiedit import modelo, readings
 
-    monkeypatch.setattr(readings, "personal", {})  # el diccionario del usuario no cuenta
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings.PersonalDictionaryService())  # el diccionario del usuario no cuenta
     t0 = time.time()
     lexico = cand.cargar_lexico(cand.LEXICO)
     amb = _amb(lexico)

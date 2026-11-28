@@ -12,15 +12,15 @@ scikit-learn, numpy y scipy solo aquí.
 Datos (no se versionan, en `ml/datos/`):
 - `caracteristicas_mecab.tsv.gz` (6i, tarea 6, parte 5): filas de `train` y `dev` con la lectura de referencia, la de
   MeCab y las características de MeCab de las vecinas (se rehace con `FURIEDIT_CARACTERISTICAS=1 pytest
-  tests/test_rf11_banco_comparacion.py`);
+  tests/test_comparacion_mecab_y_modelo.py`);
 - `candidatas_ejemplos.tsv.gz` (6i, tarea 12): para contar el léxico de Tanaka.
 
 Escribe `src/furiedit/modelo_lecturas.json` ({tipo, nota, umbral, lexico, pesos}, compacto, ≤ 2 MB; se versiona).
 
 Uso (desde la raíz del repositorio):
-  python ml/candidatas_modelo.py convertir   pasa al formato de la app el modelo que midió la comparación de la 6i
+  python -m ml.candidatas_modelo convertir   pasa al formato de la app el modelo que midió la comparación de la 6i
                                              (ml/datos/modelo_candidatas_svm.json), sin reentrenar
-  python ml/candidatas_modelo.py entrenar    reentrena con la configuración elegida (scikit-learn y los datos de
+  python -m ml.candidatas_modelo entrenar    reentrena con la configuración elegida (scikit-learn y los datos de
                                              ml/datos/) y escribe el JSON de la app
 """
 import gzip
@@ -31,16 +31,13 @@ from array import array
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from furiedit.modelo import RUTA as SALIDA
+from furiedit.modelo import candidatas_de, contexto, rasgos_par
+from ml import banco
+from ml import candidatas as cand
+
 ML = Path(__file__).resolve().parent
 RAIZ = ML.parent
-for _p in (str(ML), str(RAIZ / "src")):
-    if _p not in sys.path:
-        sys.path.append(_p)
-
-import banco  # noqa: E402
-import candidatas as cand  # noqa: E402
-from furiedit.modelo import RUTA as SALIDA  # noqa: E402
-from furiedit.modelo import candidatas_de, contexto, rasgos_par  # noqa: E402
 
 CARACTERISTICAS = cand.DATOS / "caracteristicas_mecab.tsv.gz"
 COMPARACION = cand.DATOS / "modelo_candidatas_svm.json"  # el JSON que midió la comparación de la 6i
@@ -214,5 +211,5 @@ if __name__ == "__main__":
     ordenes = {"convertir": convertir, "entrenar": exportar}
     orden = sys.argv[1] if len(sys.argv) > 1 else ""
     if orden not in ordenes:
-        sys.exit("Uso: python ml/candidatas_modelo.py convertir | entrenar")
+        sys.exit("Uso: python -m ml.candidatas_modelo convertir | entrenar")
     ordenes[orden]()

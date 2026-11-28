@@ -143,13 +143,15 @@ def test_modelo_no_toca_lecturas_que_no_conoce(monkeypatch):
 
 def test_diccionario_personal_manda(monkeypatch):
     con_tokens(monkeypatch, ("美", "ビ", "美", "名詞"), ("咲", "サキ", "咲", "名詞"), ("さん", "サン", "さん", "接尾辞"))
-    monkeypatch.setattr(readings, "personal", {"美咲": "みさき"})
+    monkeypatch.setattr(readings, "_default_dictionary", readings.PersonalDictionaryService({"美咲": "みさき"}))
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings._default_dictionary)
     assert pares(add_furigana("美咲さん")) == [("美咲", "みさき"), ("さん", None)]
 
 
 def test_diccionario_personal_con_okurigana(monkeypatch):
     con_tokens(monkeypatch, ("と", "ト", "と", "助詞"))
-    monkeypatch.setattr(readings, "personal", {"辛い": "つらい"})
+    monkeypatch.setattr(readings, "_default_dictionary", readings.PersonalDictionaryService({"辛い": "つらい"}))
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings._default_dictionary)
     assert pares(add_furigana("辛いと")) == [("辛", "つら"), ("いと", None)]
 
 
@@ -178,7 +180,8 @@ def test_nucleo():
 
 def test_lecturas_candidatas(monkeypatch):
     # F2 (RF-12): la actual, la personal, LECTURAS_ALTERNATIVAS y las del léxico del modelo, sin repetir.
-    monkeypatch.setattr(readings, "personal", {"辛": "からい"})
+    monkeypatch.setattr(readings, "_default_dictionary", readings.PersonalDictionaryService({"辛": "からい"}))
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings._default_dictionary)
     assert lecturas_candidatas("辛", "つら") == ["つら", "からい", "から"]
     assert lecturas_candidatas("開", "ひら") == ["ひら", "あ"]
     assert lecturas_candidatas("猫", "ねこ") == ["ねこ"]

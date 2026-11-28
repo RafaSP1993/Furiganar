@@ -13,6 +13,8 @@ dependencies = [
     "fugashi",               # MeCab (ADR-03)
     "unidic-lite",           # diccionario de MeCab (ADR-03)
     "pydantic>=2,<3",        # validación del documento (ADR-18)
+    "lxml>=5",               # parseo del HTML del editor y del documento (Fase 2)
+    "jinja2>=3",             # plantilla del documento guardado (Fase 2)
 ]
 
 [project.optional-dependencies]
@@ -28,7 +30,7 @@ dev = [
     "pyinstaller",           # empaquetado (fase 7, ADR-11)
 ]
 # Solo para entrenar el modelo en ml/ (RNF-04). pip install -e ".[dev,ml]"
-ml = ["scikit-learn"]
+ml = ["scikit-learn", "numpy", "scipy"]
 
 [project.gui-scripts]
 furiedit = "furiedit.main:main"
@@ -42,7 +44,7 @@ furiedit = ["ui/editor.html", "modelo_lecturas.json"]
 # --- pytest ---------------------------------------------------------------
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
@@ -64,26 +66,38 @@ select = [
     "W",   # pycodestyle (avisos)
     "F",   # pyflakes
     "I",   # orden de los imports
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "SIM", # flake8-simplify
+    "RUF", # reglas específicas de Ruff
+]
+ignore = [
+    "RUF001", # caracteres japoneses de ancho completo / signos tipográficos intencionados
+    "RUF002",
+    "RUF003",
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# Hasta T6, ml/ y algunos tests importan tras tocar sys.path (H-26).
-"tests/*" = ["E402"]
-"ml/*" = ["E402"]
+"src/furiedit/ui/*" = ["B", "SIM"]  # se limpia al migrar la UI a MVP en la Fase 3
+# ml/ es un paquete desde la Fase 2 (H-26). Los scripts de tests/ que se ejecutan sueltos (prueba_*.py)
+# aún añaden src/ a sys.path antes de importar: de ahí E402 en tests/.
+"tests/*" = ["E402", "E501", "E731", "E741", "B", "SIM", "UP", "RUF"]
+"ml/*" = ["E501", "E701", "B", "SIM", "UP", "RUF"]
 
 # --- mypy -----------------------------------------------------------------
 # Tipos en los módulos sin Qt (RNF-03), en los presentadores (ADR-20) y en ml/ (ADR-19).
-# ml/ pasa a ser un paquete en T6 (H-26): hasta entonces, mypy da errores de import en ml/.
+# ml/ es un paquete (H-26): se importa como `ml.<módulo>` (mypy_path incluye la raíz).
 
 [tool.mypy]
 python_version = "3.11"
 files = ["src/furiedit", "ml"]
-mypy_path = ["src"]
+exclude = ["^ml/datos/"]
+mypy_path = ["src", "."]
 warn_redundant_casts = true
 warn_unused_ignores = true
 strict_equality = true
 
-# Estrictos: los módulos de lógica, los presentadores (aún no existen; T6) y ml/.
+# Estrictos: los módulos de lógica y los presentadores (`presenters/`, F3.1; ADR-20).
 [[tool.mypy.overrides]]
 module = [
     "furiedit.conversion",
@@ -97,8 +111,12 @@ module = [
     "furiedit.modelo",
     "furiedit.readings",
     "furiedit.document",
-    "furiedit.presentadores.*",
-    "ml.*",
+    "furiedit.schemas",
+    "furiedit.io_utils",
+    "furiedit.html_utils",
+    "furiedit.log",
+    "furiedit.services.*",
+    "furiedit.presenters.*",
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
@@ -108,6 +126,13 @@ check_untyped_defs = true
 warn_return_any = true
 no_implicit_reexport = true
 
+# ml/: al ser un paquete (Fase 2, H-26) mypy ya resuelve sus imports y lo lee entero por primera vez: da 44
+# avisos en modo normal y 136 en estricto (scripts de entrenamiento sin anotar). No se tocan sin reentrenar y
+# comparar el modelo: se callan hasta anotarlos en una tarea aparte.
+[[tool.mypy.overrides]]
+module = ["ml.*"]
+ignore_errors = true
+
 # Las vistas Qt no se comprueban (ADR-19).
 [[tool.mypy.overrides]]
 module = ["furiedit.ui.*", "furiedit.main"]
@@ -115,5 +140,5 @@ ignore_errors = true
 
 # Librerías sin tipos.
 [[tool.mypy.overrides]]
-module = ["fugashi", "fugashi.*", "unidic_lite", "sklearn", "sklearn.*", "scipy", "scipy.*"]
+module = ["fugashi", "fugashi.*", "unidic_lite", "sklearn", "sklearn.*", "scipy", "scipy.*", "lxml", "lxml.*"]
 ignore_missing_imports = true

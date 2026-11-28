@@ -37,7 +37,7 @@ pytest.importorskip("PySide6.QtWebEngineWidgets")
 pytest.importorskip("PySide6.QtPdf")
 
 from PySide6 import __version__ as PYSIDE  # noqa: E402
-from PySide6.QtCore import QEventLoop, QMarginsF, QPointF, QSizeF, Qt, QTimer, QUrl, qVersion  # noqa: E402
+from PySide6.QtCore import QEventLoop, QMarginsF, QSizeF, Qt, QTimer, QUrl, qVersion  # noqa: E402
 from PySide6.QtGui import QPageLayout, QPageSize  # noqa: E402
 from PySide6.QtPdf import QPdfDocument  # noqa: E402
 from PySide6.QtWebEngineWidgets import QWebEngineView  # noqa: E402

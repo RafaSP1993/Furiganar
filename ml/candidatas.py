@@ -33,27 +33,24 @@ Escribe en ml/datos/ (no se versiona):
 Los textos de control y la noticia (tests/datos/) solo se usan para medir la cobertura: nunca entran
 en el léxico ni en los ejemplos (son las capas 4 y 5 del banco de pruebas).
 
-Uso (desde la raíz del repositorio):  python ml/candidatas.py
+Uso (desde la raíz del repositorio):  python -m ml.candidatas
 """
 import gzip
+import importlib.util
 import io
 import itertools
 import json
 import random
 import re
-import sys
 import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from furiedit.modelo import canonico  # noqa: F401  (ADR-14; una sola fuente con la app, 6i.1)
+from ml.dataset import ejemplos as ejemplos_tanaka
+
 ML = Path(__file__).resolve().parent
 RAIZ = ML.parent
-for _p in (str(ML), str(RAIZ / "src")):
-    if _p not in sys.path:
-        sys.path.append(_p)
-
-from dataset import ejemplos as ejemplos_tanaka  # noqa: E402
-from furiedit.modelo import canonico  # noqa: E402,F401  (ADR-14; una sola fuente con la app, 6i.1)
 
 DATOS = ML / "datos"
 AOZORA = DATOS / "aozora_dataset.zip"
@@ -358,11 +355,19 @@ def leer_ejemplos(ruta: Path = EJEMPLOS):
 
 # ---------------------------------------------------------------- textos reales (cobertura)
 
+def _modulo_de_tests(nombre: str):
+    """Un módulo de tests/ (que no es un paquete) cargado por su ruta, sin tocar sys.path (H-26)."""
+    spec = importlib.util.spec_from_file_location(f"_tests_{nombre}", RAIZ / "tests" / f"{nombre}.py")
+    if spec is None or spec.loader is None:
+        raise ImportError(f"No se encuentra tests/{nombre}.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def leer_textos(ruta: Path) -> dict:
     """{clave: [Parrafo]} de un archivo con la notación de los textos de control (tests/)."""
-    if str(RAIZ / "tests") not in sys.path:
-        sys.path.append(str(RAIZ / "tests"))
-    from test_conjunto_de_control import leer_parrafo
+    leer_parrafo = _modulo_de_tests("test_conjunto_de_control").leer_parrafo
 
     out, clave = {}, None
     for linea in Path(ruta).read_text(encoding="utf-8").splitlines():

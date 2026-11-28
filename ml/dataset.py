@@ -3,7 +3,8 @@
 Corpus: ml/datos/examples.utf.gz (Tanaka/Tatoeba, CC BY), descargado de
 http://ftp.edrdg.org/pub/Nihongo/examples.utf.gz
 """
-import gzip, re
+import gzip
+import re
 from pathlib import Path
 
 KANJI = re.compile(r"[㐀-鿿々]")

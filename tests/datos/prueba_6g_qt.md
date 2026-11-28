@@ -1,15 +1,15 @@
-# Fase 6g en la app (2026-11-19 23:52)
+# Fase 6g en la app (2026-11-28 01:47)
 
 - OK: Archivo: Abrir reciente (submenú) e Importar texto… — ['Nuevo', 'Abrir…', 'Abrir reciente', 'Importar texto…', '', 'Guardar', 'Guardar como…', '', 'Exportar']
 - OK: Insertar empieza por Salto de página (Ctrl+Intro) — Salto de página	Ctrl+Intro
 - OK: Formato → Tamaño del furigana: 40 a 60 % — ['40 %', '45 %', '50 % (normal)', '55 %', '60 %']
-- OK: Ver: Mostrar marcas de formato y Panel de navegación — ['Tema', '', 'Acercar', 'Alejar', 'Zoom normal', '', 'Texto vertical', '', 'Modo concentración', 'Mostrar marcas de formato\tCtrl+Mayús+8', '', 'Panel de navegación', 'Análisis gramatical', 'Estadísticas…']
-- OK: abrir 12 documentos: quedan los 10 últimos, el último primero — ['C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_awtuoeto\\doc11.html', 'C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_awtuoeto\\doc10.html', 'C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_awtuoeto\\doc9.html']
+- OK: Ver: Mostrar marcas de formato y Panel de navegación — ['Tema', '', 'Acercar', 'Alejar', 'Zoom normal', '', 'Texto vertical', 'Modo página', '', 'Modo concentración', 'Mostrar marcas de formato\tCtrl+Mayús+8', '', 'Panel de navegación', 'Análisis gramatical', 'Estadísticas…']
+- OK: abrir 12 documentos: quedan los 10 últimos, el último primero — ['C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_74ujw2fs\\doc11.html', 'C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_74ujw2fs\\doc10.html', 'C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_74ujw2fs\\doc9.html']
 - OK: volver a abrir uno lo sube (sin repetirlo)
 - OK: guardar también lo pone el primero
 - OK: el submenú: diez documentos y «Vaciar la lista» — ['&1  guardado.html', '&2  doc5.html']
-- OK: pulsar uno lo abre — C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_awtuoeto\guardado.html
-- OK: uno que ya no existe se quita de la lista (con aviso) — ['C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_awtuoeto\\doc5.html\n\nNo existe o se ha movido: se quita de la lista.']
+- OK: pulsar uno lo abre — C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_74ujw2fs\guardado.html
+- OK: uno que ya no existe se quita de la lista (con aviso) — ['C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_74ujw2fs\\doc5.html\n\nNo existe o se ha movido: se quita de la lista.']
 - OK: con un solo documento en QSettings
 - OK: UTF-8: un párrafo por línea — <div>日本語の文。</div><div><br></div><div>二段落目</div>
 - OK: dice la codificación — Importado «utf8.txt» (UTF-8). Para ponerle lecturas: Furigana → Añadir furigana.
@@ -21,13 +21,13 @@
 - OK: la ventana tiene su candado (QLockFile)
 - OK: cada 60 s
 - OK: al guardar se borra
-- OK: la copia sabe de qué archivo es — C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_awtuoeto\con_nombre.html
-- OK: una segunda ventana ofrece la copia del cierre brusco — ['FuriEdit no se cerró bien la última vez. Hay una copia de «perdido.html» del 19/11/2026 a las 23:52 con cambios que no se llegaron a guardar.']
-- OK: y la recupera: texto, datos, nombre y sin guardar — <div><ruby>今日<rt>きょう</rt></ruby>recuperado</div> C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_awtuoeto\perdido.html True
+- OK: la copia sabe de qué archivo es — C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_74ujw2fs\con_nombre.html
+- OK: una segunda ventana ofrece la copia del cierre brusco — ['FuriEdit no se cerró bien la última vez. Hay una copia de «perdido.html» del 28/11/2026 a las 01:47 con cambios que no se llegaron a guardar.']
+- OK: y la recupera: texto, datos, nombre y sin guardar — <div><ruby>今日<rt>きょう</rt></ruby>recuperado</div> C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_74ujw2fs\perdido.html True
 - OK: la copia vieja pasa a ser de la ventana nueva
 - OK: la de la primera ventana (abierta) no se ha tocado
 - OK: al cerrar bien, la copia y el candado se borran
-- OK: Descartar la borra — ['FuriEdit no se cerró bien la última vez. Hay una copia de «Sin título» del 19/11/2026 a las 23:52 con cambios que no se llegaron a guardar.']
+- OK: Descartar la borra — ['FuriEdit no se cerró bien la última vez. Hay una copia de «Sin título» del 28/11/2026 a las 01:47 con cambios que no se llegaron a guardar.']
 - OK: Nuevo (o Abrir) descarta también la copia del documento de antes
   - Carpeta de verdad (no se ha tocado): C:\Users\RSP93\AppData\Roaming\python\recuperacion
 - OK: Ver → Mostrar marcas de formato: un ¶ por línea — 4

@@ -16,7 +16,9 @@ Dos usos:
 
 Solo se usa la biblioteca estándar (unicodedata).
 """
+
 import unicodedata
+from collections.abc import Callable, Iterable, Iterator
 
 TIPOS = ("hiragana", "katakana", "completo", "medio")
 
@@ -52,6 +54,7 @@ for _cp in range(0x30A1, 0x30FB):
 
 # ---------- tipo de carácter ----------
 
+
 def a_katakana(texto: str) -> str:
     """ひらがな -> カタカナ (de ancho completo). Lo demás no cambia."""
     out = []
@@ -68,6 +71,12 @@ def a_hiragana(texto: str) -> str:
 
     No se tocan ヵ y ヶ (casi siempre son contadores: 一ヶ月, y ゕ ゖ apenas
     existen en las fuentes), ni ヷ..ヺ, que no tienen hiragana, ni ー.
+
+    Hay otras dos funciones parecidas, a propósito distintas (H-29; no se
+    unifican porque cambiaría lecturas): `readings.kata_to_hira` (lecturas de
+    MeCab) solo pasa la katakana de ancho completo ァ..ヶ, con ヵ ヶ incluidas, y
+    no toca ヽヾ ni el medio ancho; `ml.candidatas.a_hiragana` hace lo mismo que
+    `kata_to_hira` y además quita los espacios.
     """
     out = []
     for c in _kata_medio_a_completo(texto):
@@ -136,7 +145,8 @@ def _kata_medio_a_completo(texto: str, con_puntuacion: bool = False) -> str:
     """Pasa a ancho completo los tramos de katakana de medio ancho (y, si se
     pide, la puntuación de medio ancho), juntando las sonoras: NFKC de
     «ｶﾞ» es «ガ». Una ﾞ o ﾟ suelta (sin letra delante) queda como ゛ o ゜."""
-    out, tramo = [], []
+    out: list[str] = []
+    tramo: list[str] = []
 
     def cerrar() -> None:
         if tramo:
@@ -158,15 +168,14 @@ def _kata_medio_a_completo(texto: str, con_puntuacion: bool = False) -> str:
 
 # ---------- normalización para buscar ----------
 
+
 def _ancho_letra(c: str) -> str:
     """Una letra sin el ancho: ＡＢＣ -> ABC, ｶ -> カ, 　 -> espacio, y las
     sonoras partidas en letra + marca combinable (ガ -> カ + ゙), que es lo que
     da ｶﾞ letra a letra. Así ガ, ｶﾞ y ガ (ya partida) se encuentran igual."""
     if "＀" <= c <= "￯" or c == ESPACIO_COMPLETO:
         c = unicodedata.normalize("NFKC", c)
-    return "".join(
-        unicodedata.normalize("NFD", x) if "぀" <= x <= "ヿ" else x for x in c
-    )
+    return "".join(unicodedata.normalize("NFD", x) if "぀" <= x <= "ヿ" else x for x in c)
 
 
 def _kana_letra(c: str) -> str:
@@ -176,11 +185,11 @@ def _kana_letra(c: str) -> str:
     return c
 
 
-def _rango(ini: int, fin: int):
+def _rango(ini: int, fin: int) -> Iterator[str]:
     return (chr(cp) for cp in range(ini, fin + 1))
 
 
-def _tabla(funcion, letras) -> dict[str, str]:
+def _tabla(funcion: Callable[[str], str], letras: Iterable[str]) -> dict[str, str]:
     return {c: funcion(c) for c in letras if funcion(c) != c}
 
 

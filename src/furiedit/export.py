@@ -2,89 +2,69 @@
 
 (La exportación a PDF la hace Chromium desde la ventana: ver main_window.py.)
 """
-from html.parser import HTMLParser
-from pathlib import Path
+
+from __future__ import annotations
+
+from typing import Any
 
 from . import document
+from .html_utils import HtmlElement, es_elemento, etiqueta, parsear_fragmento
+from .io_utils import atomic_write_text
 
 
-def export_html(path: str, editor_html: str, datos: dict | None = None) -> None:
-    """Copia independiente del documento (mismo formato que Guardar).
-
-    `datos` son los del documento (resaltados): viajan en el archivo para que
-    se vea igual abriéndolo en cualquier navegador.
-    """
+def export_html(path: str, editor_html: str, datos: dict[str, Any] | None = None) -> None:
+    """Copia independiente del documento (mismo formato que Guardar)."""
     document.save(path, editor_html, datos)
 
 
-def export_text(path: str, editor_html: str, datos: dict | None = None) -> None:
+def export_text(path: str, editor_html: str, datos: dict[str, Any] | None = None) -> None:
     """Texto plano: `datos` no se usa (está para que todos exporten igual)."""
-    # write_text usa los saltos de línea del sistema (\r\n en Windows).
-    Path(path).write_text(to_text(editor_html), encoding="utf-8")
+    atomic_write_text(path, to_text(editor_html), encoding="utf-8")
 
 
-def _es_salto(attrs) -> bool:
+def _es_salto(el: HtmlElement) -> bool:
     """¿Es el <div class="salto"> del salto de página (Fase 6g)?"""
-    clases = dict(attrs).get("class") or ""
+    clases = el.get("class") or ""
     return "salto" in clases.split()
 
 
-class _Texto(HTMLParser):
-    """Recorre el HTML del editor quedándose con el texto, sin las lecturas.
-
-    El salto de página (<div class="salto">) no es texto: no da ninguna línea,
-    ni vacía (así no cuenta en el recuento, en las estadísticas ni en el texto
-    plano)."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.partes: list[str] = []
-        self.oculto = 0  # >0 mientras se está dentro de <rt> o <rp>
-        self.bloques: list[bool] = []  # un elemento por <div>/<p> abierto: ¿es un salto?
-
-    def _salto(self) -> None:
-        if self.partes and not self.partes[-1].endswith("\n"):
-            self.partes.append("\n")
-
-    def _en_salto(self) -> bool:
-        return any(self.bloques)
-
-    def handle_starttag(self, tag, attrs) -> None:
-        if tag in ("div", "p"):
-            # El salto corta la línea como cualquier párrafo, pero sin añadir
-            # una vacía (_salto no pone dos seguidos) y sin nada dentro.
-            self._salto()
-            self.bloques.append(tag == "div" and _es_salto(attrs))
-        elif self._en_salto():
-            return
-        elif tag in ("rt", "rp"):
-            self.oculto += 1
-        elif tag == "br":
-            self.partes.append("\n")
-
-    def handle_startendtag(self, tag, attrs) -> None:
-        # <div class="salto"/> (no lo escribe el editor, pero no cuesta nada).
-        if tag in ("div", "p"):
-            return
-        self.handle_starttag(tag, attrs)
-
-    def handle_endtag(self, tag) -> None:
-        if tag in ("div", "p"):
-            if self.bloques:
-                self.bloques.pop()
-            self._salto()
-        elif self._en_salto():
-            return
-        elif tag in ("rt", "rp"):
-            self.oculto = max(0, self.oculto - 1)
-
-    def handle_data(self, data) -> None:
-        if not self.oculto and not self._en_salto():
-            self.partes.append(data)
+def _salto(partes: list[str]) -> None:
+    if partes and not partes[-1].endswith("\n"):
+        partes.append("\n")
 
 
-ANCLA = "\u200b"  # la del editor: nunca debería llegar aquí, pero no cuenta
-# 原稿用紙 de 400字詰め: 20 casillas por línea y 20 líneas por hoja.
+def _recorrer_texto(el: HtmlElement, partes: list[str], oculto: bool = False, en_salto: bool = False) -> None:
+    """Texto de `el` (sin su tail), sin las lecturas. Las mismas reglas que el HTMLParser de antes de la Fase 2:
+
+    - <div> y <p> cortan la línea al abrirse y al cerrarse (también dentro de <rt> o de un salto);
+    - el salto de página (<div class="salto">) no es texto: no da ninguna línea, ni vacía;
+    - el texto de <rt> y <rp> no cuenta, pero un <br> dentro sí corta la línea;
+    - los comentarios no son texto.
+    """
+    if not es_elemento(el):
+        return
+    tag = etiqueta(el)
+    if tag in ("div", "p"):
+        _salto(partes)
+        en_salto = en_salto or (tag == "div" and _es_salto(el))
+    elif en_salto:
+        pass  # dentro de un salto solo cuentan los bloques
+    elif tag in ("rt", "rp"):
+        oculto = True
+    elif tag == "br":
+        partes.append("\n")
+    visible = not oculto and not en_salto
+    if el.text and visible:
+        partes.append(el.text)
+    for hijo in el:
+        _recorrer_texto(hijo, partes, oculto, en_salto)
+        if hijo.tail and visible:
+            partes.append(hijo.tail)
+    if tag in ("div", "p"):
+        _salto(partes)
+
+
+ANCLA = "\u200b"
 CASILLAS_400, LINEAS_400 = 20, 20
 
 
@@ -93,21 +73,11 @@ def contar_caracteres(editor_html: str) -> int:
     return sum(1 for c in to_text(editor_html) if not c.isspace() and c != ANCLA)
 
 
-def estadisticas(editor_html: str) -> dict:
-    """Recuento del documento o de una selección (Fase 6f).
-
-    - caracteres: 文字数, sin lecturas, espacios ni saltos (como la barra de estado).
-    - caracteres_con_espacios: lo mismo contando los espacios (también 　).
-    - parrafos: líneas con algo de texto (las vacías no cuentan, como en Word).
-    - lineas_400 y paginas_400: lo que ocuparía en 原稿用紙 de 400字詰め. Cada
-      párrafo empieza en una línea nueva y ocupa las líneas de 20 casillas que
-      necesite; una línea vacía ocupa una. Es el cálculo simple: un carácter
-      por casilla (también las cifras y letras de medio ancho) y sin las reglas
-      de puntuación del manuscrito (ぶら下げ).
-    """
+def estadisticas(editor_html: str) -> dict[str, int]:
+    """Recuento del documento o de una selección (Fase 6f)."""
     lineas = to_text(editor_html).replace(ANCLA, "").split("\n")
     if lineas and lineas[-1] == "":
-        lineas.pop()  # to_text acaba en salto de línea
+        lineas.pop()
     con_espacios = sum(len(linea) for linea in lineas)
     filas = sum(max(1, -(-len(linea) // CASILLAS_400)) for linea in lineas)
     return {
@@ -121,8 +91,13 @@ def estadisticas(editor_html: str) -> dict:
 
 def to_text(editor_html: str) -> str:
     """HTML del editor -> texto plano: sin furigana, un salto por línea."""
-    lector = _Texto()
-    lector.feed(editor_html)
-    lector.close()
-    texto = "".join(lector.partes).rstrip("\n")
+    if not editor_html:
+        return ""
+    cuerpo = parsear_fragmento(editor_html)
+    partes: list[str] = [cuerpo.text] if cuerpo.text else []
+    for nodo in cuerpo:
+        _recorrer_texto(nodo, partes)
+        if nodo.tail:
+            partes.append(nodo.tail)
+    texto = "".join(partes).rstrip("\n")
     return texto + "\n" if texto else ""

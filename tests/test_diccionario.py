@@ -16,6 +16,6 @@ def test_cargar_sin_archivo_o_dañado(tmp_path):
 
 
 def test_activar(monkeypatch):
-    monkeypatch.setattr(readings, "personal", {})
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings.PersonalDictionaryService())
     diccionario.activar({"田中": "タナカ"})
-    assert readings.personal == {"田中": "たなか"}
+    assert readings.diccionario_personal().entradas == {"田中": "たなか"}

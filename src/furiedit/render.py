@@ -1,12 +1,22 @@
 """Segmentos -> HTML con <ruby>, y furigana sobre un fragmento HTML del editor. No importa Qt."""
 import re
 import unicodedata
-from html import escape, unescape
-from typing import Callable
+from collections.abc import Callable
+from html import escape
 
+from .html_utils import (
+    HtmlElement,
+    es_elemento,
+    etiqueta,
+    etiquetas_bien_escritas,
+    html_nodo,
+    nuevo_elemento,
+    parsear_fragmento,
+)
+from .log import get_logger
 from .readings import Segment, add_furigana, kata_to_hira, tiene_kanji, trozos_kanji
 
-_ETIQUETA = re.compile(r"(<[^>]*>)")
+logger = get_logger(__name__)
 
 
 def to_html(segments: list[Segment]) -> str:
@@ -68,10 +78,10 @@ def alinear_kana(texto: str, kana: str) -> list[Segment] | None:
 
     corto = re.fullmatch(patron("(.+?)"), kana)
     largo = re.fullmatch(patron("(.+)"), kana)
-    if not corto or corto.groups() != largo.groups():
+    if not corto or not largo or corto.groups() != largo.groups():
         return None
     segmentos = []
-    for t, g in zip(trozos, corto.groups()):
+    for t, g in zip(trozos, corto.groups(), strict=True):
         if not tiene_kanji(t):
             segmentos.append(Segment(t))
         elif _SOLO_KANA.fullmatch(g):
@@ -97,11 +107,45 @@ def furigana_ime(
     alineado = alinear_kana(texto, kana) if kana else None
     if alineado:
         lectura = "".join(_normal(s.ruby or s.text) for s in segmentos)
-        if not lectura.startswith(_normal(kana)):  # ni igual ni predicción
+        if kana and not lectura.startswith(_normal(kana)):  # ni igual ni predicción
             segmentos = alineado
     if not any(s.ruby for s in segmentos):
         return None
     return to_html(segmentos)
+
+
+def _texto_furiganizado(texto: str, analyze: Callable[[str], list[Segment]]) -> str:
+    if not tiene_kanji(texto):
+        return escape(texto, quote=False)
+    return to_html(analyze(texto))
+
+
+def _furiganizar_hijos(elem: HtmlElement, analyze: Callable[[str], list[Segment]]) -> str:
+    """El interior de `elem` con <ruby> en el texto que no está ya dentro de un <ruby>."""
+    partes = [_texto_furiganizado(elem.text, analyze) if elem.text else ""]
+    for hijo in elem:
+        partes.append(_furiganizar_elemento(hijo, analyze))
+        if hijo.tail:
+            partes.append(_texto_furiganizado(hijo.tail, analyze))
+    return "".join(partes)
+
+
+def _furiganizar_elemento(elem: HtmlElement, analyze: Callable[[str], list[Segment]]) -> str:
+    """Serializa `elem` (sin su tail) añadiendo <ruby> al texto fuera de <ruby>.
+
+    Un <ruby>, un <script>, un <style> y los comentarios se copian tal cual. En los demás, la etiqueta de
+    apertura se saca de un clon vacío (mismos atributos) y el interior se furiganiza; las vacías (<br>) no
+    llevan cierre.
+    """
+    if not es_elemento(elem) or etiqueta(elem) in ("ruby", "script", "style"):
+        return html_nodo(elem)
+    clon = nuevo_elemento(elem.tag, dict(elem.attrib))
+    vacio = html_nodo(clon)
+    interior = _furiganizar_hijos(elem, analyze)
+    cierre = f"</{elem.tag}>"
+    if vacio.endswith(cierre):
+        return vacio[: -len(cierre)] + interior + cierre
+    return vacio + interior
 
 
 def furiganize_html(
@@ -109,22 +153,21 @@ def furiganize_html(
 ) -> str:
     """Añade furigana al texto de un fragmento HTML del editor.
 
-    - Las etiquetas (<div>, <br>, ...) se conservan tal cual.
+    - Las etiquetas (<div>, <br>, ...) se conservan (lxml puede cambiar la forma, no el DOM: comillas
+      de los atributos, entidades como &nbsp; escritas como carácter).
     - El texto que ya está dentro de un <ruby> no se toca (no se duplica).
+    - Si el fragmento no es HTML válido (una etiqueta mal escrita, como «a<b&c»), se devuelve tal cual. Se
+      comprueba antes de leerlo, con `etiquetas_bien_escritas`: lo que lxml hace con ese HTML cambia con la
+      versión de libxml2 (en su 2.11 lo corta, en otras versiones da error).
+    - Si lxml no puede escribir el HTML aun así, también se devuelve tal cual.
     """
-    out = []
-    dentro_ruby = 0
-    for trozo in _ETIQUETA.split(html):
-        if not trozo:
-            continue
-        if trozo.startswith("<"):
-            nombre = trozo.strip("</> ").split()[0].lower() if trozo.strip("</> ") else ""
-            if nombre == "ruby":
-                dentro_ruby += -1 if trozo.startswith("</") else 1
-                dentro_ruby = max(dentro_ruby, 0)
-            out.append(trozo)
-        elif dentro_ruby or not tiene_kanji(unescape(trozo)):
-            out.append(trozo)
-        else:
-            out.append(to_html(analyze(unescape(trozo))))
-    return "".join(out)
+    if not html:
+        return ""
+    if not etiquetas_bien_escritas(html):
+        logger.warning("No se pudo poner furigana a un fragmento HTML con etiquetas mal escritas.")
+        return html
+    try:
+        return _furiganizar_hijos(parsear_fragmento(html), analyze)
+    except ValueError as err:
+        logger.warning("No se pudo poner furigana a un fragmento HTML: %s", err)
+        return html

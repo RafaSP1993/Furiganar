@@ -16,16 +16,15 @@ Uso:  pytest tests/test_lexico_de_candidatas.py -v
 """
 import gzip
 import re
-import sys
 import zipfile
 from collections import Counter
 from pathlib import Path
 
 import pytest
 
+from ml import candidatas as cand
+
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.append(str(RAIZ / "ml"))
-import candidatas as cand  # noqa: E402
 
 DATOS = Path(__file__).parent / "datos"
 PROPIOS = DATOS / "textos_control_propios.md"
@@ -70,7 +69,7 @@ def a_aozora(textos: dict, ruta: Path) -> Path:
     for ps in textos.values():
         for p in ps:
             n += 1
-            lineas += [f"行番号: {n}\t\t", f"{p.texto}\t\t[入力文]", f"\t(lectura entera)\t[入力 読み]"]
+            lineas += [f"行番号: {n}\t\t", f"{p.texto}\t\t[入力文]", "\t(lectura entera)\t[入力 読み]"]
             for texto, lectura, anotada in _fichas(p):
                 if anotada and lectura:
                     lineas.append(f"{texto}\t{hablada(lectura)}\t漢字")

@@ -204,7 +204,7 @@ def test_ninguna_lectura_falla_salvo_los_defectos_conocidos(monkeypatch):
     pytest.importorskip("fugashi")
     from furiedit import readings
 
-    monkeypatch.setattr(readings, "personal", {})  # el diccionario del usuario no cuenta
+    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings.PersonalDictionaryService())  # el diccionario del usuario no cuenta
     conocidos = defectos()
     vistos: set = set()
     resumen, nuevos, arreglados, modelo, espacios, detalle = [], [], [], [], [], []

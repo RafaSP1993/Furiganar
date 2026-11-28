@@ -1,9 +1,9 @@
-# Fase 6f en la app (2026-11-19 15:46)
+# Fase 6f en la app (2026-11-28 01:47)
 
 - OK: menú Insertar entre Furigana y Formato — ['Archivo', 'Editar', 'Furigana', 'Insertar', 'Formato', 'Ver', 'Ayuda']
 - OK: Formato → Tipo de carácter con cuatro opciones — ['Hiragana (ひらがな)', 'Katakana (カタカナ)', 'Ancho completo (全角)', 'Medio ancho (半角)']
 - OK: Formato → Cifras en horizontal (縦中横), marcable
-- OK: Insertar: símbolos, números en círculo (20) y flechas — ['「」    Comillas (かぎかっこ)', '『』    Comillas dobles (二重かぎかっこ)', '（）    Paréntesis (丸かっこ)', '【】    Corchetes (隅付きかっこ)', '〔〕    Corchetes de concha (亀甲かっこ)', '', '〜    Raya ondulada (波ダッシュ)', '…    Puntos suspensivos (三点リーダー)', '……    Puntos suspensivos dobles (……)', '・    Punto medio (中黒)', '※    Nota (米印)', '〇    Cero (漢数字のゼロ)', '々    Repetición de kanji (踊り字)', '〃    Ídem (同じく記号)', '〒    Código postal (郵便記号)', '', 'Números en círculo', 'Flechas y figuras']
+- OK: Insertar: símbolos, números en círculo (20) y flechas — ['Salto de página\tCtrl+Intro', '', '「」    Comillas (かぎかっこ)', '『』    Comillas dobles (二重かぎかっこ)', '（）    Paréntesis (丸かっこ)', '【】    Corchetes (隅付きかっこ)', '〔〕    Corchetes de concha (亀甲かっこ)', '', '〜    Raya ondulada (波ダッシュ)', '…    Puntos suspensivos (三点リーダー)', '……    Puntos suspensivos dobles (……)', '・    Punto medio (中黒)', '※    Nota (米印)', '〇    Cero (漢数字のゼロ)', '々    Repetición de kanji (踊り字)', '〃    Ídem (同じく記号)', '〒    Código postal (郵便記号)', '', 'Números en círculo', 'Flechas y figuras']
 - OK: Ver → Estadísticas
 - OK: la barra de búsqueda tiene las dos casillas — ['Ignorar 全角/半角', 'Ignorar ひらがな/カタカナ']
 - OK: Formato → Tipo de carácter → Ancho completo (tres párrafos, furigana, negrita) — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>のテスト</div><div>ガイコクゴと<b>パン</b></div><div>ＡＢＣ</div>
@@ -18,8 +18,8 @@
 - OK: el editor usa line-break: strict
 - OK: horizontal: ninguna línea empieza por kana pequeña, ー o puntuación (20 líneas) — []
 - OK: horizontal: sin strict sí pasaría (la prueba mide algo) — ['ー', 'っ', 'っ', 'ー']
-- OK: vertical: ninguna línea empieza por kana pequeña, ー o puntuación (34 líneas) — []
-- OK: vertical: sin strict sí pasaría (la prueba mide algo) — ['っ', 'ー', 'っ', 'ー', 'ょ', 'っ']
+- OK: vertical: ninguna línea empieza por kana pequeña, ー o puntuación (35 líneas) — []
+- OK: vertical: sin strict sí pasaría (la prueba mide algo) — ['ー', 'ー', 'ー', 'ー', 'ー', 'ー']
 - OK: PDF prueba_6f_horizontal.pdf — 43434 bytes
 - OK: PDF prueba_6f_vertical.pdf — 44325 bytes
 - OK: la barra de estado da el recuento de la selección y el del documento — 6 de 10 caracteres
