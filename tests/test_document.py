@@ -85,6 +85,15 @@ def test_datos_estropeados(tmp_path):
     assert datos == DATOS_POR_DEFECTO
 
 
+def test_normalizar_es_idempotente_y_no_admite_un_salto_de_linea_final():
+    """Cortar la fuente en 64 no deja un espacio al final (normalizar dos veces da lo mismo) y un id o un color
+    con un salto de línea al final no valen (RF-16)."""
+    una = normalizar({"estilos": [{"id": "x", "fuente": "a" * 63 + " b"}]})
+    assert normalizar(una) == una
+    sucios = normalizar({"resaltados": [{"id": "r9\n", "color": "#fff"}, {"id": "r8", "color": "#fff\n"}]})
+    assert [r["id"] for r in sucios["resaltados"]] == ["r1", "r2", "r3", "r4"]  # los dos se descartan
+
+
 def test_el_json_no_cierra_el_script(tmp_path):
     """Un nombre con «</script>» no puede partir la etiqueta del <head>."""
     datos = {"resaltados": [{"id": "r1", "nombre": "</script><b>ja</b>", "color": "#ffe9a8"}]}

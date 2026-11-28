@@ -1,7 +1,16 @@
-# Fase 6h en la app (2026-11-28 03:33)
+# Fase 6h en la app (2026-11-28 18:18)
 
 - Qt 6.12.0, PySide6 6.12.0, Chromium 140.0.7339.225
 
+- OK: Ver → Modo página, marcable, con Ctrl+Alt+P — Ctrl+Alt+P
+- OK: botón de la barra de estado: «Continuo» — Continuo
+- OK: pulsar el botón pone el modo página: «Página», hojas en el editor — {'activo': True, 'paginas': 8, 'ms': 26.399999976158142, 'actual': 4}
+- OK: se recuerda en QSettings (vista/pagina)
+- OK: cambiar de modo no marca el documento como cambiado
+- OK: volver a continuo: el documento es el mismo, sin hojas ni reglas
+- OK: en vertical: menú y botón desactivados, el editor se ve continuo — {'activo': False, 'paginas': 0, 'ms': 0, 'actual': 0}
+- OK: en vertical, la pista del botón lo explica — El modo página solo está en horizontal
+- OK: al volver a horizontal: activados y otra vez en modo página — {'activo': True, 'paginas': 8, 'ms': 18.40000009536743, 'actual': 4}
 
 ## Diagnóstico
 
@@ -26,29 +35,20 @@
 | 11 | 34: 電車の窓から…いく。机 | 34: 電車の窓から…いく。机 | 34: 電車の窓から…いく。机 |
 | 12 | 34: の上には、読…会議があ | 34: の上には、読…会議があ | 34: の上には、読…会議があ |
 
-- OK: Ver → Modo página, marcable, con Ctrl+Alt+P — Ctrl+Alt+P
-- OK: botón de la barra de estado: «Continuo» — Continuo
-- OK: pulsar el botón pone el modo página: «Página», hojas en el editor — {'activo': True, 'paginas': 8, 'ms': 23.200000047683716, 'actual': 4}
-- OK: se recuerda en QSettings (vista/pagina)
-- OK: cambiar de modo no marca el documento como cambiado
-- OK: volver a continuo: el documento es el mismo, sin hojas ni reglas
-- OK: en vertical: menú y botón desactivados, el editor se ve continuo — {'activo': False, 'paginas': 0, 'ms': 0, 'actual': 0}
-- OK: en vertical, la pista del botón lo explica — El modo página solo está en horizontal
-- OK: al volver a horizontal: activados y otra vez en modo página — {'activo': True, 'paginas': 8, 'ms': 19.800000071525574, 'actual': 4}
 
 ## Pantalla frente al PDF (printToPdf, A4, 15 mm)
 
 | Texto | Hojas en pantalla | Páginas del PDF | Desvío máximo | Coincide | Cálculo |
 |---|---|---|---|---|---|
-| largo (informativo) | 44 | 44 | 0 | sí | 173 ms |
+| largo (informativo) | 44 | 44 | 0 | sí | 164 ms |
 - OK: largo (informativo): cada línea en la caja de su hoja — 44 hojas, 0 fuera
-| con furigana | 8 | 8 | 0 | sí | 46 ms |
+| con furigana | 8 | 8 | 0 | sí | 47 ms |
 - OK: con furigana: cada línea en la caja de su hoja — 8 hojas, 0 fuera
 | con salto manual | 11 | 11 | 0 | sí | 24 ms |
 - OK: con salto manual: cada línea en la caja de su hoja — 11 hojas, 0 fuera
-| con títulos | 8 | 8 | 0 | sí | 23 ms |
+| con títulos | 8 | 8 | 0 | sí | 18 ms |
 - OK: con títulos: cada línea en la caja de su hoja — 8 hojas, 0 fuera
-| largo con furigana al 60 % | 45 | 45 | 0 | sí | 174 ms |
+| largo con furigana al 60 % | 45 | 45 | 0 | sí | 172 ms |
 - OK: largo con furigana al 60 %: cada línea en la caja de su hoja — 45 hojas, 0 fuera
 
 - OK: las hojas de la pantalla son las páginas del PDF en todos los textos (desvío 0)
@@ -65,20 +65,20 @@
 - OK: Intro en la hoja 2: el cálculo por partes es igual que uno entero y todo cae en su hoja — 44 hojas, 0 líneas fuera
 - OK: deshacer: el cálculo por partes es igual que uno entero y todo cae en su hoja — 44 hojas, 0 líneas fuera
 - OK: escribir sí marca el documento como cambiado (como siempre)
-- (una letra en la hoja 51: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 10 ms, dibujar 1 ms, vista 6 ms, quitar 0 ms, cursor 0 ms, reglas 0 ms, hojas 0 ms)
-- (una línea más en la hoja 50: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 10 ms, dibujar 4 ms, vista 163 ms, quitar 1 ms, cursor 0 ms, reglas 3 ms, hojas 0 ms)
+- (una letra en la hoja 51: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 11 ms, dibujar 1 ms, vista 6 ms, quitar 0 ms, cursor 0 ms, reglas 0 ms, hojas 0 ms)
+- (una línea más en la hoja 50: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 10 ms, dibujar 5 ms, vista 167 ms, quitar 1 ms, cursor 0 ms, reglas 3 ms, hojas 0 ms)
 
 ## Tiempos con 133 hojas
 
-- entrar en modo página: 837 ms
-- recalcular tras una letra en la hoja 51: 17 ms
-- recalcular tras una línea más en la hoja 50: 178 ms
+- entrar en modo página: 784 ms
+- recalcular tras una letra en la hoja 51: 19 ms
+- recalcular tras una línea más en la hoja 50: 182 ms
 - OK: más de 100 hojas — 133
 - OK: RNF-02: recalcular tras una letra: menos de 300 ms
 - OK: RNF-02: recalcular cuando se mueven todas las hojas de detrás: menos de 300 ms
-- escribir: 5.7 ms por tecla en modo página y 5.1 ms en continuo
-- OK: RNF-02: escribir en modo página: menos de 50 ms por tecla — 5.7 ms
-- OK: RNF-02: escribir en modo continuo: menos de 50 ms por tecla — 5.1 ms
+- escribir: 5.6 ms por tecla en modo página y 5.0 ms en continuo
+- OK: RNF-02: escribir en modo página: menos de 50 ms por tecla — 5.6 ms
+- OK: RNF-02: escribir en modo continuo: menos de 50 ms por tecla — 5.0 ms
 - OK: RF-41: Formato → Numeración de páginas…
 - OK: RF-41: en un documento sin numeración el diálogo abre con la casilla marcada, abajo al centro, 1 2 3 — {'activa': True, 'previa': '1   ·   2   ·   …', 'posicion': 'abajo-centro', 'formato': 'arabe', 'inicio': 1}
 - OK: RF-41: Cancelar no cambia nada

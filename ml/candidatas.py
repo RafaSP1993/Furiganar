@@ -66,7 +66,7 @@ MINIMOS = (1, 5, 10, 20)  # ejemplos por lectura que se cuentan en el informe (n
 POR_LECTURA = 20  # ejemplos por lectura en la muestra
 SEMILLA = 0
 
-_KANJI = "㐀-䶿一-鿿々〆ヶ"  # el mismo que tests/test_conjunto_de_control.py
+_KANJI = "㐀-䶿一-鿿々〆ヶ"  # el mismo que tests/banco_comun.py
 ES_KANJI = re.compile(f"[{_KANJI}]")
 TRAMO_KANJI = re.compile(f"[{_KANJI}]+")
 _KANA_DENTRO = re.compile(r"[ぁ-ゖァ-ヴー]+")  # kana dentro de un núcleo (ヵ y ヶ van con los kanji)
@@ -91,7 +91,13 @@ def vocal(c: str) -> str | None:
 
 
 def a_hiragana(s: str) -> str:
-    """Katakana -> hiragana, sin espacios (ー se queda)."""
+    """Katakana -> hiragana, sin espacios (ー se queda).
+
+    Una de tres funciones parecidas, a propósito distintas (H-29; no se unifican): hace lo mismo que
+    `furiedit.readings.kata_to_hira` (solo la katakana de ancho completo ァ..ヶ) y además quita los espacios, de
+    ancho normal y completo, para comparar lecturas de los corpus. `furiedit.conversion.a_hiragana` es la del menú
+    Tipo de carácter: pasa también la katakana de medio ancho y no toca ヵ ヶ.
+    """
     s = "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in s)
     return s.replace(" ", "").replace("　", "")
 
@@ -367,7 +373,7 @@ def _modulo_de_tests(nombre: str):
 
 def leer_textos(ruta: Path) -> dict:
     """{clave: [Parrafo]} de un archivo con la notación de los textos de control (tests/)."""
-    leer_parrafo = _modulo_de_tests("test_conjunto_de_control").leer_parrafo
+    leer_parrafo = _modulo_de_tests("banco_comun").leer_parrafo
 
     out, clave = {}, None
     for linea in Path(ruta).read_text(encoding="utf-8").splitlines():

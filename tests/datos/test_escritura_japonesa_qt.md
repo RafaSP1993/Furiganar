@@ -1,4 +1,4 @@
-# Fase 6f en la app (2026-11-28 03:33)
+# Fase 6f en la app (2026-11-28 18:18)
 
 - OK: menú Insertar entre Furigana y Formato — ['Archivo', 'Editar', 'Furigana', 'Insertar', 'Formato', 'Ver', 'Ayuda']
 - OK: Formato → Tipo de carácter con cuatro opciones — ['Hiragana (ひらがな)', 'Katakana (カタカナ)', 'Ancho completo (全角)', 'Medio ancho (半角)']
