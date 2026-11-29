@@ -14,7 +14,6 @@ El estado que comparten (ruta, cambios sin guardar, datos del documento‚Ä¶) est√
 
 from .analisis import LIMITE_PANELES, AnalysisPresenter
 from .archivo import FILTRO, FILTRO_TEXTO, FilePresenter
-from .avisos import Aviso, parsear_aviso
 from .estado import EstadoDocumento
 from .estilo import EstadoFormato, StylePresenter
 from .principal import LIMITE_ESPERA, ZOOM_MAX, ZOOM_MIN, ZOOM_PASO, MainPresenter
@@ -28,11 +27,9 @@ __all__ = [
     "ZOOM_MIN",
     "ZOOM_PASO",
     "AnalysisPresenter",
-    "Aviso",
     "EstadoDocumento",
     "EstadoFormato",
     "FilePresenter",
     "MainPresenter",
     "StylePresenter",
-    "parsear_aviso",
 ]

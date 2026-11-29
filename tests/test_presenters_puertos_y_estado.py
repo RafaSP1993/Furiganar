@@ -117,12 +117,13 @@ def test_la_ventana_implementa_cada_metodo_de_las_vistas_con_los_mismos_parametr
 NOMBRES_DE_LAS_PRUEBAS_QT = [
     # H-27: lo que los tests de Qt (test_*_qt.py, antes prueba_*_qt.py) usan de la ventana. F3.5 quitó los que ya no
     # usaba nadie (_aviso, _error, _tabla_estadisticas, _actualizar_pagina y, del estado, _cambios y _cambios_copia).
+    # La 6i.3 quitó _on_title_changed: los avisos del editor son señales del puente (ADR-22).
     "_set_content", "_cambiar_tabla", "_contar", "_poner_recuento",
     "change_zoom", "show_statistics", "convert_chars", "set_tcy", "apply_format", "clear_format", "set_text_color",
     "set_spacing", "set_paragraph_style", "insert_page_break", "update_style_from_selection", "borrar_analisis",
     "set_font_selection", "set_size_selection", "highlight", "go_to_page", "add_furigana", "edit_reading",
     "manual_furigana", "remove_furigana", "analizar_gramatica", "actualizar_esquema", "ir_a_titulo",
-    "_on_title_changed", "_update_title", "_marcar_modificado", "_aplicar_datos", "_aplicar_vista",
+    "_update_title", "_marcar_modificado", "_aplicar_datos", "_aplicar_vista",
     "_aplicar_pagina", "_aplicar_zoom", "_aplicar_marcas", "_pedir_formato",
     "_autoguardar", "_write", "_exportar_pdf", "_abrir_ruta", "_importar_ruta", "_lista_recientes",
     # F3.3: los del menú Archivo (ui/actions.py), los de las pruebas de autorrecuperación y el cierre
@@ -160,12 +161,12 @@ def test_la_ventana_no_abre_ya_ni_borra_archivos_por_su_cuenta():
 
 
 def test_la_ventana_no_arma_ya_js_para_lo_que_cubren_los_presentadores():
-    # El JS de formato, furigana, vista y análisis sale de `EditorWeb`: en main_window.py solo quedan los de la
+    # El JS de formato, furigana, vista y análisis sale de `EditorPuente`: en main_window.py solo quedan los de la
     # propia ventana (HTML del documento, exportar, buscar, menú contextual). Si reaparece, algo se saltó el puerto.
     texto = "\n".join(archivo.read_text(encoding="utf-8") for archivo in DE_LA_VENTANA)
     for fragmento in ("formatear(", "pintarAnalisis(", "terminarPedidoFurigana(", "aplicarPendiente(", "olvidarDatos(",
                       "aplicarCSSDatos(", "activarAutoFurigana(", "infoPaginas()", "irAPagina(",
-                      # F3.3: el documento entero va por `EditorWeb` (puerto `EditorDocumento`)
+                      # F3.3: el documento entero va por el adaptador del editor (puerto `EditorDocumento`)
                       "htmlDocumento()", "htmlActual()", "anclarRubies()", "editor.blur()", "editor.focus()"):
         assert fragmento not in texto, fragmento
 

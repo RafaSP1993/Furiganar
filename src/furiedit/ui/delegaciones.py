@@ -3,8 +3,10 @@
 
 Sale de `main_window.py` en F3.4 tal como estaba: mismos nombres y mismos parámetros. `MainWindow` hereda de
 `Delegaciones` y le da lo que usan estas funciones (`_principal`, `_estilo`, `_analisis`, `_archivo`, `_copias`,
-`_estado`, `view` y los controles que crea `actions.py`). En F3.5 se quitaron los que ya no usaba nadie;
-`tests/test_presenters_puertos_y_estado.py` vigila los que usan los tests de Qt.
+`_estado`, `_editor`, `view` y los controles que crea `actions.py`). En F3.5 se quitaron los que ya no usaba nadie;
+`tests/test_presenters_puertos_y_estado.py` vigila los que usan los tests de Qt. En la 6i.3 (ADR-22) se fueron
+`_js`, `_js_json`, `_js_valor` y `_on_title_changed`: los avisos del editor son señales del puente
+(`_conectar_avisos`) y lo que pide la vista va por el adaptador del puente (`_editor`).
 """
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -15,6 +17,7 @@ from . import actions, apariencia, ayuda
 if TYPE_CHECKING:
     from ..presenters import AnalysisPresenter, EstadoDocumento, FilePresenter, MainPresenter, StylePresenter
     from ..services.autorrecuperacion import AutoRecoveryService
+    from .adaptadores import EditorPuente
     from .editor_view import EditorView
 
 
@@ -35,6 +38,7 @@ class Delegaciones:
     _analisis: "AnalysisPresenter"
     _archivo: "FilePresenter"
     _copias: "AutoRecoveryService"
+    _editor: "EditorPuente"
     view: "EditorView"
     tema: str
     find_bar: Any
@@ -72,7 +76,7 @@ class Delegaciones:
         self._analisis.recuento_analisis = valor
 
     @property
-    def _cargado(self) -> bool:  # hasta que carga editor.html no hay funciones JS que llamar
+    def _cargado(self) -> bool:  # hasta que carga editor.html y conecta el puente no hay a quién llamar
         return self.view.cargado
 
     # Vista: tema y concentración (apariencia.py), Ayuda (ayuda.py), buscar, menú contextual y el editor JS.
@@ -94,22 +98,12 @@ class Delegaciones:
 
     def show_find(self, con_reemplazo: bool) -> None:
         """Muestra la barra de búsqueda con el texto seleccionado (si lo hay)."""
-        self._js_json(
-            "textoSeleccion()",
-            lambda info: self.find_bar.mostrar(con_reemplazo, (info or {}).get("texto", "")),
+        self._editor.texto_seleccionado(
+            lambda info: self.find_bar.mostrar(con_reemplazo, (info or {}).get("texto", ""))
         )
 
     def _menu_contextual(self, pos) -> None:
         actions.mostrar_menu_contextual(self, pos)
-
-    def _js(self, codigo: str) -> None:
-        self.view.js(codigo)
-
-    def _js_json(self, expresion: str, callback) -> None:
-        self.view.js_json(expresion, callback)
-
-    def _js_valor(self, codigo: str, callback) -> None:
-        self.view.js_valor(codigo, callback)
 
     # Menús y listas que se rehacen (actions.py).
     def _llenar_combo_estilos(self) -> None:
@@ -125,8 +119,15 @@ class Delegaciones:
         self.poner_recuento(texto_recuento(n, en_seleccion))
 
     # MainPresenter: avisos del editor, título, recuento, vista, página, zoom y furigana.
-    def _on_title_changed(self, title: str) -> None:  # hoy los avisos llegan por el título; en la 6i.3, el puente
-        self._principal.al_cambiar_titulo(title)
+    def _conectar_avisos(self) -> None:
+        """Los avisos del editor, señales del puente (6i.3, ADR-22; antes, en el título), van a `MainPresenter`."""
+        puente, principal = self.view.puente, self._principal
+        puente.documento_cambiado.connect(principal.al_cambiar_documento)
+        puente.furigana_pedido.connect(principal.al_pedir_furigana)
+        puente.lectura_pedida.connect(principal.al_pedir_lectura)
+        puente.seleccion_movida.connect(principal.al_mover_seleccion)
+        puente.paginas_cambiadas.connect(principal.actualizar_pagina)
+        puente.marcas_pedidas.connect(principal.al_pedir_marcas)
 
     def _update_title(self) -> None:
         self._principal.actualizar_titulo()
