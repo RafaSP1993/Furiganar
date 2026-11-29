@@ -9,9 +9,9 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, field_validator, model_validator
 
 # Límites de estilo y furigana.
 INTERLINEADO_MIN, INTERLINEADO_MAX = 1.8, 4.0
@@ -427,3 +427,53 @@ class RecuperacionMeta(BaseModel):
     @classmethod
     def _coercer_ruta(cls, v: Any) -> str:
         return str(v or "")
+
+
+# ---------------------------------------------------------------------------
+# El puente con el editor (6i.3, ADR-22): lo que cruza el QWebChannel
+# ---------------------------------------------------------------------------
+
+# Las funciones del editor (`editor.html`) que Python puede llamar. La misma lista está en `COMANDOS_PUENTE` del
+# editor (`tests/test_puente_editor.py` comprueba que coinciden y que cada una existe).
+ComandoEditor = Literal[
+    # furigana
+    "activarAutoFurigana", "pedirSeleccionFurigana", "terminarPedidoFurigana", "textoPendiente", "aplicarPendiente",
+    "infoRuby", "reemplazarRuby", "textoSeleccion", "reemplazarSeleccion", "quitarFurigana", "mostrarFurigana",
+    "estadoMenu",
+    # el documento entero
+    "htmlDocumento", "htmlActual", "ponerContenido", "quitarFoco", "darFoco",
+    # vista y página
+    "aplicarTema", "aplicarVista", "mostrarMarcas", "ponerZoomVista", "avisoTemporal", "configurarPagina",
+    "modoPagina", "infoPaginas", "irAPagina", "datosEstadisticas", "estadisticasConPaginas", "tablasBusqueda",
+    # formato
+    "formatear", "quitarFormato", "resaltar", "colorear", "aplicarEstilo", "formatoSeleccion", "estadoYUsos",
+    "usosDatos", "formatoParaEstilo", "cifrasEnHorizontal", "textosParaConvertir", "aplicarConversion",
+    "insertarSimbolo", "insertarSalto",
+    # datos del documento
+    "aplicarCSSDatos", "configurarNumeracion", "olvidarDatos",
+    # búsqueda
+    "buscar", "reemplazar", "reemplazarTodo",
+    # análisis y navegación
+    "analisisDisponible", "aplicarCSSAnalisis", "modoAnalisis", "mostrarCategorias", "datosAnalisis",
+    "pintarAnalisis", "borrarAnalisis", "esquema", "irATitulo",
+]
+COMANDOS_EDITOR: tuple[str, ...] = get_args(ComandoEditor)
+
+
+class LlamadaAlEditor(BaseModel):
+    """Python → editor: llamar a `funcion(*args)`. `id` 0: no se espera respuesta."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int = Field(ge=0)
+    funcion: ComandoEditor
+    args: list[JsonValue] = Field(default_factory=list)
+
+
+class RespuestaDelEditor(BaseModel):
+    """Editor → Python: lo que devolvió la llamada `id` (None si la función no existe, falla o no devuelve nada)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int = Field(ge=1)
+    valor: JsonValue = None
