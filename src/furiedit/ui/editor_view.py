@@ -5,6 +5,7 @@ Python habla con el editor solo por el puente (`ui/puente.py`): ya no hay `runJa
 título. La vista está **cargada** (`cargado`, señal `editor_listo`) cuando la página ha terminado de cargar
 (`loadFinished`) y el editor ha conectado con el canal: entonces la ventana le aplica la vista, el tema y los datos.
 """
+import os
 from pathlib import Path
 
 from PySide6.QtCore import QFile, QIODevice, QPoint, QTimer, QUrl, Signal
@@ -18,6 +19,10 @@ from .puente import EditorBridge
 logger = get_logger(__name__)
 
 EDITOR_HTML = Path(__file__).parent / "editor.html"
+# 6i.4 (ADR-24): interruptor temporal hasta T11. Con FURIEDIT_EDITOR=nuevo se carga el build del editor nuevo
+# (frontend/, `npm run build`), para probarlo en Qt mientras el viejo sigue siendo el de la app y el de los tests.
+if os.environ.get("FURIEDIT_EDITOR") == "nuevo":
+    EDITOR_HTML = Path(__file__).parent / "editor_nuevo.html"
 QWEBCHANNEL_JS = "qrc:///qtwebchannel/qwebchannel.js"  # viene con Qt (módulo QtWebChannel)
 # Si el editor no conecta con el canal en este tiempo tras cargar, algo falla: se apunta en el registro.
 VIGIA_MS = 5000

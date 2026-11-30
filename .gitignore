@@ -36,3 +36,6 @@ tests/datos/*.pdf
 tests/datos/banco/informe_*.md
 tests/datos/banco/resultados_*
 tests/datos/pegado_web_*_anotado.md
+
+# Dependencias del editor (6i.4, ADR-24): las instala `npm install` en frontend/
+frontend/node_modules/
