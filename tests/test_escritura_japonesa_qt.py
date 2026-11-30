@@ -61,7 +61,7 @@ JS_INICIOS = """(() => {
     const vertical = getComputedStyle(p).writingMode.startsWith('vertical');
     const out = [];
     let linea = null;
-    for (const n of nodosTexto(p)) {
+    for (const n of (() => { const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, {acceptNode: (t) => t.parentElement.closest('rt') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT}); const a = []; while (w.nextNode()) a.push(w.currentNode); return a; })()) {
         for (let k = 0; k < n.length; k++) {
             const r = document.createRange();
             r.setStart(n, k); r.setEnd(n, k + 1);
@@ -117,7 +117,7 @@ def test_tipo_de_caracter(ventana):
     v.convert_chars("katakana")
     _pausa(300)
     ok &= anota("ひらがな → カタカナ", html(v) == "<div>ヒラガナ</div>", html(v))
-    js(v, "(cursorEnLetra(1), true)")
+    js(v, "(pruebas.ponerCursor(1), true)")
     v.convert_chars("hiragana")
     _pausa(300)
     ok &= anota("sin selección, avisa y no cambia nada",
@@ -206,7 +206,7 @@ def test_estadisticas(ventana):
     ok &= anota("Ver → Estadísticas: documento y selección",
                 "Selección" in texto and "400字詰め" in texto and ">10<" in texto and ">6<" in texto,
                 texto[:200])
-    js(v, "(cursorEnLetra(0), true)")
+    js(v, "(pruebas.ponerCursor(0), true)")
     _pausa(700)
     ok &= anota("sin selección, solo el del documento", v.lbl_recuento.text() == "10 caracteres", v.lbl_recuento.text())
     assert ok, f"ver {SALIDA}"
@@ -216,7 +216,7 @@ def test_busqueda(ventana):
     v = ventana
     doc = '<div class="e-titulo1">ガイコクゴ</div><div>と<b>ｶﾞｲｺｸｺﾞ</b>とがいこくご</div>'
     poner(v, doc)
-    js(v, "(cursorEnLetra(0), true)")
+    js(v, "(pruebas.ponerCursor(0), true)")
     fb = v.find_bar
     fb.mostrar(False)
     fb.buscar.setText("ガイコクゴ")
@@ -247,7 +247,7 @@ def test_busqueda(ventana):
 def test_simbolos(ventana):
     v = ventana
     poner(v, "<div>あい</div>")
-    js(v, "(cursorEnLetra(1), true)")
+    js(v, "(pruebas.ponerCursor(1), true)")
     insertar = menu(v, "Insertar")
     comillas = next(a for a in insertar.actions() if a.text().startswith("「」"))
     comillas.trigger()
@@ -260,7 +260,7 @@ def test_simbolos(ventana):
     ok &= anota("con selección de dos párrafos, la envuelve",
                 html(v) == f"<div>「{R}の題</div><div>本文」</div>", html(v))
     circulos = next(a.menu() for a in insertar.actions() if a.menu() and "círculo" in a.text())
-    js(v, "(cursorEnLetra(0), true)")
+    js(v, "(pruebas.ponerCursor(0), true)")
     circulos.actions()[0].trigger()
     _pausa()
     ok &= anota("Insertar → Números en círculo → ①", html(v).startswith("<div>①"), html(v))

@@ -89,7 +89,7 @@ def test_formatos_nuevos(ventana):
 def test_estilos_y_deshacer(ventana):
     v = ventana
     poner(v, f'<div>{R}の題</div><div>本文</div>')
-    js(v, "(cursorEnLetra(1), true)")
+    js(v, "(pruebas.ponerCursor(1), true)")
     v.set_paragraph_style("titulo1")
     _pausa()
     ok = anota("estilo de párrafo", 'class="e-titulo1"' in html(v), html(v))

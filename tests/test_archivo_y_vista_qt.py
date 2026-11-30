@@ -75,7 +75,7 @@ CARPETA_REC = TEMPORAL / "recuperacion"
 
 
 def en_linea(v, i, al_final=False):
-    js(v, f"(cursorEnBordeDeLinea(lineasDeNodos(editor)[{i}], {'true' if al_final else 'false'}), true)")
+    js(v, f"pruebas.cursorEnLinea({i}, {'true' if al_final else 'false'})")
 
 
 def escribir(v, texto):

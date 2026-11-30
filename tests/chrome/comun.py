@@ -1,7 +1,7 @@
 """Lo que comparten las pruebas de Chrome del editor nuevo (6i.4, H-16): no es un test.
 
 Las pruebas viejas (`tests/prueba_*.py`) copiaban `anota`, `preparar`, `html`, `elegir`… en cada archivo. Aquí
-están una vez, contra el editor nuevo (`src/furiedit/ui/editor_nuevo.html` hasta T11), que expone sus ayudas en
+están una vez, contra el editor nuevo (`src/furiedit/ui/editor.html`, el build de `frontend/` desde la 6i.4 T11), que expone sus ayudas en
 `window.pruebas` con las mismas coordenadas por «letras» (el texto sin las lecturas). Lo del modo página
 (textos, medidas y comparación con el PDF) sigue en `tests/paginas_comun.py`: no se duplica.
 
@@ -24,7 +24,7 @@ RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "src"))
 sys.path.insert(0, str(RAIZ / "tests"))
 
-EDITOR = RAIZ / "src/furiedit/ui/editor_nuevo.html"
+EDITOR = RAIZ / "src/furiedit/ui/editor.html"
 CHROME = "/usr/bin/google-chrome"  # en Windows no existe: se usa el Chrome instalado
 VENTANA: Any = {"width": 1100, "height": 760}
 

@@ -110,7 +110,7 @@ TEMPORAL = pathlib.Path(tempfile.mkdtemp(prefix="furiedit_6h_"))
 def _esperar_paginas(v):
     _pausa(420)
     for _ in range(50):
-        if js(v, "!temporizadorPaginas && !fotogramaPaginas"):
+        if js(v, "!pruebas.paginas.pendiente"):
             return
         _pausa(100)
 
@@ -129,9 +129,9 @@ def calculo(v):
 def textos_pdf(v, nombre):
     """El PDF de la app (A4, 15 mm) sin lecturas: el texto de cada página."""
     ruta = TEMPORAL / nombre
-    js(v, "(editor.classList.add('sin-furigana'), true)")
+    js(v, "(mostrarFurigana(false), true)")
     ok = _esperar(lambda: v._exportar_pdf(ruta), v.view.page().pdfPrintingFinished)[1]
-    js(v, "(editor.classList.remove('sin-furigana'), true)")
+    js(v, "(mostrarFurigana(true), true)")
     assert ok, f"printToPdf falló: {ruta}"
     doc = QPdfDocument()
     doc.load(str(ruta))
@@ -234,7 +234,7 @@ def test_menu_y_boton(ventana):
     antes = js(v, "htmlDocumento()")
     modo_pagina(v, False)
     ok &= anota("volver a continuo: el documento es el mismo, sin hojas ni reglas",
-                js(v, "htmlDocumento()") == antes and js(v, "estiloFranjas.sheet.cssRules.length") == 0
+                js(v, "htmlDocumento()") == antes and js(v, "pruebas.paginas.reglas().length") == 0
                 and not js(v, "infoPaginas()")["activo"] and not v.dirty)
     assert ok
 
@@ -336,20 +336,20 @@ def test_escribir(ventana):
     ok = True
     pasos = [
         ("una letra al principio de la hoja 5", "(() => { const c = resultadoPaginas; const l = c.lineas[c.paginas[4]];"
-         " const r = document.createRange(); r.setStart(l.nodo, l.ini); getSelection().removeAllRanges();"
-         " getSelection().addRange(r); document.execCommand('insertText', false, 'あ'); return true; })()"),
+         " pruebas.cursorEnDom(l.nodo, l.ini);"
+         " document.execCommand('insertText', false, 'あ'); return true; })()"),
         ("una línea más en la hoja 3", "(() => { const c = resultadoPaginas; const l = c.lineas[c.paginas[2] + 2];"
-         " const r = document.createRange(); r.setStart(l.nodo, l.ini); getSelection().removeAllRanges();"
-         " getSelection().addRange(r); document.execCommand('insertText', false, 'か'.repeat(40)); return true; })()"),
+         " pruebas.cursorEnDom(l.nodo, l.ini);"
+         " document.execCommand('insertText', false, 'か'.repeat(40)); return true; })()"),
         ("Intro en la hoja 2", "(() => { const c = resultadoPaginas; const l = c.lineas[c.paginas[1] + 1];"
-         " const r = document.createRange(); r.setStart(l.nodo, l.ini); getSelection().removeAllRanges();"
-         " getSelection().addRange(r); document.execCommand('insertParagraph'); return true; })()"),
-        ("deshacer", "(document.execCommand('undo'), true)"),
+         " pruebas.cursorEnDom(l.nodo, l.ini);"
+         " pruebas.tecla('Enter'); return true; })()"),
+        ("deshacer", "(pruebas.deshacer(), true)"),
     ]
     for nombre, codigo in pasos:
         js(v, codigo)
         _esperar_paginas(v)
-        r = js(v, """(() => { const a = resultadoPaginas.paginas.slice(); invalidarPaginas(); const b = paginar();
+        r = js(v, """(() => { const a = resultadoPaginas.paginas.slice(); pruebas.paginas.invalidarPaginas(); const b = pruebas.paginas.paginar();
             return {igual: a.length === b.paginas.length && a.every((x, i) => x === b.paginas[i]), n: a.length}; })()""")
         vista = js(v, f"({pp.JS_VISTA})()")
         ok &= anota(f"{nombre}: el cálculo por partes es igual que uno entero y todo cae en su hoja",
@@ -374,14 +374,14 @@ def test_tiempos(ventana):
         ("una línea más en la hoja 50", "document.execCommand('insertText', false, 'か'.repeat(40))"),
     ]:
         js(v, "(() => { const c = resultadoPaginas; const l = c.lineas[c.paginas[50]];"
-              " const r = document.createRange(); r.setStart(l.nodo, l.ini); getSelection().removeAllRanges();"
-              f" getSelection().addRange(r); {codigo}; return true; }})()")
-        antes = js(v, "invalidaciones")
+              " pruebas.cursorEnDom(l.nodo, l.ini);"
+              f" {codigo}; return true; }})()")
+        antes = js(v, "pruebas.paginas.invalidaciones")
         _esperar_paginas(v)
         medidas[f"recalcular tras {nombre}"] = calculo(v)["ms"]
         partes = js(v, "Object.assign({}, resultadoPaginas.partes, resultadoPaginas.partesDibujar)")
         INFORME.append(f"- ({nombre}: {js(v, 'resultadoPaginas.medidos')} párrafos medidos, "
-                       f"{js(v, 'invalidaciones') - antes} veces se olvidó todo; por partes: "
+                       f"{js(v, 'pruebas.paginas.invalidaciones') - antes} veces se olvidó todo; por partes: "
                        + ", ".join(f"{k} {ms:.0f} ms" for k, ms in partes.items()) + ")")
     INFORME.append(f"\n## Tiempos con {total['paginas']} hojas\n")
     for k, ms in medidas.items():
@@ -397,8 +397,8 @@ def test_tiempos(ventana):
               " for (let i = 0; i < 40; i++) { document.execCommand('insertText', false, 'あ'); editor.getBoundingClientRect(); }"
               " return (performance.now() - t0) / 40; })()")
     ir = ("(() => { const c = resultadoPaginas; const l = c.lineas[c.paginas[50] + 1];"
-          " const r = document.createRange(); r.setStart(l.nodo, l.ini); getSelection().removeAllRanges();"
-          " getSelection().addRange(r); return true; })()")
+          " pruebas.cursorEnDom(l.nodo, l.ini);"
+          " return true; })()")
     con = []
     for _ in range(3):
         js(v, ir)
@@ -529,9 +529,9 @@ def test_numeros_en_el_pdf(ventana):
         poner(v, pp.textos()[nombre], datos)
         pantalla = js(v, f"({pp.JS_NUMEROS})()")
         ruta = TEMPORAL / f"numeros_{i}.pdf"
-        js(v, "(editor.classList.add('sin-furigana'), true)")  # el furigana de arriba no cae en la franja
+        js(v, "(mostrarFurigana(false), true)")  # el furigana de arriba no cae en la franja
         hecho = _esperar(lambda: v._exportar_pdf(ruta), v.view.page().pdfPrintingFinished)[1]
-        js(v, "(editor.classList.remove('sin-furigana'), true)")
+        js(v, "(mostrarFurigana(true), true)")
         pdf = qt.franjas_pdf(ruta)
         lado = datos["numeracion"]["posicion"].split("-")[0]
         a = [x["texto"].replace(" ", "") for x in pantalla]
@@ -623,13 +623,13 @@ def test_ir_a_pagina(ventana, monkeypatch):
     ok &= anota("RF-42: «Página X de Y» sigue al cursor", v.lbl_pagina.text() == f"Página 12 de {total}",
                 v.lbl_pagina.text())
     # Y al número de hojas («pag:»).
-    js(v, "(() => { for (let i = 0; i < 30; i++) document.execCommand('insertParagraph'); return true; })()")
+    js(v, "(() => { for (let i = 0; i < 30; i++) pruebas.tecla('Enter'); return true; })()")
     _esperar_paginas(v)
     _pausa(300)
     total2 = js(v, "resultadoPaginas.p0.length")
     ok &= anota("RF-42: al cambiar el número de hojas, Y se pone al día", total2 > total
                 and v.lbl_pagina.text().endswith(f" de {total2}"), v.lbl_pagina.text())
-    js(v, "(document.execCommand('undo'), true)")
+    js(v, "(pruebas.deshacer(), true)")
     _esperar_paginas(v)
 
     # Estadísticas: en modo página, las hojas; en continuo, el aviso.

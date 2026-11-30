@@ -7,7 +7,10 @@ import { closeHistory } from "@tiptap/pm/history";
 import { atributosEditor, avisarCambio, ctx, pedir } from "./contexto";
 import * as analisis from "./analisis";
 import * as formato from "./formato";
+import * as busqueda from "./busqueda";
 import * as furigana from "./furigana";
+import * as herramientas from "./herramientas";
+import * as paginas from "./paginas";
 import { pluginPegado } from "./pegado";
 import { insertarSalto } from "./salto";
 import { pluginsTeclas } from "./teclas";
@@ -70,6 +73,7 @@ function aplicarCSSDatos(css: string): void {
   }
   el.textContent = css;
   analisis.pedirMarcas(); // el tamaño de la letra o del furigana mueve los ¶
+  paginas.invalidarPaginas(true); // y las líneas de las hojas (6h)
 }
 const htmlActual = (): string => htmlDe(ctx.view.state.doc);
 const htmlDocumento = (): string => htmlDe(ctx.view.state.doc);
@@ -110,6 +114,14 @@ const comandos: Comandos = {
   aplicarPendiente: furigana.aplicarPendiente, infoRuby: furigana.infoRuby, reemplazarRuby: furigana.reemplazarRuby,
   textoSeleccion: furigana.textoSeleccion, reemplazarSeleccion: furigana.reemplazarSeleccion,
   quitarFurigana: furigana.quitarFurigana, mostrarFurigana: furigana.mostrarFurigana, estadoMenu: furigana.estadoMenu,
+  configurarPagina: paginas.configurarPagina, modoPagina: paginas.modoPagina, infoPaginas: paginas.infoPaginas,
+  irAPagina: paginas.irAPagina, configurarNumeracion: paginas.configurarNumeracion,
+  ponerZoomVista: paginas.ponerZoomVista, datosEstadisticas: paginas.datosEstadisticas,
+  estadisticasConPaginas: paginas.estadisticasConPaginas,
+  tablasBusqueda: busqueda.tablasBusqueda, buscar: busqueda.buscar, reemplazar: busqueda.reemplazar,
+  reemplazarTodo: busqueda.reemplazarTodo, aplicarVista: herramientas.aplicarVista,
+  textosParaConvertir: herramientas.textosParaConvertir, aplicarConversion: herramientas.aplicarConversion,
+  insertarSimbolo: herramientas.insertarSimbolo, esquema: herramientas.esquema, irATitulo: herramientas.irATitulo,
 } as Comandos;
 
 // Las 58 funciones van también en window: las pruebas las llaman directamente, como antes.
@@ -123,6 +135,7 @@ for (const nombre of COMANDOS_PUENTE) {
       return null;
     });
 }
+paginas.iniciarPaginas();
 ctx.puente = iniciarPuente((nombre) => ventana[nombre] as Funcion | undefined);
 ventana.avisosPuente = ctx.puente.avisos;
 instalarPruebas();
