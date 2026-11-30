@@ -6,7 +6,7 @@ Lo de Qt (menús, diálogos) lo prueba `tests/prueba_6e_qt.py` en el PC. El HTML
 marcas van siempre en el mismo orden y los <span> de fuente, tamaño, espaciado y color salen en uno solo
 (`<span style="font-size: 18pt;" data-c="c1">`).
 
-Uso:  python tests/chrome/prueba_formato_colores_y_estilos.py [ruta/editor_nuevo.html]
+Uso:  python tests/chrome/prueba_formato_colores_y_estilos.py [ruta/editor.html]
 Sale con 0 si todo está bien, con 1 si alguna comprobación falla.
 """
 import sys

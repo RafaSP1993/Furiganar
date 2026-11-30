@@ -6,7 +6,7 @@ vez, que el cursor sigue bien, que los atajos funcionan y que el PDF sale igual.
 guarda (htmlDocumento): las marcas van siempre en el mismo orden, de fuera a dentro (mark, span.tcy, b, u, s,
 em.bouten, span[style/data-c], ruby).
 
-Uso:  python tests/chrome/prueba_formato.py [ruta/editor_nuevo.html]
+Uso:  python tests/chrome/prueba_formato.py [ruta/editor.html]
 Sale con 0 si todo está bien, con 1 si alguna comprobación falla.
 """
 import sys

@@ -134,8 +134,7 @@ def _preparar(vista, html, ancho, margen):
     vista.cargar(URL_EDITOR)
     args = json.dumps([html, css_de_datos(DATOS_POR_DEFECTO), pp.css_modo_pagina(ancho, margen)])
     vista.js(f"""(([html, css, modo]) => {{
-        editor.innerHTML = html;
-        anclarRubies();
+        ponerContenido(html);
         aplicarCSSDatos(css);
         aplicarTema("claro");
         const st = document.createElement("style");
@@ -219,7 +218,7 @@ def test_saltos_de_pagina(vistas, tmp_path):
             _preparar(editor, html, ancho, margen)
             calculo = _calcular(editor, nominal)
             calculo_real = _calcular(editor, real)
-            editor.js("editor.classList.add('sin-furigana')")
+            editor.js("mostrarFurigana(false)")
             textos = _textos_pdf(editor.pdf(tmp_path / "natural.pdf", ancho, alto, margen, nombre))
             pdfs[texto] = (html, textos)
             r = pp.comparar(calculo, textos)
@@ -228,7 +227,7 @@ def test_saltos_de_pagina(vistas, tmp_path):
             # Plan de reserva: la página es una copia desechable.
             _preparar(editor, html, ancho, margen)
             _calcular(editor, nominal, forzar=True)
-            editor.js("editor.classList.add('sin-furigana')")
+            editor.js("mostrarFurigana(false)")
             textos_f = _textos_pdf(editor.pdf(tmp_path / "forzado.pdf", ancho, alto, margen, nombre))
             # Se compara con el cálculo hecho antes de forzar (mismo texto, mismo alto).
             r["reserva"] = pp.comparar(calculo, textos_f)

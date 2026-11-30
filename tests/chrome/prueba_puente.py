@@ -1,6 +1,6 @@
 """El editor nuevo carga y tiene el puente (6i.4, T2): las 58 funciones, el puente falso y el documento.
 
-Uso:  python tests/chrome/prueba_puente.py [ruta/editor_nuevo.html]
+Uso:  python tests/chrome/prueba_puente.py [ruta/editor.html]
 Sale con 0 si todo está bien, con 1 si alguna comprobación falla.
 """
 import sys

@@ -6,7 +6,7 @@ import { Plugin, Selection, TextSelection, type Transaction } from "@tiptap/pm/s
 import type { EditorView } from "@tiptap/pm/view";
 import { aplicar, componiendo, ctx, pedir, ponerClase } from "./contexto";
 import { esquema } from "./esquema";
-import { palabraEn, rubyDe, tramoDeRuby } from "./ruby";
+import { ampliarARubies, palabraEn, rubyDe, tramoDeRuby } from "./ruby";
 import { htmlDeFragmento, sliceDeHtml } from "./serializar";
 
 export const HAY_KANJI = /[㐀-䶿一-鿿々〆ヶ]/;
@@ -146,12 +146,24 @@ export function htmlSeleccion(): string {
     s = TextSelection.create(doc(), Selection.atStart(doc()).from, Selection.atEnd(doc()).to);
     ctx.view.dispatch(ctx.view.state.tr.setSelection(s));
   }
-  const trozo = doc().slice(s.from, s.to);
-  // Dentro de un solo párrafo, el HTML va sin el <div> (como el cloneContents de antes).
+  return htmlDeRango(s.from, s.to);
+}
+
+/** El HTML de [from, to); dentro de un solo párrafo, sin el <div> (como el cloneContents de antes). */
+function htmlDeRango(from: number, to: number): string {
+  const trozo = doc().slice(from, to);
   const contenido = trozo.openStart > 0 && trozo.content.childCount === 1 && trozo.content.firstChild!.isTextblock
     ? trozo.content.firstChild!.content
     : trozo.content;
   return htmlDeFragmento(contenido);
+}
+
+/** El HTML de la selección sin tocarla (sin selección, ""): las palabras con furigana entran enteras (Estadísticas). */
+export function htmlDeLaSeleccion(): string {
+  const s = ctx.view.state.selection;
+  if (s.empty) return "";
+  const r = ampliarARubies(doc(), s.from, s.to);
+  return htmlDeRango(r.from, r.to);
 }
 
 export function pedirSeleccionFurigana(): { html: string; version: number } {
