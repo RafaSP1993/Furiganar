@@ -1,9 +1,9 @@
 """El tema (claro, sepia, oscuro o según el sistema; RF-31) y el modo concentración (F11 y Esc; RF-35).
 
 Sale de `main_window.py` en F3.4: solo pinta la ventana y el editor. Cada función recibe la ventana y usa sus
-nombres de siempre (`tema`, `view`, `ajustes`, `barra_formato`, `panel_analisis`, `find_bar`…).
+nombres de siempre (`tema`, `view`, `ajustes`, `barra_formato`, `panel_analisis`, `find_bar`…) y, para el editor,
+su puente (`_editor`, 6i.3).
 """
-import json
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
@@ -32,7 +32,7 @@ def aplicar_tema(v: "MainWindow") -> None:
     else:
         css = "oscuro" if hints.colorScheme() == E.Dark else "claro"
     v.view.page().setBackgroundColor(QColor(FONDOS[css]))
-    v._js(f"aplicarTema({json.dumps(css)})")
+    v._editor.aplicar_tema(css)
     v.ajustes.setValue("vista/tema", v.tema)
 
 
@@ -49,7 +49,7 @@ def modo_concentracion(v: "MainWindow", activo: bool) -> None:
         v.panel_analisis.hide()
         v.find_bar.hide()
         v.showFullScreen()
-        v._js("avisoTemporal('F11 o Esc: salir del modo concentración')")
+        v._editor.aviso_temporal("F11 o Esc: salir del modo concentración")
     else:
         v.menuBar().show()
         v.barra_formato.show()

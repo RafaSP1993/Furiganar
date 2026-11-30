@@ -1,17 +1,20 @@
-"""Barra de buscar y reemplazar (abajo de la ventana)."""
-import json
-from collections.abc import Callable
+"""Barra de buscar y reemplazar (abajo de la ventana).
+
+Desde la 6i.3 busca por el puente del editor (`adaptadores.EditorPuente`: `buscar`, `reemplazar` y
+`reemplazar_todo`), sin armar JS en cadenas.
+"""
+from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QCheckBox, QLabel, QLineEdit, QPushButton, QToolBar, QWidget
 
-# js_json(expresion, callback): evalúa JS en el editor y devuelve el resultado.
-JsJson = Callable[[str, Callable], None]
+if TYPE_CHECKING:
+    from .adaptadores import EditorPuente
 
 
 class FindBar(QToolBar):
-    def __init__(self, parent: QWidget, js_json: JsJson) -> None:
+    def __init__(self, parent: QWidget, editor: "EditorPuente") -> None:
         super().__init__("Buscar y reemplazar", parent)
-        self._js_json = js_json
+        self._editor = editor
         self.setMovable(False)
 
         self.buscar = QLineEdit(placeholderText="Buscar")
@@ -68,8 +71,8 @@ class FindBar(QToolBar):
 
     # ---------- acciones ----------
 
-    def _opciones(self) -> str:
-        return json.dumps({"ancho": self.ignorar_ancho.isChecked(), "kana": self.ignorar_kana.isChecked()})
+    def _opciones(self) -> dict[str, bool]:
+        return {"ancho": self.ignorar_ancho.isChecked(), "kana": self.ignorar_kana.isChecked()}
 
     def _texto(self) -> str | None:
         texto = self.buscar.text()
@@ -87,22 +90,19 @@ class FindBar(QToolBar):
 
     def siguiente(self) -> None:
         if texto := self._texto():
-            self._js_json(f"buscar({json.dumps(texto)}, false, {self._opciones()})", self._mostrar_resultado)
+            self._editor.buscar(texto, False, self._opciones(), self._mostrar_resultado)
 
     def anterior(self) -> None:
         if texto := self._texto():
-            self._js_json(f"buscar({json.dumps(texto)}, true, {self._opciones()})", self._mostrar_resultado)
+            self._editor.buscar(texto, True, self._opciones(), self._mostrar_resultado)
 
     def reemplazar(self) -> None:
         if texto := self._texto():
-            nuevo = json.dumps(self.reemplazo.text())
-            self._js_json(f"reemplazar({json.dumps(texto)}, {nuevo}, {self._opciones()})",
-                          self._mostrar_resultado)
+            self._editor.reemplazar(texto, self.reemplazo.text(), self._opciones(), self._mostrar_resultado)
 
     def reemplazar_todo(self) -> None:
         if texto := self._texto():
-            nuevo = json.dumps(self.reemplazo.text())
-            self._js_json(
-                f"reemplazarTodo({json.dumps(texto)}, {nuevo}, {self._opciones()})",
+            self._editor.reemplazar_todo(
+                texto, self.reemplazo.text(), self._opciones(),
                 lambda n: self.estado.setText(f"{n or 0} reemplazos"),
             )

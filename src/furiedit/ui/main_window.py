@@ -3,7 +3,8 @@
 Es la vista de los presentadores (ADR-20): decide `presenters/`; aquí se crea todo, se conecta y se pinta (los
 métodos de los puertos de `presenters/puertos.py`). Desde F3.4, lo que es solo vista vive en módulos de `ui/`: el tema
 y el modo concentración (`apariencia.py`), la Ayuda (`ayuda.py`), los cuadros del sistema (`cuadros.py`) y los iconos
-(`iconos.py`); y los nombres de siempre que llaman los menús y las pruebas, en `delegaciones.py` (H-27).
+(`iconos.py`); y los nombres de siempre que llaman los menús y las pruebas, en `delegaciones.py` (H-27). Desde la
+6i.3 el editor se habla solo por el puente `QWebChannel` (`puente.py`, ADR-22).
 """
 from pathlib import Path
 
@@ -31,7 +32,7 @@ from ..services.autorrecuperacion import AutoRecoveryService
 from ..services.recientes import RecentFilesService
 from . import actions, cuadros, paneles
 from .actions import FORMATOS
-from .adaptadores import AjustesQt, DiccionarioPersonalEnDisco, EditorWeb
+from .adaptadores import AjustesQt, DiccionarioPersonalEnDisco, EditorPuente
 from .candado import CandadoQt
 from .delegaciones import Delegaciones
 from .dialogos import (
@@ -69,21 +70,21 @@ class MainWindow(QMainWindow, Delegaciones):
         self._espera_activa = False  # cursor de espera puesto por un trabajo largo
 
         self.view = EditorView(self)
-        # El editor avisa de cada modificación cambiando su título a "mod:N".
-        self.view.titleChanged.connect(self._on_title_changed)
+        # El editor, por su puente (ADR-22): lo usan los presentadores y la vista (tema, menú, buscar).
+        self._editor = EditorPuente(self.view.puente.llamar)
         self.view.cargar_editor()
         self.view.menu_pedido.connect(self._menu_contextual)
         self.view.page().pdfPrintingFinished.connect(self._pdf_terminado)
         self.setCentralWidget(self.view)
 
-        self.find_bar = FindBar(self, self._js_json)
+        self.find_bar = FindBar(self, self._editor)
         self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, self.find_bar)
 
         # Preferencias de la vista (no se guardan en el documento).
         self.ajustes = QSettings("FuriEdit", "FuriEdit")
         zoom_inicial = float(self.ajustes.value("vista/zoom", 1.0))
         self.tema = str(self.ajustes.value("vista/tema", "sistema"))
-        self.view.loadFinished.connect(lambda _ok: self._al_cargar_editor())
+        self.view.editor_listo.connect(self._al_cargar_editor)  # cargado y con el puente conectado
 
         # La ventana se abre donde se cerró (tamaño, posición y si estaba maximizada).
         geometria = self.ajustes.value("ventana/geometria")
@@ -108,10 +109,8 @@ class MainWindow(QMainWindow, Delegaciones):
         # Recuento de caracteres: se pide ~300 ms después del último cambio, no en cada tecla.
         self._timer_recuento = self._temporizador(300, self._contar)
 
-        # Presentadores (ADR-20): deciden; esta ventana pinta. El editor se les da por el puerto `EditorWeb`
-        # (hoy JS por runJavaScript; en la 6i.3, el puente QWebChannel).
-        editor = EditorWeb(self._js, self._js_json, self._js_valor)
-        ajustes = AjustesQt(self.ajustes)
+        # Presentadores (ADR-20): deciden; esta ventana pinta. El editor se les da por el puerto `EditorPuente`.
+        editor, ajustes = self._editor, AjustesQt(self.ajustes)
         programar = QTimer.singleShot
         self._analisis = AnalysisPresenter(editor, self, self._estado, ajustes, self._trabajos, programar)
         self._principal = MainPresenter(
@@ -128,6 +127,7 @@ class MainWindow(QMainWindow, Delegaciones):
             tras_cargar=self._tras_cargar_contenido, actualizar_titulo=self._update_title,
             marcar_modificado=self._marcar_modificado,
         )
+        self._conectar_avisos()  # los avisos del editor (señales del puente) a MainPresenter
 
         paneles.construir_panel_analisis(self)
         paneles.construir_panel_navegacion(self)
@@ -152,7 +152,6 @@ class MainWindow(QMainWindow, Delegaciones):
         return timer
 
     def _al_cargar_editor(self) -> None:
-        self.view.cargado = True
         self._aplicar_vista()
         self._aplicar_auto()
         self._aplicar_tema()
