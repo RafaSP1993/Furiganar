@@ -15,6 +15,7 @@ dependencies = [
     "pydantic>=2,<3",        # validación del documento (ADR-18)
     "lxml>=5",               # parseo del HTML del editor y del documento (Fase 2)
     "jinja2>=3",             # plantilla del documento guardado (Fase 2)
+    "qasync>=0.27",          # un solo bucle para Qt y asyncio (ADR-22, 6i.3)
 ]
 
 [project.optional-dependencies]
@@ -136,7 +137,7 @@ ignore_errors = true
 # Librerías sin tipos.
 [[tool.mypy.overrides]]
 module = [
-    "fugashi", "fugashi.*", "unidic_lite", "lxml", "lxml.*",
+    "fugashi", "fugashi.*", "unidic_lite", "lxml", "lxml.*", "qasync",
     # Opcionales (grupo `ml`, solo para entrenar): puede que no estén instaladas.
     "sklearn", "sklearn.*", "scipy", "scipy.*", "numpy", "numpy.*",
 ]

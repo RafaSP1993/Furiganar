@@ -1,233 +1,244 @@
 """Adaptadores entre los presentadores (`presenters/`, sin Qt) y lo que hay detrás: el editor JS, QSettings y el
-diccionario personal. No importa Qt: recibe las funciones de la ventana (`_js`, `_js_json`) y el objeto `QSettings`.
+diccionario personal. No importa Qt: recibe la función `llamar` del puente (`ui.puente.EditorBridge.llamar`) y el
+objeto `QSettings`.
 
-`EditorWeb` implementa todos los puertos del editor (`presenters.puertos.Editor`) con las mismas llamadas a
-`runJavaScript` que hacía `MainWindow` (mismas cadenas: `tests/test_presenters_editor_web.py` las fija).
-Desde F3.3 también el documento entero (`EditorDocumento`): abrir, guardar, exportar y la copia de
-autorrecuperación. En la 6i.3 lo sustituye un adaptador del puente `QWebChannel` (ADR-22) y los presentadores no
-cambian.
+`EditorPuente` (6i.3, ADR-22; antes `EditorWeb`) implementa todos los puertos del editor (`presenters.puertos.Editor`)
+con llamadas del puente `QWebChannel`: el nombre de la función del editor (`schemas.ComandoEditor`) y sus argumentos,
+sin armar JS en cadenas (`tests/test_puente_editor.py` fija cada llamada). Los presentadores no cambian: las
+consultas siguen llevando su `respuesta`. Además da a la vista lo que no está en los puertos (mostrar el furigana,
+el menú contextual, el tema, el aviso flotante y la búsqueda).
 """
 
 from __future__ import annotations
 
-import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 from .. import diccionario, readings
 from ..render import ruby_html
+from ..schemas import ComandoEditor
 
 Respuesta = Callable[[Any], None]
+# `EditorBridge.llamar(funcion, args, respuesta)`: respuesta None = no se espera nada.
+Llamar = Callable[[ComandoEditor, Sequence[Any], Respuesta | None], None]
 
 
-def _bool(valor: bool) -> str:
-    return "true" if valor else "false"
+class EditorPuente:
+    """El editor de `editor.html`, por el puente de la ventana (`view.puente`)."""
 
+    def __init__(self, llamar: Llamar) -> None:
+        self._llamar = llamar
 
-class EditorWeb:
-    """El editor de `editor.html`, por los dos caminos de la ventana.
+    def _mandar(self, funcion: ComandoEditor, *args: Any) -> None:
+        self._llamar(funcion, args, None)
 
-    `js(codigo)`: sin respuesta, se omite hasta que carga el editor. `js_json(expresion, respuesta)`: evalúa la
-    expresión y pasa su resultado (JSON ya decodificado) a `respuesta`. `js_valor(codigo, respuesta)` (F3.3): el
-    `runJavaScript` directo de antes para el documento entero, sin `JSON.stringify` y sin esperar a que cargue.
-    """
-
-    def __init__(
-        self,
-        js: Callable[[str], None],
-        js_json: Callable[[str, Respuesta], None],
-        js_valor: Callable[[str, Respuesta], None],
-    ) -> None:
-        self._js = js
-        self._js_json = js_json
-        self._js_valor = js_valor
+    def _pedir(self, funcion: ComandoEditor, respuesta: Respuesta, *args: Any) -> None:
+        self._llamar(funcion, args, respuesta)
 
     # ---------- furigana ----------
 
     def activar_furigana_al_escribir(self, activo: bool) -> None:
-        self._js(f"activarAutoFurigana({_bool(activo)})")
+        self._mandar("activarAutoFurigana", bool(activo))
 
     def pedir_seleccion_para_furigana(self, respuesta: Respuesta) -> None:
-        self._js_json("pedirSeleccionFurigana()", respuesta)
+        self._pedir("pedirSeleccionFurigana", respuesta)
 
     def terminar_pedido_furigana(self, version: int, contenido: str | None, respuesta: Respuesta) -> None:
-        cambio = "null" if contenido is None else json.dumps(contenido)
-        self._js_json(f"terminarPedidoFurigana({version}, {cambio})", respuesta)
+        self._pedir("terminarPedidoFurigana", respuesta, version, contenido)
 
     def pedir_texto_pendiente(self, ident: int, respuesta: Respuesta) -> None:
-        self._js_json(f"textoPendiente({ident})", respuesta)
+        self._pedir("textoPendiente", respuesta, ident)
 
     def poner_furigana_pendiente(self, ident: int, contenido: str) -> None:
-        self._js(f"aplicarPendiente({ident}, {json.dumps(contenido)})")
+        self._mandar("aplicarPendiente", ident, contenido)
 
     def lectura_de_la_palabra(self, respuesta: Respuesta) -> None:
-        self._js_json("infoRuby()", respuesta)
+        self._pedir("infoRuby", respuesta)
 
     def poner_lectura(self, palabra: str, lectura: str) -> None:
-        self._js(f"reemplazarRuby({json.dumps(ruby_html(palabra, lectura))})")
+        self._mandar("reemplazarRuby", ruby_html(palabra, lectura))
 
     def texto_seleccionado(self, respuesta: Respuesta) -> None:
-        self._js_json("textoSeleccion()", respuesta)
+        self._pedir("textoSeleccion", respuesta)
 
     def poner_lectura_a_seleccion(self, texto: str, lectura: str) -> None:
-        self._js(f"reemplazarSeleccion({json.dumps(ruby_html(texto, lectura))})")
+        self._mandar("reemplazarSeleccion", ruby_html(texto, lectura))
 
     def quitar_furigana(self, respuesta: Respuesta) -> None:
-        self._js_json("quitarFurigana()", respuesta)
+        self._pedir("quitarFurigana", respuesta)
 
     # ---------- el documento entero ----------
 
     def html_documento(self, respuesta: Respuesta) -> None:
-        self._js_valor("htmlDocumento()", respuesta)
+        self._pedir("htmlDocumento", respuesta)
 
     def html_actual(self, respuesta: Respuesta) -> None:
-        self._js_valor("htmlActual()", respuesta)
+        self._pedir("htmlActual", respuesta)
 
     def poner_contenido(self, contenido: str, respuesta: Respuesta) -> None:
-        js = (
-            "(function(){var e=document.getElementById('editor');"
-            f"e.innerHTML={json.dumps(contenido)};anclarRubies();pedirMarcas();e.focus();}})()"
-        )
-        self._js_valor(js, respuesta)
+        self._pedir("ponerContenido", respuesta, contenido)
 
     def quitar_foco(self, respuesta: Respuesta) -> None:
-        self._js_valor("editor.blur()", respuesta)
+        self._pedir("quitarFoco", respuesta)
 
     def dar_foco(self) -> None:
-        self._js("editor.focus()")
+        self._mandar("darFoco")
 
     # ---------- vista y página ----------
 
     def aplicar_vertical(self, vertical: bool) -> None:
-        self._js(f"aplicarVista({_bool(vertical)})")
+        self._mandar("aplicarVista", bool(vertical))
 
     def modo_pagina(self, activo: bool) -> None:
-        self._js(f"modoPagina({_bool(activo)})")
+        self._mandar("modoPagina", bool(activo))
 
     def poner_zoom_vista(self, zoom: float) -> None:
-        self._js(f"ponerZoomVista({zoom})")
+        self._mandar("ponerZoomVista", zoom)
 
     def mostrar_marcas(self, visibles: bool) -> None:
-        self._js(f"mostrarMarcas({_bool(visibles)})")
+        self._mandar("mostrarMarcas", bool(visibles))
 
     def tablas_busqueda(self, tablas: dict[str, dict[str, str]]) -> None:
-        self._js(f"tablasBusqueda({json.dumps(tablas)})")
+        self._mandar("tablasBusqueda", tablas)
 
     def configurar_pagina(self, medidas: dict[str, int | float]) -> None:
-        self._js(f"configurarPagina({json.dumps(medidas)})")
+        self._mandar("configurarPagina", medidas)
 
     def info_paginas(self, respuesta: Respuesta) -> None:
-        self._js_json("infoPaginas()", respuesta)
+        self._pedir("infoPaginas", respuesta)
 
     def ir_a_pagina(self, n: int, respuesta: Respuesta) -> None:
-        self._js_json(f"irAPagina({int(n)})", respuesta)
+        self._pedir("irAPagina", respuesta, int(n))
 
     def datos_estadisticas(self, respuesta: Respuesta) -> None:
-        self._js_json("datosEstadisticas()", respuesta)
+        self._pedir("datosEstadisticas", respuesta)
 
     def datos_estadisticas_con_paginas(self, respuesta: Respuesta) -> None:
-        self._js_json("Object.assign(datosEstadisticas(), {paginas: infoPaginas()})", respuesta)
+        self._pedir("estadisticasConPaginas", respuesta)
 
     # ---------- formato ----------
 
     def alternar_formato(self, clave: str, respuesta: Respuesta) -> None:
-        self._js_json(f"formatear({json.dumps(clave)}, null)", respuesta)
+        self._pedir("formatear", respuesta, clave, None)
 
     def quitar_formato(self, respuesta: Respuesta) -> None:
-        self._js_json("quitarFormato()", respuesta)
+        self._pedir("quitarFormato", respuesta)
 
     def resaltar(self, ident: str, respuesta: Respuesta) -> None:
-        self._js_json(f"resaltar({json.dumps(ident)})", respuesta)
+        self._pedir("resaltar", respuesta, ident)
 
     def quitar_resaltado(self, respuesta: Respuesta) -> None:
-        self._js_json("formatear('resaltado', '')", respuesta)
+        self._pedir("formatear", respuesta, "resaltado", "")
 
     def colorear(self, ident: str, respuesta: Respuesta) -> None:
-        self._js_json(f"colorear({json.dumps(ident)})", respuesta)
+        self._pedir("colorear", respuesta, ident)
 
     def quitar_color(self, respuesta: Respuesta) -> None:
-        self._js_json("formatear('color', '')", respuesta)
+        self._pedir("formatear", respuesta, "color", "")
 
     def poner_espaciado(self, valor: str, respuesta: Respuesta) -> None:
-        self._js_json(f"formatear('espaciado', {json.dumps(valor)})", respuesta)
+        self._pedir("formatear", respuesta, "espaciado", valor)
 
     def poner_fuente(self, familia: str, respuesta: Respuesta) -> None:
         # El editor espera la familia entre comillas dobles (va a un `font-family`).
-        self._js_json(f"formatear('fuente', {json.dumps(chr(34) + familia + chr(34))})", respuesta)
+        self._pedir("formatear", respuesta, "fuente", f'"{familia}"')
 
     def poner_tamano(self, puntos: int, respuesta: Respuesta) -> None:
-        self._js_json(f"formatear('tamano', {json.dumps(f'{puntos}pt')})", respuesta)
+        self._pedir("formatear", respuesta, "tamano", f"{puntos}pt")
 
     def aplicar_estilo(self, ident: str, respuesta: Respuesta) -> None:
-        self._js_json(f"aplicarEstilo({json.dumps(ident)})", respuesta)
+        self._pedir("aplicarEstilo", respuesta, ident)
 
     def estado_formato(self, respuesta: Respuesta) -> None:
-        self._js_json("formatoSeleccion()", respuesta)
+        self._pedir("formatoSeleccion", respuesta)
 
     def estado_y_usos(self, respuesta: Respuesta) -> None:
-        self._js_json("({estado: formatoSeleccion(), usos: usosDatos()})", respuesta)
+        self._pedir("estadoYUsos", respuesta)
 
     def usos_datos(self, respuesta: Respuesta) -> None:
-        self._js_json("usosDatos()", respuesta)
+        self._pedir("usosDatos", respuesta)
 
     def formato_para_estilo(self, respuesta: Respuesta) -> None:
-        self._js_json("formatoParaEstilo()", respuesta)
+        self._pedir("formatoParaEstilo", respuesta)
 
     def textos_para_convertir(self, respuesta: Respuesta) -> None:
-        self._js_json("textosParaConvertir()", respuesta)
+        self._pedir("textosParaConvertir", respuesta)
 
     def aplicar_conversion(self, nuevos: list[str], respuesta: Respuesta) -> None:
-        self._js_json(f"aplicarConversion({json.dumps(nuevos)})", respuesta)
+        self._pedir("aplicarConversion", respuesta, list(nuevos))
 
     def cifras_en_horizontal(self, respuesta: Respuesta) -> None:
-        self._js_json("cifrasEnHorizontal()", respuesta)
+        self._pedir("cifrasEnHorizontal", respuesta)
 
     def insertar_simbolo(self, abre: str, cierra: str) -> None:
-        self._js(f"insertarSimbolo({json.dumps(abre)}, {json.dumps(cierra)})")
+        self._mandar("insertarSimbolo", abre, cierra)
 
     def insertar_salto(self, respuesta: Respuesta) -> None:
-        self._js_json("insertarSalto()", respuesta)
+        self._pedir("insertarSalto", respuesta)
 
     # ---------- datos del documento ----------
 
     def aplicar_css_datos(self, css: str) -> None:
-        self._js(f"aplicarCSSDatos({json.dumps(css)})")
+        self._mandar("aplicarCSSDatos", css)
 
     def configurar_numeracion(self, numeracion: dict[str, Any]) -> None:
-        self._js(f"configurarNumeracion({json.dumps(numeracion)})")
+        self._mandar("configurarNumeracion", numeracion)
 
     def olvidar_datos(self, resaltados: list[str], colores: list[str], estilos: list[str]) -> None:
-        self._js(f"olvidarDatos({json.dumps(resaltados)}, {json.dumps(colores)}, {json.dumps(estilos)})")
+        self._mandar("olvidarDatos", list(resaltados), list(colores), list(estilos))
 
     # ---------- análisis y navegación ----------
 
     def aplicar_css_analisis(self, css: str) -> None:
-        self._js(f"aplicarCSSAnalisis({json.dumps(css)})")
+        self._mandar("aplicarCSSAnalisis", css)
 
     def modo_analisis(self, modo: str) -> None:
-        self._js(f"modoAnalisis({json.dumps(modo)})")
+        self._mandar("modoAnalisis", modo)
 
     def mostrar_categorias(self, visibles: list[str]) -> None:
-        self._js(f"mostrarCategorias({json.dumps(visibles)})")
+        self._mandar("mostrarCategorias", list(visibles))
 
     def analisis_disponible(self, respuesta: Respuesta) -> None:
-        self._js_json("analisisDisponible()", respuesta)
+        self._pedir("analisisDisponible", respuesta)
 
     def datos_analisis(self, respuesta: Respuesta) -> None:
-        self._js_json("datosAnalisis()", respuesta)
+        self._pedir("datosAnalisis", respuesta)
 
     def pintar_analisis(self, version: int, tramos: list[Any], respuesta: Respuesta) -> None:
-        self._js_json(f"pintarAnalisis({version}, {json.dumps(tramos)})", respuesta)
+        self._pedir("pintarAnalisis", respuesta, version, tramos)
 
     def borrar_analisis(self) -> None:
-        self._js("borrarAnalisis()")
+        self._mandar("borrarAnalisis")
 
     def esquema(self, respuesta: Respuesta) -> None:
-        self._js_json("esquema()", respuesta)
+        self._pedir("esquema", respuesta)
 
     def ir_a_titulo(self, linea: int, texto: str, respuesta: Respuesta) -> None:
-        self._js_json(f"irATitulo({int(linea)}, {json.dumps(texto)})", respuesta)
+        self._pedir("irATitulo", respuesta, int(linea), texto)
+
+    # ---------- solo de la vista (fuera de los puertos): antes, JS en cadenas en actions, apariencia y FindBar ---
+
+    def mostrar_furigana(self, visible: bool) -> None:
+        self._mandar("mostrarFurigana", bool(visible))
+
+    def estado_menu(self, respuesta: Respuesta) -> None:
+        self._pedir("estadoMenu", respuesta)
+
+    def aplicar_tema(self, tema_css: str) -> None:
+        self._mandar("aplicarTema", tema_css)
+
+    def aviso_temporal(self, texto: str) -> None:
+        self._mandar("avisoTemporal", texto)
+
+    def buscar(self, texto: str, hacia_atras: bool, opciones: dict[str, bool], respuesta: Respuesta) -> None:
+        self._pedir("buscar", respuesta, texto, bool(hacia_atras), opciones)
+
+    def reemplazar(self, texto: str, nuevo: str, opciones: dict[str, bool], respuesta: Respuesta) -> None:
+        self._pedir("reemplazar", respuesta, texto, nuevo, opciones)
+
+    def reemplazar_todo(self, texto: str, nuevo: str, opciones: dict[str, bool], respuesta: Respuesta) -> None:
+        self._pedir("reemplazarTodo", respuesta, texto, nuevo, opciones)
 
 
 class AjustesQt:
@@ -258,4 +269,4 @@ class DiccionarioPersonalEnDisco:
         diccionario.activar(entradas)
 
 
-__all__ = ["AjustesQt", "DiccionarioPersonalEnDisco", "EditorWeb"]
+__all__ = ["AjustesQt", "DiccionarioPersonalEnDisco", "EditorPuente"]

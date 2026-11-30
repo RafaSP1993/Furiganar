@@ -189,9 +189,7 @@ def _menu_furigana(v: "MainWindow") -> None:
     v.acc_mostrar.setCheckable(True)
     v.acc_mostrar.setChecked(True)
     v.acc_mostrar.setShortcut(QKeySequence("Ctrl+Shift+H"))
-    v.acc_mostrar.toggled.connect(
-        lambda visible: v._js(f"mostrarFurigana({'true' if visible else 'false'})")
-    )
+    v.acc_mostrar.toggled.connect(lambda visible: v._editor.mostrar_furigana(visible))
     menu_furi.addAction(v.acc_mostrar)
     v.acc_auto = QAction("Furigana auto&mático al escribir", v)
     v.acc_auto.setCheckable(True)
@@ -673,4 +671,4 @@ def mostrar_menu_contextual(v: "MainWindow", pos) -> None:
             )
         menu.exec(v.view.mapToGlobal(pos))
 
-    v._js_json("estadoMenu()", mostrar)
+    v._editor.estado_menu(mostrar)

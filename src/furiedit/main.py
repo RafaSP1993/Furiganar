@@ -1,4 +1,6 @@
 """Punto de entrada de la aplicación."""
+import asyncio
+import os
 import sys
 
 from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
@@ -22,9 +24,18 @@ def main() -> None:
     app.setOrganizationName("FuriEdit")  # carpeta de datos: …/FuriEdit/FuriEdit
     app.setApplicationName("FuriEdit")
     _instalar_traduccion(app)
+    # Un solo bucle de eventos (ADR-22, 6i.3): el de Qt, que qasync hace servir también de bucle de asyncio. Se
+    # importa aquí, con la librería de Qt ya elegida: qasync la busca al importarse.
+    os.environ.setdefault("QT_API", "pyside6")
+    import qasync
+
+    bucle = qasync.QEventLoop(app)
+    asyncio.set_event_loop(bucle)
     win = MainWindow()
     win.show()
-    sys.exit(app.exec())
+    with bucle:
+        codigo = bucle.run_forever()  # devuelve al cerrar la última ventana, como app.exec()
+    sys.exit(codigo if isinstance(codigo, int) else 0)
 
 
 if __name__ == "__main__":

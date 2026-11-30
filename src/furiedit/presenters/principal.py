@@ -14,7 +14,6 @@ from .. import conversion, export, pagina
 from ..log import get_logger
 from ..readings import kata_to_hira, lecturas_candidatas
 from ..render import furigana_ime, furiganize_html
-from .avisos import Aviso, parsear_aviso
 from .estado import EstadoDocumento
 from .puertos import (
     Ajustes,
@@ -66,26 +65,18 @@ class MainPresenter:
         self._candidatas = candidatas
 
     # ---------- avisos del editor ----------
+    # Desde la 6i.3 llegan como señales del puente (ADR-22; la ventana las conecta en `_conectar_avisos`): el
+    # documento cambió (`al_cambiar_documento`), el IME confirmó un texto con kanji (`al_pedir_furigana`), doble clic
+    # sobre una palabra con furigana (`al_pedir_lectura`), se movió la selección (`al_mover_seleccion`), cambió el
+    # número de hojas (`actualizar_pagina`) y Ctrl+Mayús+8 (`al_pedir_marcas`).
 
-    def al_cambiar_titulo(self, titulo: str) -> None:
-        """Los avisos de hoy llegan por el título del editor; en la 6i.3 llegarán por el puente."""
-        aviso = parsear_aviso(titulo)
-        if aviso is not None:
-            self.al_avisar(aviso)
+    def al_pedir_lectura(self) -> None:
+        """Doble clic sobre una palabra con furigana (antes «f2:»): F2, fuera de la señal de la página."""
+        self.programar(0, self.editar_lectura)
 
-    def al_avisar(self, aviso: Aviso) -> None:
-        if aviso.tipo == "furi" and aviso.valor is not None:
-            self.al_pedir_furigana(aviso.valor)
-        elif aviso.tipo == "f2":  # doble clic sobre una palabra con furigana
-            self.programar(0, self.editar_lectura)  # fuera de la señal de la página
-        elif aviso.tipo == "sel":
-            self.al_mover_seleccion()
-        elif aviso.tipo == "pag":  # ha cambiado el número de hojas del modo página
-            self.actualizar_pagina()
-        elif aviso.tipo == "marcas":  # Ctrl+Mayús+8 en el editor
-            self.vista.alternar_marcas()
-        elif aviso.tipo == "mod":
-            self.al_cambiar_documento()
+    def al_pedir_marcas(self) -> None:
+        """Ctrl+Mayús+8 en el editor (antes «marcas:»)."""
+        self.vista.alternar_marcas()
 
     def al_mover_seleccion(self) -> None:
         self._pedir_formato()
@@ -183,7 +174,7 @@ class MainPresenter:
 
     def actualizar_pagina(self) -> None:
         """«Página X de Y» (RF-42): X es la hoja del cursor. Solo en modo página; lo pide el editor al cambiar el
-        número de hojas («pag:») y al moverse el cursor («sel:»)."""
+        número de hojas (`paginas_cambiadas`) y al moverse el cursor (`seleccion_movida`)."""
         if not (self.vista.modo_pagina_marcado() and self.vista.modo_pagina_permitido()):
             self.vista.poner_pagina(None)
             return
@@ -269,7 +260,7 @@ class MainPresenter:
             self.vista.terminar_espera(True)
 
     def al_pedir_furigana(self, ident: int) -> None:
-        """El IME acaba de confirmar un texto con kanji (aviso `furi:N`): se le pone furigana.
+        """El IME acaba de confirmar un texto con kanji (señal `furigana_pedido(N)`): se le pone furigana.
 
         Es también la entrada de la lectura nueva que pida el editor tras Retroceso (6i.4)."""
 

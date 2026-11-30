@@ -341,10 +341,128 @@
   let cambios = 0;
   let componiendo = false;  // true mientras el IME está componiendo
 
-  // Avisa a Python de que el documento se ha modificado: Python escucha
-  // titleChanged y detecta el prefijo "mod:". Es la señal más simple posible.
+  // --- Puente con Python (6i.3, ADR-22) ---
+  // Dentro de FuriEdit, Python inyecta qwebchannel.js y registra su objeto
+  // `puente` en un QWebChannel. Los avisos van a un slot de `puente` cada uno
+  // (`cambio`, `furigana(n)`, `lectura`, `seleccion`, `paginas`, `marcas`), y
+  // los comandos de Python llegan por su señal `comando`: una llamada en JSON
+  // con la función (de COMANDOS_PUENTE), sus argumentos y el número de la
+  // respuesta (0: no se espera). Lo que devuelve la función vuelve por
+  // `puente.responder`. Los comandos se ejecutan al llegar, como antes con
+  // runJavaScript: cada función que escribe en el documento mira ella misma
+  // si el IME está componiendo (`componiendo`) y entonces no lo toca (RF-02).
+  // Fuera de Qt (las pruebas de Chrome) no hay canal: el puente falso deja
+  // cada aviso en `avisosPuente` y en el título, con el formato de antes
+  // («mod:N», «furi:N», «f2:N»…), y las pruebas llaman a las funciones.
+  const SLOTS_AVISO = { mod: "cambio", furi: "furigana", f2: "lectura", sel: "seleccion",
+    pag: "paginas", marcas: "marcas" };
+  const COMANDOS_PUENTE = new Set([
+    // furigana
+    "activarAutoFurigana", "pedirSeleccionFurigana", "terminarPedidoFurigana", "textoPendiente",
+    "aplicarPendiente", "infoRuby", "reemplazarRuby", "textoSeleccion", "reemplazarSeleccion",
+    "quitarFurigana", "mostrarFurigana", "estadoMenu",
+    // el documento entero
+    "htmlDocumento", "htmlActual", "ponerContenido", "quitarFoco", "darFoco",
+    // vista y página
+    "aplicarTema", "aplicarVista", "mostrarMarcas", "ponerZoomVista", "avisoTemporal", "configurarPagina",
+    "modoPagina", "infoPaginas", "irAPagina", "datosEstadisticas", "estadisticasConPaginas", "tablasBusqueda",
+    // formato
+    "formatear", "quitarFormato", "resaltar", "colorear", "aplicarEstilo", "formatoSeleccion", "estadoYUsos",
+    "usosDatos", "formatoParaEstilo", "cifrasEnHorizontal", "textosParaConvertir", "aplicarConversion",
+    "insertarSimbolo", "insertarSalto",
+    // datos del documento
+    "aplicarCSSDatos", "configurarNumeracion", "olvidarDatos",
+    // búsqueda
+    "buscar", "reemplazar", "reemplazarTodo",
+    // análisis y navegación
+    "analisisDisponible", "aplicarCSSAnalisis", "modoAnalisis", "mostrarCategorias", "datosAnalisis",
+    "pintarAnalisis", "borrarAnalisis", "esquema", "irATitulo",
+  ]);
+  const enQt = !!(window.qt && window.qt.webChannelTransport);
+  const avisosPuente = [];  // el puente falso: los avisos que habrían ido a Python
+  let puente = null;  // el objeto de Python, cuando el canal está listo
+  let avisosEnEspera = [];  // dentro de Qt, los de antes de que el canal esté listo
+
+  function avisarPython(tipo, n) {
+    if (puente) enviarAviso(tipo, n);
+    else if (enQt) avisosEnEspera.push([tipo, n]);
+    else {
+      avisosPuente.push(tipo + ":" + n);
+      document.title = tipo + ":" + n;
+    }
+  }
+  function enviarAviso(tipo, n) {
+    if (tipo === "furi") puente.furigana(n);
+    else puente[SLOTS_AVISO[tipo]]();
+  }
+
+  // Un comando de Python: se ejecuta y, si espera respuesta, se contesta con
+  // lo que devuelva (null si la función falla o no devuelve nada).
+  function ejecutarComando(texto) {
+    let llamada;
+    try {
+      llamada = JSON.parse(texto);
+    } catch (e) {
+      console.error("Puente: la llamada no es JSON");
+      return;
+    }
+    const nombre = llamada.funcion;
+    let valor = null;
+    if (!COMANDOS_PUENTE.has(nombre) || typeof window[nombre] !== "function") {
+      console.error("Puente: el editor no tiene la función " + nombre);
+    } else {
+      try {
+        valor = window[nombre](...(llamada.args || []));
+      } catch (e) {
+        console.error("Puente: " + nombre + ": " + ((e && e.stack) || e));
+        valor = null;
+      }
+    }
+    if (!llamada.id) return;
+    let respuesta;
+    try {
+      respuesta = JSON.stringify({ id: llamada.id, valor: valor === undefined ? null : valor });
+    } catch (e) {
+      console.error("Puente: la respuesta de " + nombre + " no se puede pasar a JSON");
+      respuesta = JSON.stringify({ id: llamada.id, valor: null });
+    }
+    puente.responder(respuesta);
+  }
+
+  function iniciarPuente() {
+    if (!enQt) return;
+    if (typeof QWebChannel !== "function") {
+      console.error("Puente: falta qwebchannel.js; el editor no puede hablar con Python");
+      return;
+    }
+    new QWebChannel(window.qt.webChannelTransport, (canal) => {
+      puente = canal.objects.puente;
+      puente.comando.connect(ejecutarComando);
+      const espera = avisosEnEspera;
+      avisosEnEspera = [];
+      espera.forEach(([tipo, n]) => enviarAviso(tipo, n));
+      puente.listo();
+    });
+  }
+  // qwebchannel.js lo inyecta Python antes que este script; si llegara tarde, se espera a la carga.
+  if (typeof QWebChannel === "function") iniciarPuente();
+  else window.addEventListener("load", iniciarPuente, { once: true });
+
+  // Lo que Python armaba antes en cadenas de JS: ahora son funciones del editor.
+  function ponerContenido(html) {
+    editor.innerHTML = html;
+    anclarRubies();
+    pedirMarcas();
+    editor.focus();
+  }
+  function quitarFoco() { editor.blur(); }
+  function darFoco() { editor.focus(); }
+  function estadoYUsos() { return { estado: formatoSeleccion(), usos: usosDatos() }; }
+  function estadisticasConPaginas() { return Object.assign(datosEstadisticas(), { paginas: infoPaginas() }); }
+
+  // Avisa a Python de que el documento se ha modificado (aviso «mod»).
   function avisarCambio() {
-    document.title = "mod:" + (++cambios);
+    avisarPython("mod", ++cambios);
   }
   editor.addEventListener("input", avisarCambio);
   // Inserta html en la selección sin que Chromium lo meta dentro de un <ruby>
@@ -745,7 +863,8 @@
     const p = pedidoFurigana;
     pedidoFurigana = null;
     const sel = window.getSelection();
-    if (!p || !p.rango || p.version !== version || cambios !== version || !sel.rangeCount) return false;
+    // Mientras el IME compone no se toca el documento (RF-02): como si hubiera cambiado.
+    if (componiendo || !p || !p.rango || p.version !== version || cambios !== version || !sel.rangeCount) return false;
     const r = sel.getRangeAt(0);
     try {
       if (r.compareBoundaryPoints(Range.START_TO_START, p.rango) !== 0 ||
@@ -1403,10 +1522,10 @@
     return sinAnclas(editor.innerHTML);
   }
 
-  // Avisos a Python fuera del flujo de cambios ("f2:N" = editar lectura).
+  // Avisos a Python fuera del flujo de cambios («f2» = editar lectura, «sel», «pag», «marcas»).
   let pedidos = 0;
   function pedir(que) {
-    document.title = que + ":" + (++pedidos);
+    avisarPython(que, ++pedidos);
   }
 
   // Aviso flotante junto a un rectángulo (o centrado arriba si no hay).
@@ -2267,7 +2386,7 @@
 
   // --- Furigana automático al escribir (Fase 5+) ---
   // Al confirmar el IME un texto con kanji (compositionend), se apunta ese
-  // trozo y se avisa a Python (título "furi:N"); Python lo analiza y llama a
+  // trozo y se avisa a Python (aviso «furi» con N); Python lo analiza y llama a
   // aplicarPendiente(N, html), que sustituye solo ese trozo.
   let autoFurigana = false;
   let pendiente = null;
@@ -2313,7 +2432,7 @@
   // kana: lo tecleado en el IME, o nada si el trozo no viene del IME (p. ej. al borrar).
   function apuntarRango(r, texto, kana) {
     pendiente = { rango: r, texto: texto, kana: kana || "", id: ++idPendiente };
-    document.title = "furi:" + pendiente.id;
+    avisarPython("furi", pendiente.id);
   }
 
   function textoPendiente(id) {

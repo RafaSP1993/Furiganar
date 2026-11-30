@@ -1,7 +1,7 @@
 """Los puertos de los presentadores: `Protocol` hacia el editor, hacia cada vista y hacia lo que hay detrás de Qt.
 
 No importa Qt (RNF-03). Los implementan:
-- el editor, `ui.adaptadores.EditorWeb` (hoy JS por `runJavaScript`; en la 6i.3, el puente de ADR-22);
+- el editor, `ui.adaptadores.EditorPuente` (desde la 6i.3, por el puente `QWebChannel` de ADR-22);
 - las vistas, `MainWindow` (F3.4 la deja delgada);
 - `Ajustes`, `PuertoTrabajos` y `PuertoDiccionario`, adaptadores de `QSettings`, `ui.trabajos.Trabajos` y el
   diccionario personal en disco.
@@ -18,12 +18,13 @@ nunca por nodos ni por HTML interno. Dos puntos donde hoy cruza HTML, con su sal
   abrir: también es contenido opaco para el presentador, que se lo pasa a `document`, `export` o `recuperacion`. En la
   6i.4, el serializador de ProseMirror da el mismo HTML (ADR-23).
 
-**La lectura nueva tras Retroceso** (6i.4) pide la lectura por el mismo camino que hoy usa `furi:`: el editor avisa
-con la identificación del pendiente y llama a `MainPresenter.al_pedir_furigana(ident)`.
+**La lectura nueva tras Retroceso** (6i.4) pide la lectura por el mismo camino que el IME: el editor avisa con la
+identificación del pendiente (señal `furigana_pedido` del puente) y se llama a `MainPresenter.al_pedir_furigana(ident)`.
 
-Las consultas llevan un `respuesta` (`Callable[[Json], None]`): `runJavaScript` es asíncrono. En la 6i.3 serán
-`await`; los presentadores no cambian de lógica, solo de forma. Lo que el editor contesta es JSON (dict, list,
-bool, None); por eso `Json` es `Any`.
+Las consultas llevan un `respuesta` (`Callable[[Json], None]`): el puente es asíncrono. **Siguen como callback en la
+6i.3** (ADR-22): con un solo bucle (qasync), un `await` no da nada que el callback no dé, y obligaría a los
+presentadores y a sus tests a montar un bucle de asyncio. Lo que el editor contesta es JSON (dict, list, bool, None);
+por eso `Json` es `Any`.
 """
 
 from __future__ import annotations
@@ -58,7 +59,7 @@ class EditorFurigana(Protocol):
         """Pone el contenido nuevo (None = no hay nada que cambiar) y contesta si se aplicó."""
         ...
 
-    # Furigana al escribir con el IME (`furi:N`; en la 6i.4, también la lectura nueva tras Retroceso).
+    # Furigana al escribir con el IME (señal `furigana_pedido`; en la 6i.4, también la lectura nueva tras Retroceso).
     def pedir_texto_pendiente(self, ident: int, respuesta: Respuesta) -> None:
         """Contesta {texto, kana} del pendiente `ident` o None."""
         ...
@@ -241,7 +242,7 @@ class EditorEstilo(EditorFormato, EditorDatos, Protocol):
 
 
 class Editor(EditorPrincipal, EditorEstilo, EditorAnalisis, EditorDocumento, Protocol):
-    """El editor entero: lo implementa un solo adaptador (`ui.adaptadores.EditorWeb`)."""
+    """El editor entero: lo implementa un solo adaptador (`ui.adaptadores.EditorPuente`)."""
 
 
 # ---------------------------------------------------------------------------------------------------------
