@@ -11,8 +11,9 @@ Sale de `main_window.py` en F3.4 tal como estaba: mismos nombres y mismos parám
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from .. import textos
 from ..presenters.textos import texto_recuento
-from . import actions, apariencia, ayuda
+from . import actions, apariencia, ayuda, traduccion
 
 if TYPE_CHECKING:
     from ..presenters import AnalysisPresenter, EstadoDocumento, FilePresenter, MainPresenter, StylePresenter
@@ -323,4 +324,34 @@ class Delegaciones:
 
     def _ventana_abierta(self, ident: str) -> bool:
         return self._archivo.ventana_abierta(ident)
+
+    # Idioma de la interfaz (6j, RF-43; ADR-12): Ver → Idioma y la retraducción al momento, sin rehacer los menús
+    # ni tocar el documento, el cursor o el historial de deshacer.
+    def cambiar_idioma(self, codigo: str) -> None:
+        """Ver → Idioma: cambia el idioma al momento y lo recuerda (QSettings), sin reiniciar."""
+        if codigo != textos.idioma():
+            traduccion.cambiar_idioma(self.ajustes, codigo)
+            self.retraducir()
+        for accion, de in self.acciones_idioma:
+            accion.setChecked(de == codigo)
+
+    def retraducir(self) -> None:
+        """Vuelve a poner todos los textos de la ventana en el idioma actual (ADR-12, ADR-20: en la vista).
+
+        No toca el documento, el cursor, la selección ni el historial de deshacer, y no marca cambios (RF-43,
+        criterio 4): solo cambian rótulos. Los diálogos se abren ya en el idioma nuevo (leen `t()` al crearse)."""
+        # Primero los paneles: su título cambia también el texto de su acción (toggleViewAction), que los rótulos
+        # vuelven a poner después con su & y su atajo (Ver → Análisis gramatical, Ver → Panel de navegación).
+        self.panel_analisis.retraducir()
+        self.panel_navegacion.retraducir()
+        self.find_bar.retraducir()
+        self.rotulos.retraducir()
+        self.llenar_menu_resaltados()  # «Quitar resaltado», «Editar resaltados…» y la pista del botón
+        self.llenar_menu_colores()
+        self.permitir_modo_pagina(self.acc_pagina.isEnabled())  # la pista del botón Página/Continuo
+        self._update_title()
+        self._principal.actualizar_pagina()
+        if self._cargado:
+            self._contar()
+            self._editor.poner_textos(textos.textos_del_editor())  # los avisos del editor, por el puente (ADR-22)
 
