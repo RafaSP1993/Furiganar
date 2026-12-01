@@ -174,7 +174,7 @@ html.vertical #editor .salto {
               center / 1px 100% no-repeat;
 }
 #editor .salto::after {
-  content: "改ページ · Salto de página";
+  content: var(--texto-salto, "改ページ · Salto de página"); /* lo pone Python en el idioma de la interfaz (6j) */
   padding-inline: 0.6em;
   background: var(--papel);
   color: var(--tinta-ruby);

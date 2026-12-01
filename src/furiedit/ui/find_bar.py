@@ -1,11 +1,14 @@
 """Barra de buscar y reemplazar (abajo de la ventana).
 
 Desde la 6i.3 busca por el puente del editor (`adaptadores.EditorPuente`: `buscar`, `reemplazar` y
-`reemplazar_todo`), sin armar JS en cadenas.
+`reemplazar_todo`), sin armar JS en cadenas. Desde la 6j, sus textos salen de `t()` y `retraducir()` los vuelve a
+poner al cambiar de idioma (RF-43).
 """
 from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QCheckBox, QLabel, QLineEdit, QPushButton, QToolBar, QWidget
+
+from ..textos import t
 
 if TYPE_CHECKING:
     from .adaptadores import EditorPuente
@@ -13,12 +16,13 @@ if TYPE_CHECKING:
 
 class FindBar(QToolBar):
     def __init__(self, parent: QWidget, editor: "EditorPuente") -> None:
-        super().__init__("Buscar y reemplazar", parent)
+        super().__init__(t("barra.buscar"), parent)
         self._editor = editor
         self.setMovable(False)
 
-        self.buscar = QLineEdit(placeholderText="Buscar")
-        self.reemplazo = QLineEdit(placeholderText="Reemplazar por")
+        self.buscar = QLineEdit()
+        self.reemplazo = QLineEdit()
+        self._resultado: tuple[str, dict[str, object]] | None = None  # lo que dice `estado`, para retraducirlo
         self.estado = QLabel("")
         self.buscar.returnPressed.connect(self.siguiente)
         self.reemplazo.returnPressed.connect(self.reemplazar)
@@ -31,27 +35,50 @@ class FindBar(QToolBar):
             self.addWidget(boton)
         self.addSeparator()
         self.addWidget(self.reemplazo)
-        for texto, funcion in (("Reemplazar", self.reemplazar), ("Reemplazar todo", self.reemplazar_todo)):
-            boton = QPushButton(texto)
+        self.botones: list[tuple[QPushButton, str]] = []
+        for clave, funcion in (
+            ("buscar.reemplazar", self.reemplazar),
+            ("buscar.reemplazar_todo", self.reemplazar_todo),
+        ):
+            boton = QPushButton()
             boton.clicked.connect(funcion)
             self.addWidget(boton)
+            self.botones.append((boton, clave))
         self.addSeparator()
         # Como en Word japonés (Fase 6f): Ａ = A, ｶﾞ = ガ, か = カ. La regla está
         # en conversion.tablas_busqueda (con tests); el editor la aplica.
-        self.ignorar_ancho = QCheckBox("Ignorar 全角/半角")
-        self.ignorar_ancho.setToolTip("Ignorar ancho completo/medio: Ａ = A, １ = 1, ｶﾞ = ガ")
-        self.ignorar_kana = QCheckBox("Ignorar ひらがな/カタカナ")
-        self.ignorar_kana.setToolTip("Ignorar hiragana/katakana: か = カ")
+        self.ignorar_ancho = QCheckBox()
+        self.ignorar_kana = QCheckBox()
         for casilla in (self.ignorar_ancho, self.ignorar_kana):
             self.addWidget(casilla)
         self.addSeparator()
         self.addWidget(self.estado)
-        cerrar = QPushButton("✕")
-        cerrar.setFixedWidth(32)
-        cerrar.setToolTip("Cerrar (Esc)")
-        cerrar.clicked.connect(self.hide)
-        self.addWidget(cerrar)
+        self.cerrar = QPushButton("✕")
+        self.cerrar.setFixedWidth(32)
+        self.cerrar.clicked.connect(self.hide)
+        self.addWidget(self.cerrar)
+        self.retraducir()
         self.hide()
+
+    def retraducir(self) -> None:
+        """Los textos de la barra en el idioma actual (al crearla y al cambiar de idioma)."""
+        self.setWindowTitle(t("barra.buscar"))
+        self.buscar.setPlaceholderText(t("buscar.buscar"))
+        self.reemplazo.setPlaceholderText(t("buscar.reemplazar_por"))
+        for boton, clave in self.botones:
+            boton.setText(t(clave))
+        self.ignorar_ancho.setText(t("buscar.ignorar_ancho"))
+        self.ignorar_ancho.setToolTip(t("pista.ignorar_ancho"))
+        self.ignorar_kana.setText(t("buscar.ignorar_kana"))
+        self.ignorar_kana.setToolTip(t("pista.ignorar_kana"))
+        self.cerrar.setToolTip(t("pista.cerrar_busqueda"))
+        if self._resultado:
+            clave, valores = self._resultado
+            self.estado.setText(t(clave, **valores))
+
+    def _poner_estado(self, clave: str | None, **valores: object) -> None:
+        self._resultado = (clave, valores) if clave else None
+        self.estado.setText(t(clave, **valores) if clave else "")
 
     def mostrar(self, con_reemplazo: bool, texto_inicial: str = "") -> None:
         if texto_inicial and "\n" not in texto_inicial:
@@ -77,16 +104,16 @@ class FindBar(QToolBar):
     def _texto(self) -> str | None:
         texto = self.buscar.text()
         if not texto:
-            self.estado.setText("")
+            self._poner_estado(None)
             self.buscar.setFocus()
             return None
         return texto
 
     def _mostrar_resultado(self, r) -> None:
         if not r or not r["total"]:
-            self.estado.setText("Sin resultados")
+            self._poner_estado("buscar.sin_resultados")
         else:
-            self.estado.setText(f"{r['indice']} de {r['total']}")
+            self._poner_estado("buscar.x_de_y", x=r["indice"], y=r["total"])
 
     def siguiente(self) -> None:
         if texto := self._texto():
@@ -104,5 +131,5 @@ class FindBar(QToolBar):
         if texto := self._texto():
             self._editor.reemplazar_todo(
                 texto, self.reemplazo.text(), self._opciones(),
-                lambda n: self.estado.setText(f"{n or 0} reemplazos"),
+                lambda n: self._poner_estado("buscar.reemplazos", n=n or 0),
             )

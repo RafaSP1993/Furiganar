@@ -129,6 +129,7 @@ CASOS = [
     ("estado_menu", (), "estadoMenu", [], True),
     ("aplicar_tema", ("oscuro",), "aplicarTema", ["oscuro"], False),
     ("aviso_temporal", ("F11 o Esc",), "avisoTemporal", ["F11 o Esc"], False),
+    ("poner_textos", ({"pistaLectura": "F2"},), "ponerTextos", [{"pistaLectura": "F2"}], False),
     ("buscar", ("ガ", True, {"ancho": True, "kana": False}), "buscar", ["ガ", True, {"ancho": True, "kana": False}],
      True),
     ("reemplazar", ("a", "b", {"ancho": False, "kana": False}), "reemplazar",

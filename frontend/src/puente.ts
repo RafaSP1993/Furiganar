@@ -9,7 +9,7 @@
 //
 // Este módulo es lógica pura (sin el editor): lo prueba Vitest.
 
-/** Las funciones que Python puede llamar: la misma lista que `schemas.ComandoEditor` (las 60). */
+/** Las funciones que Python puede llamar: la misma lista que `schemas.ComandoEditor` (las 61). */
 export const COMANDOS_PUENTE = [
   // furigana
   "activarAutoFurigana", "pedirSeleccionFurigana", "terminarPedidoFurigana", "textoPendiente",
@@ -20,6 +20,8 @@ export const COMANDOS_PUENTE = [
   // vista y página
   "aplicarTema", "aplicarVista", "mostrarMarcas", "ponerZoomVista", "avisoTemporal", "configurarPagina",
   "modoPagina", "infoPaginas", "irAPagina", "datosEstadisticas", "estadisticasConPaginas", "tablasBusqueda",
+  // idioma de la interfaz (6j, RF-43): los textos propios del editor
+  "ponerTextos",
   // formato
   "formatear", "quitarFormato", "resaltar", "colorear", "aplicarEstilo", "formatoSeleccion", "estadoYUsos",
   "usosDatos", "formatoParaEstilo", "cifrasEnHorizontal", "textosParaConvertir", "aplicarConversion",

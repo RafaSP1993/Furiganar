@@ -116,6 +116,7 @@ module = [
     "furiedit.io_utils",
     "furiedit.html_utils",
     "furiedit.log",
+    "furiedit.textos",
     "furiedit.services.*",
     "furiedit.presenters.*",
 ]

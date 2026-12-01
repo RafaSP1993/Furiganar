@@ -1,6 +1,8 @@
 """Diálogos: editar una lectura (F2, furigana manual), el diccionario personal,
 los resaltados con nombre del documento, sus estilos de párrafo y la
-numeración de las páginas (Fase 6h)."""
+numeración de las páginas (Fase 6h).
+
+Desde la 6j sus textos salen de `t()` (RF-43): cada diálogo se abre en el idioma de la interfaz."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
@@ -28,6 +30,7 @@ from PySide6.QtWidgets import (
 
 from ..document import NUMERO_INICIO_MAX, NUMERO_TEXTO_MAX, texto_numero
 from ..presenters.estilo import es_estilo_base, nuevo_id, puede_quitar_fila, texto_parrafos, texto_sitios
+from ..textos import t
 from .iconos import fuentes_japonesas, icono_color
 
 # Color de un resaltado nuevo, hasta que el usuario elija el suyo.
@@ -55,7 +58,7 @@ class DialogoLectura(QDialog):
         self.combo.setEditable(True)  # se puede escribir una lectura que no esté en la lista
         self.combo.addItems(candidatas)
         self.combo.setMinimumWidth(300)
-        self.recordar = QCheckBox("Usar siempre esta lectura (diccionario personal)")
+        self.recordar = QCheckBox(t("dialogo.lectura.recordar"))
         botones = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
@@ -64,12 +67,12 @@ class DialogoLectura(QDialog):
 
         pistas = []
         if len(candidatas) > 1:
-            pistas.append("Despliega la lista para ver otras lecturas conocidas.")
+            pistas.append(t("dialogo.lectura.pista_lista"))
         if vacia_quita:
-            pistas.append("Déjala vacía para quitar el furigana.")
+            pistas.append(t("dialogo.lectura.pista_vacia"))
         caja = QVBoxLayout(self)
         caja.addWidget(palabra)
-        caja.addWidget(QLabel("Lectura:"))
+        caja.addWidget(QLabel(t("dialogo.lectura.lectura")))
         caja.addWidget(self.combo)
         if pistas:
             ayuda = QLabel("\n".join(pistas))
@@ -89,18 +92,18 @@ class DialogoDiccionario(QDialog):
 
     def __init__(self, padre, entradas: dict[str, str]):
         super().__init__(padre)
-        self.setWindowTitle("Diccionario personal")
+        self.setWindowTitle(t("dialogo.diccionario.titulo"))
         self.resize(460, 420)
         self.tabla = QTableWidget(0, 2)
-        self.tabla.setHorizontalHeaderLabels(["Palabra", "Lectura"])
+        self.tabla.setHorizontalHeaderLabels([t("dialogo.diccionario.palabra"), t("dialogo.diccionario.lectura")])
         self.tabla.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.tabla.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         for palabra, lectura in sorted(entradas.items()):
             self._fila(palabra, lectura)
 
-        anadir = QPushButton("&Añadir")
+        anadir = QPushButton(t("boton.anadir"))
         anadir.clicked.connect(self._nueva)
-        quitar = QPushButton("&Quitar")
+        quitar = QPushButton(t("boton.quitar"))
         quitar.clicked.connect(self._quitar)
         fila_botones = QHBoxLayout()
         fila_botones.addWidget(anadir)
@@ -114,10 +117,7 @@ class DialogoDiccionario(QDialog):
 
         caja = QVBoxLayout(self)
         caja.addWidget(
-            QLabel(
-                "Estas lecturas se usan siempre al poner furigana automático en textos nuevos.\n"
-                "Incluye el okurigana si quieres limitarlas a una forma (辛い → つらい)."
-            )
+            QLabel(t("dialogo.diccionario.ayuda"))
         )
         caja.addWidget(self.tabla)
         caja.addLayout(fila_botones)
@@ -168,7 +168,7 @@ class DialogoColores(QDialog):
         self.usos = usos or {}
         self.prefijo, self.nuevo, self.que = prefijo, nuevo, que
         self.tabla = QTableWidget(0, 1 + len(columnas))
-        self.tabla.setHorizontalHeaderLabels(["Nombre"] + [c[1] for c in columnas])
+        self.tabla.setHorizontalHeaderLabels([t("dialogo.colores.nombre")] + [c[1] for c in columnas])
         cabecera = self.tabla.horizontalHeader()
         cabecera.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for i in range(len(columnas)):
@@ -178,11 +178,11 @@ class DialogoColores(QDialog):
         for f in filas:
             self._fila(f["id"], f["nombre"], [f[c] for c, _ in columnas])
 
-        anadir = QPushButton("&Añadir")
+        anadir = QPushButton(t("boton.anadir"))
         anadir.clicked.connect(self._anadir)
-        color = QPushButton("Cambiar &color…")
+        color = QPushButton(t("boton.cambiar_color"))
         color.clicked.connect(self._color)
-        quitar = QPushButton("&Quitar")
+        quitar = QPushButton(t("boton.quitar"))
         quitar.clicked.connect(self._quitar)
         fila_botones = QHBoxLayout()
         for b in (anadir, color, quitar):
@@ -218,7 +218,8 @@ class DialogoColores(QDialog):
         return celda
 
     def _anadir(self) -> None:
-        n = self._fila(self._nuevo_id(), f"Nuevo {self.que}", [self.nuevo[c] for c, _ in self.columnas])
+        nombre = t(f"dialogo.colores.nuevo_{self.que}")
+        n = self._fila(self._nuevo_id(), nombre, [self.nuevo[c] for c, _ in self.columnas])
         self.tabla.setCurrentCell(n, 0)
         self.tabla.editItem(self.tabla.item(n, 0))
 
@@ -243,7 +244,8 @@ class DialogoColores(QDialog):
     def _cambiar_color(self, fila: int, columna: int) -> None:
         actual = QColor(self.tabla.item(fila, columna).text())
         cabecera = self.columnas[columna - 1][1]
-        elegido = QColorDialog.getColor(actual, self, f"Color del {self.que}: {cabecera.lower()}")
+        titulo = t(f"dialogo.colores.color_del_{self.que}", columna=cabecera.lower())
+        elegido = QColorDialog.getColor(actual, self, titulo)
         if elegido.isValid():
             self.tabla.setItem(fila, columna, self._celda_color(elegido.name()))
 
@@ -252,7 +254,7 @@ class DialogoColores(QDialog):
         if fila < 0:
             return
         if not puede_quitar_fila(self.tabla.rowCount()):
-            QMessageBox.information(self, self.windowTitle(), f"Tiene que quedar al menos un {self.que}.")
+            QMessageBox.information(self, self.windowTitle(), t(f"dialogo.colores.queda_uno_{self.que}"))
             return
         celda = self.tabla.item(fila, 0)
         veces = self.usos.get(celda.data(Qt.ItemDataRole.UserRole), 0)
@@ -261,8 +263,7 @@ class DialogoColores(QDialog):
             B = QMessageBox.StandardButton
             resp = QMessageBox.question(
                 self, self.windowTitle(),
-                f"«{celda.text()}» está en {sitios} del texto. Si lo quitas, ese texto se "
-                f"queda sin él (se puede deshacer con Ctrl+Z en el texto). ¿Quitarlo?",
+                t("dialogo.colores.quitar_usado", nombre=celda.text(), sitios=sitios),
                 B.Yes | B.No, B.No,
             )
             if resp != B.Yes:
@@ -288,9 +289,8 @@ class DialogoResaltados(DialogoColores):
 
     def __init__(self, padre, resaltados: list[dict], usos: dict | None = None):
         super().__init__(
-            padre, "Editar resaltados", resaltados, [("color", "Color")], usos,
-            "Ponle a cada color el nombre que te sirva («Verde: vocabulario nuevo»).\n"
-            "El texto ya resaltado cambia de color solo. Doble clic en el color para cambiarlo.",
+            padre, t("dialogo.resaltados.titulo"), resaltados, [("color", t("dialogo.resaltados.color"))], usos,
+            t("dialogo.resaltados.ayuda"),
             "r", {"color": COLOR_NUEVO}, "resaltado",
         )
 
@@ -303,20 +303,19 @@ class DialogoColoresTexto(DialogoColores):
 
     def __init__(self, padre, colores: list[dict], usos: dict | None = None):
         super().__init__(
-            padre, "Editar colores del texto", colores,
-            [("claro", "Tema claro"), ("oscuro", "Tema oscuro")], usos,
-            "Cada color tiene dos tonos: uno para el tema claro (y sepia, y el PDF) y otro,\n"
-            "más claro, para que se lea sobre el fondo oscuro. Doble clic en un tono para cambiarlo.",
+            padre, t("dialogo.colores_texto.titulo"), colores,
+            [("claro", t("dialogo.colores_texto.claro")), ("oscuro", t("dialogo.colores_texto.oscuro"))], usos,
+            t("dialogo.colores_texto.ayuda"),
             "c", {"claro": COLOR_TEXTO_NUEVO[0], "oscuro": COLOR_TEXTO_NUEVO[1]}, "color",
         )
 
 
 # Alineaciones, en el orden del desplegable: (clave que se guarda, texto).
 ALINEACIONES = [
-    ("izquierda", "Izquierda"),
-    ("centro", "Centro"),
-    ("derecha", "Derecha"),
-    ("justificado", "Justificado"),
+    ("izquierda", "alineacion.izquierda"),
+    ("centro", "alineacion.centro"),
+    ("derecha", "alineacion.derecha"),
+    ("justificado", "alineacion.justificado"),
 ]
 
 
@@ -332,7 +331,7 @@ class DialogoEstilos(QDialog):
     def __init__(self, padre, estilos: list[dict], base: dict | None = None,
                  usos: dict | None = None):
         super().__init__(padre)
-        self.setWindowTitle("Estilos")
+        self.setWindowTitle(t("dialogo.estilos.titulo"))
         self.resize(580, 500)
         self.estilos = [dict(e) for e in estilos]
         self.base = base or {}
@@ -349,19 +348,19 @@ class DialogoEstilos(QDialog):
         self.tamano = QSpinBox()
         self.tamano.setRange(0, 200)
         self.tamano.setSuffix(" pt")
-        self.negrita = QCheckBox("Negrita")
-        self.subrayado = QCheckBox("Subrayado")
-        self.bouten = QCheckBox("Puntos de énfasis (傍点)")
+        self.negrita = QCheckBox(t("dialogo.estilos.negrita"))
+        self.subrayado = QCheckBox(t("dialogo.estilos.subrayado"))
+        self.bouten = QCheckBox(t("dialogo.estilos.bouten"))
         self.color = QPushButton()
         self.color.clicked.connect(self._elegir_color)
-        self.sin_color = QPushButton("Quitar")
-        self.sin_color.setToolTip("Usar el color del tema (se lee en claro y en oscuro)")
+        self.sin_color = QPushButton(t("dialogo.estilos.quitar_color"))
+        self.sin_color.setToolTip(t("pista.estilos.quitar_color"))
         self.sin_color.clicked.connect(lambda: self._poner_color(""))
         self.alineacion = QComboBox()
         for clave, texto in ALINEACIONES:
-            self.alineacion.addItem(texto, clave)
+            self.alineacion.addItem(t(texto), clave)
         self.sangria, self.primera, self.antes, self.despues = (self._medida() for _ in range(4))
-        self.primera.setToolTip("字下げ: cuánto entra la primera línea (1 em = un carácter)")
+        self.primera.setToolTip(t("pista.estilos.primera"))
         # Interlineado en veces el tamaño de la letra. El mínimo de la casilla
         # (1,7) significa «heredado»; el primer valor de verdad es 1,8, que es
         # lo mínimo para que el furigana no choque con la línea de arriba.
@@ -369,13 +368,13 @@ class DialogoEstilos(QDialog):
         self.interlineado.setRange(1.7, 4.0)
         self.interlineado.setSingleStep(0.1)
         self.interlineado.setDecimals(2)
-        self.interlineado.setToolTip("Veces el tamaño de la letra; no baja de 1,8 para que quepa el furigana")
+        self.interlineado.setToolTip(t("pista.estilos.interlineado"))
         self.espaciado = QDoubleSpinBox()
         self.espaciado.setRange(-0.2, 1.0)
         self.espaciado.setSingleStep(0.05)
         self.espaciado.setDecimals(2)
         self.espaciado.setSuffix(" em")
-        self.espaciado.setToolTip("Espacio entre caracteres (文字間隔); 0 = el de Normal")
+        self.espaciado.setToolTip(t("pista.estilos.espaciado"))
         self._color_actual = ""
 
         fila_color = QHBoxLayout()
@@ -385,18 +384,18 @@ class DialogoEstilos(QDialog):
         for caja in (self.negrita, self.subrayado, self.bouten):
             marcas.addWidget(caja)
         formulario = QFormLayout()
-        formulario.addRow("&Nombre:", self.nombre)
-        formulario.addRow("&Fuente:", self.fuente)
-        formulario.addRow("&Tamaño:", self.tamano)
+        formulario.addRow(t("dialogo.estilos.nombre"), self.nombre)
+        formulario.addRow(t("dialogo.estilos.fuente"), self.fuente)
+        formulario.addRow(t("dialogo.estilos.tamano"), self.tamano)
         formulario.addRow("", marcas)
-        formulario.addRow("&Color:", fila_color)
-        formulario.addRow("&Alineación:", self.alineacion)
-        formulario.addRow("San&gría del párrafo:", self.sangria)
-        formulario.addRow("Primera &línea (字下げ):", self.primera)
-        formulario.addRow("&Interlineado:", self.interlineado)
-        formulario.addRow("Es&paciado entre caracteres:", self.espaciado)
-        formulario.addRow("Espacio a&ntes:", self.antes)
-        formulario.addRow("Espacio &después:", self.despues)
+        formulario.addRow(t("dialogo.estilos.color"), fila_color)
+        formulario.addRow(t("dialogo.estilos.alineacion"), self.alineacion)
+        formulario.addRow(t("dialogo.estilos.sangria"), self.sangria)
+        formulario.addRow(t("dialogo.estilos.primera"), self.primera)
+        formulario.addRow(t("dialogo.estilos.interlineado"), self.interlineado)
+        formulario.addRow(t("dialogo.estilos.espaciado"), self.espaciado)
+        formulario.addRow(t("dialogo.estilos.antes"), self.antes)
+        formulario.addRow(t("dialogo.estilos.despues"), self.despues)
         self.pista = QLabel()
         self.pista.setWordWrap(True)
         self.pista.setEnabled(False)  # texto gris: secundario
@@ -404,9 +403,9 @@ class DialogoEstilos(QDialog):
         caja_derecha = QWidget()
         caja_derecha.setLayout(formulario)
 
-        nuevo = QPushButton("&Nuevo estilo a partir de la selección")
+        nuevo = QPushButton(t("dialogo.estilos.nuevo"))
         nuevo.clicked.connect(self._nuevo)
-        self.eliminar = QPushButton("&Eliminar estilo")
+        self.eliminar = QPushButton(t("dialogo.estilos.eliminar"))
         self.eliminar.clicked.connect(self._eliminar)
         botones = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -454,11 +453,13 @@ class DialogoEstilos(QDialog):
         self._cargando = True
         self.nombre.setText(e["nombre"])
         self.fuente.clear()
-        fuentes_japonesas(self.fuente, "(la del editor)" if normal else "(la de Normal)")
+        heredada = t("dialogo.estilos.fuente_editor" if normal else "dialogo.estilos.fuente_normal")
+        fuentes_japonesas(self.fuente, heredada)
         if e["fuente"] and self.fuente.findData(e["fuente"]) < 0:
-            self.fuente.addItem(e["fuente"] + " (no instalada)", e["fuente"])
+            self.fuente.addItem(t("dialogo.estilos.no_instalada", fuente=e["fuente"]), e["fuente"])
         self.fuente.setCurrentIndex(max(0, self.fuente.findData(e["fuente"])))
-        self.tamano.setSpecialValueText("(el del editor)" if normal else "(el de Normal)")
+        heredado = t("dialogo.estilos.el_del_editor" if normal else "dialogo.estilos.el_de_normal")
+        self.tamano.setSpecialValueText(heredado)
         self.tamano.setValue(int(e["tamano"]))
         self.negrita.setChecked(e["negrita"])
         self.subrayado.setChecked(e["subrayado"])
@@ -471,16 +472,11 @@ class DialogoEstilos(QDialog):
             # En Normal el espacio alrededor del texto lo pone el «papel».
             campo.setEnabled(not normal)
         self.primera.setValue(float(e["primera"]))
-        self.interlineado.setSpecialValueText("(el del editor)" if normal else "(el de Normal)")
+        self.interlineado.setSpecialValueText(heredado)
         self.interlineado.setValue(float(e["interlineado"]) or 1.7)
         self.espaciado.setValue(float(e["espaciado"]))
         self.eliminar.setEnabled(not normal)
-        self.pista.setText(
-            "Normal es la base: los demás estilos heredan lo que no digan. El espacio y la "
-            "sangría de Normal los pone el margen del editor."
-            if normal else
-            "Un color propio se guarda tal cual: comprueba que se lea también con el tema oscuro."
-        )
+        self.pista.setText(t("dialogo.estilos.pista_normal" if normal else "dialogo.estilos.pista_color"))
         self._cargando = False
 
     def _guardar_actual(self) -> None:
@@ -506,12 +502,12 @@ class DialogoEstilos(QDialog):
 
     def _poner_color(self, color: str) -> None:
         self._color_actual = color
-        self.color.setText(color or "(el del tema)")
+        self.color.setText(color or t("dialogo.estilos.color_del_tema"))
         self.color.setIcon(icono_color(color) if color else QIcon())
 
     def _elegir_color(self) -> None:
         elegido = QColorDialog.getColor(
-            QColor(self._color_actual or "#000000"), self, "Color del texto"
+            QColor(self._color_actual or "#000000"), self, t("dialogo.estilos.color_del_texto")
         )
         if elegido.isValid():
             self._poner_color(elegido.name())
@@ -521,7 +517,7 @@ class DialogoEstilos(QDialog):
         self._guardar_actual()
         nuevo = {
             "id": self._nuevo_id(),
-            "nombre": "Estilo nuevo",
+            "nombre": t("dialogo.estilos.estilo_nuevo"),
             "fuente": self.base.get("fuente", "") or "",
             "tamano": int(self.base.get("tamano") or 0),
             "negrita": bool(self.base.get("negrita")),
@@ -553,9 +549,8 @@ class DialogoEstilos(QDialog):
             parrafos = texto_parrafos(veces)
             B = QMessageBox.StandardButton
             resp = QMessageBox.question(
-                self, "Eliminar estilo",
-                f"«{e['nombre']}» lo usan {parrafos}, que volverán a Normal "
-                "(se puede deshacer con Ctrl+Z en el texto). ¿Eliminarlo?",
+                self, t("dialogo.estilos.eliminar_titulo"),
+                t("dialogo.estilos.eliminar_usado", nombre=e["nombre"], parrafos=parrafos),
                 B.Yes | B.No, B.No,
             )
             if resp != B.Yes:
@@ -583,16 +578,16 @@ class DialogoEstilos(QDialog):
 
 # Numeración de páginas (RF-41): texto de cada opción y su valor en los datos.
 POSICIONES_NUMERO = [
-    ("Abajo al centro", "abajo-centro"),
-    ("Abajo a la derecha", "abajo-derecha"),
-    ("Abajo a la izquierda", "abajo-izquierda"),
-    ("Arriba al centro", "arriba-centro"),
-    ("Arriba a la derecha", "arriba-derecha"),
+    ("numeracion.abajo_centro", "abajo-centro"),
+    ("numeracion.abajo_derecha", "abajo-derecha"),
+    ("numeracion.abajo_izquierda", "abajo-izquierda"),
+    ("numeracion.arriba_centro", "arriba-centro"),
+    ("numeracion.arriba_derecha", "arriba-derecha"),
 ]
 FORMATOS_NUMERO = [
-    ("1 2 3", "arabe"),
-    ("１ ２ ３ (ancho completo)", "ancho"),
-    ("一 二 三 (kanji)", "kanji"),
+    ("numeracion.arabe", "arabe"),
+    ("numeracion.ancho", "ancho"),
+    ("numeracion.kanji", "kanji"),
 ]
 
 
@@ -603,29 +598,29 @@ class DialogoNumeracion(QDialog):
 
     def __init__(self, padre, numeracion: dict):
         super().__init__(padre)
-        self.setWindowTitle("Numeración de páginas")
+        self.setWindowTitle(t("dialogo.numeracion.titulo"))
         self._original = dict(numeracion)
-        self.activa = QCheckBox("&Numerar las páginas")
+        self.activa = QCheckBox(t("dialogo.numeracion.activa"))
         self.activa.setChecked(True)
         self.posicion = QComboBox()
         for texto, valor in POSICIONES_NUMERO:
-            self.posicion.addItem(texto, valor)
+            self.posicion.addItem(t(texto), valor)
         self.formato = QComboBox()
         for texto, valor in FORMATOS_NUMERO:
-            self.formato.addItem(texto, valor)
+            self.formato.addItem(t(texto), valor)
         self.inicio = QSpinBox()
         self.inicio.setRange(1, NUMERO_INICIO_MAX)
-        self.primera = QCheckBox("Número también en la &primera página")
-        self.primera.setToolTip("Desmárcala si la primera página es una portada")
+        self.primera = QCheckBox(t("dialogo.numeracion.primera"))
+        self.primera.setToolTip(t("pista.numeracion.primera"))
         self.prefijo = QLineEdit()
         self.sufijo = QLineEdit()
         for campo in (self.prefijo, self.sufijo):
             campo.setMaxLength(NUMERO_TEXTO_MAX)
-            campo.setPlaceholderText("(nada)")
-        self.prefijo.setToolTip("Texto delante del número; por ejemplo «- » para «- 1 -»")
-        self.sufijo.setToolTip("Texto detrás del número; por ejemplo « -» para «- 1 -»")
-        self.total = QCheckBox("Mostrar el &total de páginas (1 / 12)")
-        self.total.setToolTip("Detrás del número, « / » y el número de hojas del documento")
+            campo.setPlaceholderText(t("dialogo.numeracion.nada"))
+        self.prefijo.setToolTip(t("pista.numeracion.prefijo"))
+        self.sufijo.setToolTip(t("pista.numeracion.sufijo"))
+        self.total = QCheckBox(t("dialogo.numeracion.total"))
+        self.total.setToolTip(t("pista.numeracion.total"))
         self.previa = QLabel()
         letra = self.previa.font()
         letra.setPointSizeF(letra.pointSizeF() * 1.4)
@@ -640,17 +635,17 @@ class DialogoNumeracion(QDialog):
         self.total.setChecked(bool(numeracion.get("total")))
 
         formulario = QFormLayout()
-        formulario.addRow("&Posición:", self.posicion)
-        formulario.addRow("&Formato:", self.formato)
-        formulario.addRow("&Empezar en:", self.inicio)
+        formulario.addRow(t("dialogo.numeracion.posicion"), self.posicion)
+        formulario.addRow(t("dialogo.numeracion.formato"), self.formato)
+        formulario.addRow(t("dialogo.numeracion.inicio"), self.inicio)
         formulario.addRow("", self.primera)
-        formulario.addRow("&Texto delante:", self.prefijo)
-        formulario.addRow("Texto &detrás:", self.sufijo)
+        formulario.addRow(t("dialogo.numeracion.prefijo"), self.prefijo)
+        formulario.addRow(t("dialogo.numeracion.sufijo"), self.sufijo)
         formulario.addRow("", self.total)
-        formulario.addRow("Vista previa:", self.previa)
+        formulario.addRow(t("dialogo.numeracion.previa"), self.previa)
         self.opciones = QWidget()
         self.opciones.setLayout(formulario)
-        nota = QLabel("Los números se ven en modo página (Ver → Modo página) y salen en el PDF.")
+        nota = QLabel(t("dialogo.numeracion.nota"))
         nota.setEnabled(False)  # texto gris: secundario
         nota.setWordWrap(True)
         botones = QDialogButtonBox(
@@ -689,7 +684,7 @@ class DialogoNumeracion(QDialog):
         """Las dos primeras hojas de un documento de 12, con las opciones de ahora."""
         n = self.numeracion()
         if not n["activa"]:
-            self.previa.setText("(sin números)")
+            self.previa.setText(t("dialogo.numeracion.sin_numeros"))
             return
         hojas = [texto_numero(n, k, 12) or "—" for k in (0, 1)]
         self.previa.setText(f"{hojas[0]}   ·   {hojas[1]}   ·   …")

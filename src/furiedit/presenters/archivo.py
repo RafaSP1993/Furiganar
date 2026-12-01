@@ -22,17 +22,35 @@ from .. import document, export
 from ..log import get_logger
 from ..services.autorrecuperacion import AutoRecoveryService
 from ..services.recientes import RecentFilesService
+from ..textos import t
 from .estado import EstadoDocumento
 from .puertos import EditorDocumento, Programador, VistaArchivo
 
 logger = get_logger(__name__)
 
-FILTRO = "Documentos FuriEdit (*.html *.htm);;Todos los archivos (*)"
-FILTRO_TEXTO = "Texto (*.txt);;Todos los archivos (*)"
-# Exportar: (título del diálogo, filtro, sufijo)
-EXPORTAR_HTML = ("Exportar a HTML", "Página web (*.html)", ".html")
-EXPORTAR_TEXTO = ("Exportar a texto plano", "Texto (*.txt)", ".txt")
-EXPORTAR_PDF = ("Exportar a PDF", "PDF (*.pdf)", ".pdf")
+
+
+# Los filtros y los títulos de los diálogos de archivo se piden al abrirlos, en el idioma de la interfaz (RF-43, 6j).
+def filtro() -> str:
+    return t("archivo.filtro_documentos")
+
+
+def filtro_texto() -> str:
+    return t("archivo.filtro_texto")
+
+
+def _exportar_html() -> tuple[str, str, str]:
+    """Exportar: (título del diálogo, filtro, sufijo)."""
+    return (t("archivo.exportar_html"), t("archivo.filtro_html"), ".html")
+
+
+def _exportar_texto() -> tuple[str, str, str]:
+    return (t("archivo.exportar_texto"), t("archivo.filtro_txt"), ".txt")
+
+
+def _exportar_pdf() -> tuple[str, str, str]:
+    return (t("archivo.exportar_pdf"), t("archivo.filtro_pdf"), ".pdf")
+
 
 Despues = Callable[[], None] | None  # lo que se hace tras guardar (Nuevo, Abrir, cerrar…), si se guarda bien
 
@@ -74,7 +92,7 @@ class FilePresenter:
 
     def poner_contenido(self, html: str, path: Path | None, datos: dict[str, Any] | None = None) -> None:
         """Vuelca `html` en el editor y deja el documento como «limpio»."""
-        self.estado.datos = copy.deepcopy(datos or document.DATOS_POR_DEFECTO)
+        self.estado.datos = copy.deepcopy(datos) if datos else document.datos_nuevos()
         self._aplicar_datos()
         self._al_cambiar_de_documento()  # el análisis y el furigana en marcha eran del documento anterior
         self.editor.poner_contenido(html, lambda _r: self._tras_cargar())
@@ -111,7 +129,7 @@ class FilePresenter:
         self.confirmar_descartar(self._abrir_con_dialogo)
 
     def _abrir_con_dialogo(self) -> None:
-        nombre = self.vista.pedir_ruta_abrir("Abrir", FILTRO)
+        nombre = self.vista.pedir_ruta_abrir(t("archivo.abrir"), filtro())
         if nombre:
             self.abrir_ruta(Path(nombre))
 
@@ -120,7 +138,7 @@ class FilePresenter:
         try:
             html, datos = document.load(str(ruta))
         except (OSError, ValueError) as e:
-            self.vista.mostrar_error("No se pudo abrir el archivo", e)
+            self.vista.mostrar_error(t("error.abrir"), e)
             return False
         self.poner_contenido(html, ruta, datos)
         self.recientes.anadir(ruta)
@@ -133,7 +151,7 @@ class FilePresenter:
             if not Path(ruta).is_file():
                 self.recientes.quitar(ruta)
                 self.vista.mostrar_advertencia(
-                    "No se encuentra el archivo", f"{ruta}\n\nNo existe o se ha movido: se quita de la lista."
+                    t("archivo.no_encontrado"), t("archivo.no_encontrado_texto", ruta=ruta)
                 )
                 return
             self.abrir_ruta(Path(ruta))
@@ -148,7 +166,7 @@ class FilePresenter:
         self.confirmar_descartar(self._importar_con_dialogo)
 
     def _importar_con_dialogo(self) -> None:
-        nombre = self.vista.pedir_ruta_abrir("Importar texto", FILTRO_TEXTO)
+        nombre = self.vista.pedir_ruta_abrir(t("archivo.importar"), filtro_texto())
         if nombre:
             self.importar_ruta(Path(nombre))
 
@@ -157,12 +175,12 @@ class FilePresenter:
         try:
             html, codificacion = document.importar_texto(str(ruta))
         except OSError as e:
-            self.vista.mostrar_error("No se pudo importar el archivo", e)
+            self.vista.mostrar_error(t("error.importar"), e)
             return
         self.poner_contenido(html, None, None)
         self._marcar_modificado()
         self.vista.mostrar_aviso(
-            f"Importado «{ruta.name}» ({codificacion}). Para ponerle lecturas: Furigana → Añadir furigana.",
+            t("aviso.importado", nombre=ruta.name, codificacion=codificacion),
             10000,
         )
 
@@ -175,7 +193,7 @@ class FilePresenter:
             self.escribir(self.estado.path, despues)
 
     def guardar_como(self, despues: Despues = None) -> None:
-        nombre = self.vista.pedir_ruta_guardar("Guardar como", "", FILTRO)
+        nombre = self.vista.pedir_ruta_guardar(t("archivo.guardar_como"), "", filtro())
         if not nombre:
             return
         path = Path(nombre)
@@ -190,7 +208,7 @@ class FilePresenter:
             try:
                 document.save(str(path), html or "", self.estado.datos)
             except OSError as e:
-                self.vista.mostrar_error("No se pudo guardar el archivo", e)
+                self.vista.mostrar_error(t("error.guardar"), e)
                 return
             self.estado.path = path
             self.estado.dirty = False
@@ -207,7 +225,7 @@ class FilePresenter:
     def _ruta_exportar(self, titulo: str, filtro: str, sufijo: str) -> Path | None:
         """Pide dónde exportar, proponiendo el nombre del documento actual."""
         path = self.estado.path
-        base = path.with_suffix(sufijo) if path else Path("documento" + sufijo)
+        base = path.with_suffix(sufijo) if path else Path(t("archivo.nombre_propuesto") + sufijo)
         nombre = self.vista.pedir_ruta_guardar(titulo, str(base), filtro)
         if not nombre:
             return None
@@ -219,28 +237,28 @@ class FilePresenter:
             try:
                 escribir(str(ruta), html or "", self.estado.datos)
             except OSError as e:
-                self.vista.mostrar_error("No se pudo exportar", e)
+                self.vista.mostrar_error(t("error.exportar"), e)
                 return
-            self.vista.mostrar_aviso(f"Exportado: {ruta}")
+            self.vista.mostrar_aviso(t("aviso.exportado", ruta=ruta))
 
         self.editor.html_documento(al_recibir)
 
     def exportar_html(self) -> None:
-        if ruta := self._ruta_exportar(*EXPORTAR_HTML):
+        if ruta := self._ruta_exportar(*_exportar_html()):
             self._exportar_con(ruta, export.export_html)
 
     def exportar_texto(self) -> None:
-        if ruta := self._ruta_exportar(*EXPORTAR_TEXTO):
+        if ruta := self._ruta_exportar(*_exportar_texto()):
             self._exportar_con(ruta, export.export_text)
 
     def exportar_pdf(self) -> None:
         """PDF en A4 tal como se ve el editor (furigana, fuente, vertical, saltos de página…)."""
-        if ruta := self._ruta_exportar(*EXPORTAR_PDF):
+        if ruta := self._ruta_exportar(*_exportar_pdf()):
             self.exportar_pdf_a(ruta)
 
     def exportar_pdf_a(self, ruta: Path) -> None:
         """El PDF en `ruta`, sin diálogo: tema claro, al 100 % y sin cursor; la vista avisa al terminar."""
-        self.vista.mostrar_aviso("Generando PDF…")
+        self.vista.mostrar_aviso(t("aviso.generando_pdf"))
         self.vista.preparar_pdf()
         self.editor.quitar_foco(lambda _r: self.vista.imprimir_pdf(str(ruta)))
 
@@ -248,9 +266,9 @@ class FilePresenter:
         self.vista.restaurar_tras_pdf()
         self.editor.dar_foco()
         if ok:
-            self.vista.mostrar_aviso(f"Exportado: {ruta}")
+            self.vista.mostrar_aviso(t("aviso.exportado", ruta=ruta))
         else:
-            self.vista.mostrar_advertencia("No se pudo exportar", f"No se pudo crear {ruta}")
+            self.vista.mostrar_advertencia(t("error.exportar"), t("error.crear", ruta=ruta))
 
     # ---------- autorrecuperación (RF-19) ----------
 
@@ -290,8 +308,8 @@ class FilePresenter:
         """Si hay copias de un cierre brusco, se ofrece recuperarlas (la más nueva primero; en esta ventana cabe
         una). «Descartar» la borra y pasa a la siguiente; «Ahora no» la deja para la próxima vez."""
         for copia in self.copias.pendientes():
-            nombre = Path(copia["ruta"]).name if copia["ruta"] else "Sin título"
-            fecha = time.strftime("%d/%m/%Y a las %H:%M", time.localtime(copia["fecha"]))
+            nombre = Path(copia["ruta"]).name if copia["ruta"] else t("titulo.sin_titulo")
+            fecha = time.strftime(t("formato.fecha_copia"), time.localtime(copia["fecha"]))
             respuesta = self.vista.preguntar_recuperacion(nombre, fecha)
             if respuesta == "recuperar":
                 self.recuperar(copia)
@@ -305,7 +323,7 @@ class FilePresenter:
         try:
             html, datos = self.copias.cargar(copia["id"])
         except (OSError, ValueError) as e:
-            self.vista.mostrar_error("No se pudo recuperar la copia", e)
+            self.vista.mostrar_error(t("error.recuperar"), e)
             return
         ruta = Path(copia["ruta"]) if copia["ruta"] else None
         self.poner_contenido(html, ruta, datos)
@@ -317,7 +335,7 @@ class FilePresenter:
             self.copias.descartar(copia["id"])
         except OSError as err:
             logger.warning("No se pudo reasignar la copia de autorrecuperación: %s", err)
-        self.vista.mostrar_aviso("Documento recuperado: guárdalo para no perder los cambios.", 10000)
+        self.vista.mostrar_aviso(t("aviso.recuperado"), 10000)
 
 
-__all__ = ["EXPORTAR_HTML", "EXPORTAR_PDF", "EXPORTAR_TEXTO", "FILTRO", "FILTRO_TEXTO", "FilePresenter"]
+__all__ = ["FilePresenter", "filtro", "filtro_texto"]

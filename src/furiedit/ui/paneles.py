@@ -47,7 +47,7 @@ def construir_panel_analisis(v: "MainWindow") -> None:
     p.terminaciones_cambiadas.connect(v._terminaciones_analisis)
 
     v.acc_analisis = p.toggleViewAction()
-    actions.rotular_accion_analisis(v.acc_analisis)
+    actions.rotular_accion_analisis(v, v.acc_analisis)
     # Al abrir el panel se analiza, si no hay análisis: es lo que se espera ver.
     v.acc_analisis.toggled.connect(v._analisis.al_abrir_panel_analisis)
 
@@ -60,5 +60,5 @@ def construir_panel_navegacion(v: "MainWindow") -> None:
     v.panel_navegacion.ir_a.connect(v.ir_a_titulo)
     v.panel_navegacion.actualizar.connect(v.actualizar_esquema)
     v.acc_navegacion = v.panel_navegacion.toggleViewAction()
-    actions.rotular_accion_navegacion(v.acc_navegacion)
+    actions.rotular_accion_navegacion(v, v.acc_navegacion)
     v.acc_navegacion.toggled.connect(v._analisis.al_abrir_panel_navegacion)

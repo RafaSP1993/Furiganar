@@ -14,6 +14,7 @@ from .. import conversion, export, pagina
 from ..log import get_logger
 from ..readings import kata_to_hira, lecturas_candidatas
 from ..render import furigana_ime, furiganize_html
+from ..textos import t
 from .estado import EstadoDocumento
 from .puertos import (
     Ajustes,
@@ -140,7 +141,7 @@ class MainPresenter:
         # recuerda lo elegido para volver).
         self.vista.permitir_modo_pagina(not vertical)
         if vertical and self.vista.modo_pagina_marcado() and self.vista.editor_cargado():
-            self.vista.mostrar_aviso("El modo página solo está en horizontal: en vertical el texto se ve continuo.")
+            self.vista.mostrar_aviso(t("aviso.pagina_solo_horizontal"))
         self.aplicar_zoom()  # en vertical el modo página no se ve: el zoom vuelve a Qt
         self.actualizar_pagina()
 
@@ -163,7 +164,7 @@ class MainPresenter:
         self.zoom = max(ZOOM_MIN, min(ZOOM_MAX, round(nuevo, 2)))
         self.aplicar_zoom()
         self.ajustes.guardar("vista/zoom", self.zoom)
-        self.vista.mostrar_aviso(f"Zoom: {round(self.zoom * 100)} %")
+        self.vista.mostrar_aviso(t("aviso.zoom", pct=round(self.zoom * 100)))
 
     def aplicar_zoom(self) -> None:
         """En modo página el zoom lo hace el editor ampliando la vista entera (el texto se maqueta al 100 %, como
@@ -184,9 +185,7 @@ class MainPresenter:
         """Editar → Ir a página (Ctrl+G, RF-42): el cursor al principio de la hoja pedida. Fuera del modo página,
         primero lo activa (en vertical no puede)."""
         if self.vista.es_vertical():
-            self.vista.mostrar_aviso(
-                "El modo página solo está en horizontal: pasa a horizontal (Ctrl+Alt+V) para ir a una página."
-            )
+            self.vista.mostrar_aviso(t("aviso.ir_a_pagina_en_vertical"))
             return
         if not self.vista.modo_pagina_marcado():
             self.vista.activar_modo_pagina()  # el editor pone las hojas antes de responder a lo de abajo
@@ -204,7 +203,7 @@ class MainPresenter:
 
     def _tras_ir_a_pagina(self, hoja: Any) -> None:
         if not hoja:
-            self.vista.mostrar_aviso("Termina primero la palabra que estás escribiendo con el IME.")
+            self.vista.mostrar_aviso(t("aviso.termina_ime"))
         self.actualizar_pagina()
 
     def preparar_editor(self) -> None:
@@ -232,7 +231,7 @@ class MainPresenter:
         contenido, version = pedido["html"], int(pedido["version"])
         espera = len(contenido) > LIMITE_ESPERA
         if espera:
-            self.vista.empezar_espera("Añadiendo furigana…")
+            self.vista.empezar_espera(t("espera.furigana"))
 
         def al_terminar(nuevo: str) -> None:
             # Nada que cambiar (None): no se marca como modificado y se quita la selección automática para no
@@ -242,15 +241,13 @@ class MainPresenter:
             def al_aplicar(aplicado: Any) -> None:
                 self.vista.terminar_espera(espera)
                 if not aplicado and nuevo != contenido:
-                    self.vista.mostrar_aviso(
-                        "El texto cambió mientras se añadía el furigana: vuelve a pulsar Añadir furigana."
-                    )
+                    self.vista.mostrar_aviso(t("aviso.furigana_texto_cambiado"))
 
             self.editor.terminar_pedido_furigana(version, cambio, al_aplicar)
 
         def al_fallar(error: Exception) -> None:
             self.vista.terminar_espera(espera)
-            self.vista.mostrar_error("No se pudo añadir el furigana", error)
+            self.vista.mostrar_error(t("error.anadir_furigana"), error)
 
         self.trabajos.lanzar("furigana", lambda: self._furiganizar(contenido), al_terminar, al_fallar)
 
@@ -281,13 +278,11 @@ class MainPresenter:
 
         def al_recibir(info: Any) -> None:
             if not info:
-                self.vista.mostrar_aviso(
-                    "Coloca el cursor junto a una palabra con furigana o haz doble clic sobre ella."
-                )
+                self.vista.mostrar_aviso(t("aviso.cursor_junto_a_furigana"))
                 return
             base = info["base"]
             elegida = self.vista.pedir_lectura(
-                "Editar lectura", base, self._candidatas(base, info["lectura"]), True
+                t("dialogo.lectura.titulo_editar"), base, self._candidatas(base, info["lectura"]), True
             )
             if elegida is None:
                 return
@@ -303,13 +298,14 @@ class MainPresenter:
 
         def al_recibir(info: Any) -> None:
             if not info or not info["texto"].strip():
-                self.vista.mostrar_aviso("Selecciona primero el texto al que quieres poner furigana.")
+                self.vista.mostrar_aviso(t("aviso.selecciona_para_furigana"))
                 return
             if info["multilinea"]:
-                self.vista.mostrar_aviso("Selecciona texto de una sola línea.")
+                self.vista.mostrar_aviso(t("aviso.una_sola_linea"))
                 return
             texto = info["texto"].strip()
-            elegida = self.vista.pedir_lectura("Furigana manual", texto, self._candidatas(texto), False)
+            titulo = t("dialogo.lectura.titulo_manual")
+            elegida = self.vista.pedir_lectura(titulo, texto, self._candidatas(texto), False)
             if elegida is None or not elegida[0]:
                 return
             lectura, recordar = elegida
@@ -324,7 +320,7 @@ class MainPresenter:
 
         def al_recibir(quitado: Any) -> None:
             if not quitado:
-                self.vista.mostrar_aviso("No hay furigana que quitar aquí.")
+                self.vista.mostrar_aviso(t("aviso.nada_que_quitar"))
 
         self.editor.quitar_furigana(al_recibir)
 
@@ -348,6 +344,6 @@ class MainPresenter:
         try:
             self.diccionario.guardar(entradas)
         except OSError as e:
-            self.vista.mostrar_error("No se pudo guardar el diccionario personal", e)
+            self.vista.mostrar_error(t("error.guardar_diccionario"), e)
             return
-        self.vista.mostrar_aviso("Diccionario personal guardado.", 3000)
+        self.vista.mostrar_aviso(t("aviso.diccionario_guardado"), 3000)

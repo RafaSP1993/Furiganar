@@ -18,6 +18,7 @@ import { COMANDOS_PUENTE, iniciarPuente, type Comandos, type Funcion } from "./p
 import { instalarPruebas } from "./pruebas";
 import { pluginRt } from "./ruby";
 import { docDeHtml, htmlDe } from "./serializar";
+import { ponerTextos } from "./textos";
 
 function nuevoEstado(html: string): EditorState {
   return EditorState.create({ doc: docDeHtml(html || "<div></div>"), plugins: [history(), pluginPegado, furigana.pluginPalabra, ...pluginsTeclas, pluginRt] });
@@ -105,6 +106,7 @@ function avisoTemporal(texto: string, ms?: number): void {
 
 const comandos: Comandos = {
   ponerContenido, htmlActual, htmlDocumento, quitarFoco, darFoco, deshacer, rehacer, aplicarTema, avisoTemporal, aplicarCSSDatos,
+  ponerTextos,
   analisisDisponible: analisis.analisisDisponible, datosAnalisis: analisis.datosAnalisis,
   pintarAnalisis: analisis.pintarAnalisis, borrarAnalisis: analisis.borrarAnalisis,
   mostrarCategorias: analisis.mostrarCategorias, modoAnalisis: analisis.modoAnalisis,
@@ -128,7 +130,7 @@ const comandos: Comandos = {
   insertarSimbolo: herramientas.insertarSimbolo, esquema: herramientas.esquema, irATitulo: herramientas.irATitulo,
 } as Comandos;
 
-// Las 58 funciones van también en window: las pruebas las llaman directamente, como antes.
+// Las funciones del puente van también en window: las pruebas las llaman directamente, como antes.
 // Las que aún no existen contestan null y lo dicen en la consola.
 const ventana = window as unknown as Record<string, unknown>;
 for (const nombre of COMANDOS_PUENTE) {

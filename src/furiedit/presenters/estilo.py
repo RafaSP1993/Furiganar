@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .. import conversion, document
+from ..textos import t
 from .estado import EstadoDocumento
 from .puertos import EditorEstilo, VistaEstilo
 
@@ -43,11 +44,11 @@ def es_estilo_base(ident: str) -> bool:
 
 
 def texto_sitios(veces: int) -> str:
-    return "1 sitio" if veces == 1 else f"{veces} sitios"
+    return t("plural.sitio") if veces == 1 else t("plural.sitios", n=veces)
 
 
 def texto_parrafos(veces: int) -> str:
-    return "1 párrafo" if veces == 1 else f"{veces} párrafos"
+    return t("plural.parrafo") if veces == 1 else t("plural.parrafos", n=veces)
 
 
 # ---------- el formato de la selección, ya interpretado ----------
@@ -153,7 +154,7 @@ class StylePresenter:
 
     def _tras_formato(self, resultado: Any) -> None:
         if resultado == "sin-seleccion":
-            self.vista.mostrar_aviso("Selecciona primero el texto al que quieres dar formato.")
+            self.vista.mostrar_aviso(t("aviso.selecciona_para_formato"))
         self.pedir_formato()
 
     def pedir_formato(self) -> None:
@@ -171,7 +172,7 @@ class StylePresenter:
 
         def al_recibir(info: Any) -> None:
             if not info:
-                self.vista.mostrar_aviso("Selecciona primero el texto que quieres convertir.")
+                self.vista.mostrar_aviso(t("aviso.selecciona_para_convertir"))
                 return
             nuevos = [conversion.convertir(t, tipo) for t in info["textos"]]
             saltadas = int(info.get("rubies") or 0)
@@ -179,12 +180,12 @@ class StylePresenter:
             def tras(resultado: Any) -> None:
                 avisos = []
                 if resultado == "cambiado":
-                    avisos.append("El texto ha cambiado mientras se convertía: vuelve a intentarlo.")
+                    avisos.append(t("aviso.conversion_texto_cambiado"))
                 elif resultado == "sin-cambio":
-                    avisos.append("No había nada que convertir.")
+                    avisos.append(t("aviso.nada_que_convertir"))
                 if saltadas:
-                    palabras = "palabra" if saltadas == 1 else "palabras"
-                    avisos.append(f"Se han saltado {saltadas} {palabras} con furigana (cambia la lectura con F2).")
+                    clave = "aviso.saltada_con_furigana" if saltadas == 1 else "aviso.saltadas_con_furigana"
+                    avisos.append(t(clave, n=saltadas))
                 if avisos:
                     self.vista.mostrar_aviso(" ".join(avisos))
                 self.pedir_formato()
@@ -199,11 +200,11 @@ class StylePresenter:
 
         def tras(resultado: Any) -> None:
             if resultado == "no-cifras":
-                self.vista.mostrar_aviso("Selecciona de 2 a 4 cifras (por ejemplo, 12) para ponerlas en horizontal.")
+                self.vista.mostrar_aviso(t("aviso.tcy_no_cifras"))
             elif resultado == "sin-seleccion":
-                self.vista.mostrar_aviso("Selecciona primero las cifras (de 2 a 4) que quieres en horizontal.")
+                self.vista.mostrar_aviso(t("aviso.tcy_sin_seleccion"))
             elif resultado == "ok" and not self.vista.es_vertical():
-                self.vista.mostrar_aviso("Hecho: las cifras se verán en horizontal con el texto vertical.")
+                self.vista.mostrar_aviso(t("aviso.tcy_hecho"))
             self.pedir_formato()
 
         self.editor.cifras_en_horizontal(tras)
@@ -219,7 +220,7 @@ class StylePresenter:
 
         def tras(resultado: Any) -> None:
             if resultado == "sin-cursor":
-                self.vista.mostrar_aviso("Coloca el cursor donde quieres que acabe la página.")
+                self.vista.mostrar_aviso(t("aviso.salto_sin_cursor"))
 
         self.editor.insertar_salto(tras)
 
@@ -232,7 +233,7 @@ class StylePresenter:
 
     def _tras_estilo(self, resultado: Any) -> None:
         if resultado == "sin-seleccion":
-            self.vista.mostrar_aviso("Coloca el cursor en el párrafo al que quieres dar estilo.")
+            self.vista.mostrar_aviso(t("aviso.estilo_sin_cursor"))
         self.pedir_formato()
 
     def editar_estilos(self) -> None:
@@ -287,14 +288,14 @@ class StylePresenter:
 
         def al_recibir(info: Any) -> None:
             if not info:
-                self.vista.mostrar_aviso("Selecciona el texto con el formato que quieres para su estilo.")
+                self.vista.mostrar_aviso(t("aviso.estilo_sin_seleccion"))
                 return
             if not info.get("estilo"):
-                self.vista.mostrar_aviso("La selección abarca párrafos con estilos distintos.")
+                self.vista.mostrar_aviso(t("aviso.estilos_distintos"))
                 return
             cambios = info.get("cambios") or {}
             if not cambios:
-                self.vista.mostrar_aviso("Selecciona texto con un formato distinto del de su estilo.")
+                self.vista.mostrar_aviso(t("aviso.formato_igual_al_estilo"))
                 return
             estilos = copy.deepcopy(document.estilos(self.estado.datos))
             estilo = next((e for e in estilos if e["id"] == info["estilo"]), None)
@@ -302,7 +303,7 @@ class StylePresenter:
                 return
             estilo.update(cambios)
             self.cambiar_tabla("estilos", estilos)
-            self.vista.mostrar_aviso(f"Estilo «{estilo['nombre']}» actualizado.")
+            self.vista.mostrar_aviso(t("aviso.estilo_actualizado", nombre=estilo["nombre"]))
 
         self.vista.enfocar_editor()
         self.editor.formato_para_estilo(al_recibir)
@@ -326,7 +327,7 @@ class StylePresenter:
         self.estado.datos = document.normalizar({**self.estado.datos, "furigana": pct})
         self.aplicar_datos()
         self._al_modificar()
-        self.vista.mostrar_aviso(f"Furigana al {self.estado.datos['furigana']} % de la letra.")
+        self.vista.mostrar_aviso(t("aviso.tamano_furigana", pct=self.estado.datos["furigana"]))
 
     def editar_numeracion(self) -> None:
         """Formato → Numeración de páginas… (RF-41): cambia los datos del documento, no el texto. Como el tamaño
@@ -341,8 +342,8 @@ class StylePresenter:
         self.aplicar_datos()
         self._al_modificar()
         if not nuevos["numeracion"]["activa"]:
-            self.vista.mostrar_aviso("Páginas sin numerar.")
+            self.vista.mostrar_aviso(t("aviso.paginas_sin_numerar"))
         elif self.vista.modo_pagina_marcado() and self.vista.modo_pagina_permitido():
-            self.vista.mostrar_aviso("Páginas numeradas.")
+            self.vista.mostrar_aviso(t("aviso.paginas_numeradas"))
         else:
-            self.vista.mostrar_aviso("Páginas numeradas: los números se ven en modo página (Ctrl+Alt+P) y en el PDF.")
+            self.vista.mostrar_aviso(t("aviso.paginas_numeradas_modo"))

@@ -8,6 +8,7 @@ import { aplicar, componiendo, ctx, pedir, ponerClase } from "./contexto";
 import { esquema } from "./esquema";
 import { ampliarARubies, palabraEn, rubyDe, tramoDeRuby } from "./ruby";
 import { htmlDeFragmento, sliceDeHtml } from "./serializar";
+import { texto as textoDeLaInterfaz } from "./textos";
 
 export const HAY_KANJI = /[㐀-䶿一-鿿々〆ヶ]/;
 const RUBY = esquema.marks.ruby;
@@ -437,7 +438,7 @@ export const pluginPalabra = new Plugin({
           if (rubyBajoRaton !== ruby || document.body.classList.contains("tecleando")) return;
           const aviso = avisoTemporal();
           const caja = ruby.getBoundingClientRect();
-          aviso.textContent = "Doble clic o F2: cambiar la lectura";
+          aviso.textContent = textoDeLaInterfaz("pistaLectura");
           aviso.style.left = Math.min(Math.max(4, caja.left + (caja.width - aviso.offsetWidth) / 2), window.innerWidth - aviso.offsetWidth - 4) + "px";
           aviso.style.top = caja.bottom + 6 + "px";
           aviso.classList.add("visible");
