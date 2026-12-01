@@ -9,6 +9,7 @@ import { pedir } from "./contexto";
 import { esquema } from "./esquema";
 import { formatear, quitarFormato, type TipoFormato } from "./formato";
 import { insertarSalto } from "./salto";
+import { texto } from "./textos";
 
 const avisoTemporal = (texto: string) =>
   (window as unknown as { avisoTemporal: (t: string) => void }).avisoTemporal(texto);
@@ -28,12 +29,12 @@ function atajo(view: EditorView, e: KeyboardEvent): boolean {
     return true;
   }
   if (e.code === "Space" && !e.shiftKey) {
-    if (quitarFormato() === "sin-seleccion") avisoTemporal("Selecciona primero el texto al que quieres quitar el formato");
+    if (quitarFormato() === "sin-seleccion") avisoTemporal(texto("sinSeleccionQuitarFormato"));
     return true;
   }
   const tipo = (e.shiftKey ? TECLAS_FORMATO_MAYUS : TECLAS_FORMATO)[e.code];
   if (!tipo) return false;
-  if (formatear(tipo, null) === "sin-seleccion") avisoTemporal("Selecciona primero el texto al que quieres dar formato");
+  if (formatear(tipo, null) === "sin-seleccion") avisoTemporal(texto("sinSeleccionFormato"));
   return true;
 }
 

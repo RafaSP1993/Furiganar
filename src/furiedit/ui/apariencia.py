@@ -10,6 +10,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
+from ..textos import t
+
 if TYPE_CHECKING:
     from .main_window import MainWindow
 
@@ -49,7 +51,7 @@ def modo_concentracion(v: "MainWindow", activo: bool) -> None:
         v.panel_analisis.hide()
         v.find_bar.hide()
         v.showFullScreen()
-        v._editor.aviso_temporal("F11 o Esc: salir del modo concentración")
+        v._editor.aviso_temporal(t("aviso.salir_concentracion"))
     else:
         v.menuBar().show()
         v.barra_formato.show()

@@ -1,8 +1,11 @@
 """Menús, barras y menú contextual de la ventana principal (Fase 3, F3.2; ADR-20).
 
 Aquí solo se crea y se conecta: cada `QAction` se construye con su texto, su atajo y su pista, y se conecta a un
-método de `MainWindow`. Nada se decide aquí (las reglas están en los presentadores). Todos los textos de los menús y
-las barras viven en este archivo, para que la 6j los pase por `t()`.
+método de `MainWindow`. Nada se decide aquí (las reglas están en los presentadores).
+
+Desde la 6j (RF-43) los textos salen de la tabla de `furiedit.textos`: cada control fijo se rotula con
+`v.rotulos` (`ui/traduccion.py`), que los vuelve a poner al cambiar de idioma sin rehacer nada; las listas que se
+rehacen (resaltados, colores, recientes y el menú contextual) leen `t()` cada vez que se llenan.
 
 Las funciones reciben la ventana (`v`) y le dejan puestos, con los nombres de siempre, los controles que usan el
 resto de la ventana y los tests `test_*_qt.py` (H-27): `acc_*`, `acciones_*`, `menu_recientes`, `barra_formato`,
@@ -18,6 +21,7 @@ from PySide6.QtWidgets import QComboBox, QFontComboBox, QLabel, QMenu, QToolBar,
 
 from .. import document
 from ..presenters.estilo import TAMANO_MAX_PT, TAMANO_MIN_PT
+from ..textos import IDIOMAS, idioma, t
 from .iconos import icono_color, icono_letra
 
 if TYPE_CHECKING:
@@ -29,58 +33,72 @@ TAMANOS_FURIGANA = [40, 45, 50, 55, 60]
 # (la mitad) se vuelve difícil de leer, pero se permite: para ver el texto más
 # grande sin tocar el documento está el zoom de la vista.
 TAMANOS = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72]
-# Formatos de la barra: nombre en el menú, clave del JS y letra del botón.
-FORMATOS = [
-    ("&Negrita", "negrita", "N", "Ctrl+B"),
-    ("&Subrayado", "subrayado", "S", "Ctrl+U"),
-    ("&Puntos de énfasis (傍点)", "bouten", "P", "Ctrl+Mayús+P"),
-    ("&Tachado", "tachado", "T", "Ctrl+Mayús+X"),
-]
+# Formatos de la barra: clave del JS (y de sus textos: `formato.<clave>`, su letra y sus teclas).
+FORMATOS = ["negrita", "subrayado", "bouten", "tachado"]
 # Espaciado entre caracteres (文字間隔) de la selección, en em: así va con el
 # tamaño de la letra. «Normal» quita el espaciado propio (queda el del estilo).
 ESPACIADOS = [
-    ("&Estrecho (−0,05 em)", -0.05),
-    ("&Normal", 0.0),
-    ("&Ancho (+0,1 em)", 0.1),
-    ("&Más ancho (+0,25 em)", 0.25),
-    ("Muy anc&ho (+0,5 em)", 0.5),
+    ("espaciado.estrecho", -0.05),
+    ("espaciado.normal", 0.0),
+    ("espaciado.ancho", 0.1),
+    ("espaciado.mas_ancho", 0.25),
+    ("espaciado.muy_ancho", 0.5),
 ]
-# Tipo de carácter (文字種変換, Fase 6f): texto del menú y tipo de conversion.py.
+# Tipo de carácter (文字種変換, Fase 6f): clave del texto del menú y tipo de conversion.py.
 TIPOS_CARACTER = [
-    ("&Hiragana (ひらがな)", "hiragana"),
-    ("&Katakana (カタカナ)", "katakana"),
-    ("Ancho &completo (全角)", "completo"),
-    ("&Medio ancho (半角)", "medio"),
+    ("tipo.hiragana", "hiragana"),
+    ("tipo.katakana", "katakana"),
+    ("tipo.completo", "completo"),
+    ("tipo.medio", "medio"),
 ]
-# Símbolos japoneses frecuentes (menú Insertar, Fase 6f): (lo que se ve, nombre,
-# lo que se escribe, cierre). Con cierre es una pareja: sin selección se escribe
+# Símbolos japoneses frecuentes (menú Insertar, Fase 6f): (lo que se ve, clave del
+# nombre, lo que se escribe, cierre). Con cierre es una pareja: sin selección se escribe
 # con el cursor en medio; con selección, la envuelve. El IME ya ofrece el resto.
 SIMBOLOS = [
-    ("「」", "Comillas (かぎかっこ)", "「", "」"),
-    ("『』", "Comillas dobles (二重かぎかっこ)", "『", "』"),
-    ("（）", "Paréntesis (丸かっこ)", "（", "）"),
-    ("【】", "Corchetes (隅付きかっこ)", "【", "】"),
-    ("〔〕", "Corchetes de concha (亀甲かっこ)", "〔", "〕"),
+    ("「」", "simbolo.comillas", "「", "」"),
+    ("『』", "simbolo.comillas_dobles", "『", "』"),
+    ("（）", "simbolo.parentesis", "（", "）"),
+    ("【】", "simbolo.corchetes", "【", "】"),
+    ("〔〕", "simbolo.corchetes_concha", "〔", "〕"),
     None,
-    ("〜", "Raya ondulada (波ダッシュ)", "〜", ""),
-    ("…", "Puntos suspensivos (三点リーダー)", "…", ""),
-    ("……", "Puntos suspensivos dobles (……)", "……", ""),
-    ("・", "Punto medio (中黒)", "・", ""),
-    ("※", "Nota (米印)", "※", ""),
-    ("〇", "Cero (漢数字のゼロ)", "〇", ""),
-    ("々", "Repetición de kanji (踊り字)", "々", ""),
-    ("〃", "Ídem (同じく記号)", "〃", ""),
-    ("〒", "Código postal (郵便記号)", "〒", ""),
+    ("〜", "simbolo.raya_ondulada", "〜", ""),
+    ("…", "simbolo.puntos", "…", ""),
+    ("……", "simbolo.puntos_dobles", "……", ""),
+    ("・", "simbolo.punto_medio", "・", ""),
+    ("※", "simbolo.nota", "※", ""),
+    ("〇", "simbolo.cero", "〇", ""),
+    ("々", "simbolo.repeticion", "々", ""),
+    ("〃", "simbolo.idem", "〃", ""),
+    ("〒", "simbolo.codigo_postal", "〒", ""),
 ]
 NUMEROS_EN_CIRCULO = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 FLECHAS_Y_FIGURAS = "→←↑↓○●◎△▲□■◇◆☆★♪"
-# Temas: clave guardada en QSettings y texto del menú. Los colores están en editor.html.
+# Temas: clave guardada en QSettings y clave del texto del menú. Los colores están en editor.html.
 TEMAS = [
-    ("sistema", "Según el &sistema"),
-    ("claro", "&Claro"),
-    ("sepia", "S&epia"),
-    ("oscuro", "&Oscuro"),
+    ("sistema", "tema.sistema"),
+    ("claro", "tema.claro"),
+    ("sepia", "tema.sepia"),
+    ("oscuro", "tema.oscuro"),
 ]
+
+
+def _accion(v: "MainWindow", clave: str, **valores: object) -> QAction:
+    """Una acción con su texto de la tabla (se vuelve a poner al cambiar de idioma)."""
+    accion = QAction(v)
+    v.rotulos.texto(accion, clave, **valores)
+    return accion
+
+
+def _menu(v: "MainWindow", padre, clave: str) -> QMenu:
+    """Un menú (o submenú) con su título de la tabla."""
+    menu = padre.addMenu("")
+    v.rotulos.titulo(menu, clave)
+    return menu
+
+
+def nombre_formato(clave: str) -> str:
+    """El nombre de un formato sin el & del atajo de teclado («Negrita»)."""
+    return t(f"formato.{clave}").replace("&", "")
 
 
 # ---------- menús ----------
@@ -98,100 +116,100 @@ def construir_menus(v: "MainWindow") -> None:
 
 
 def _menu_archivo(v: "MainWindow") -> None:
-    menu = v.menuBar().addMenu("&Archivo")
+    menu = _menu(v, v.menuBar(), "menu.archivo")
     acciones = [
-        ("&Nuevo", QKeySequence.StandardKey.New, v.new),
-        ("&Abrir…", QKeySequence.StandardKey.Open, v.open),
+        ("accion.nuevo", QKeySequence.StandardKey.New, v.new),
+        ("accion.abrir", QKeySequence.StandardKey.Open, v.open),
         None,  # aquí va Abrir reciente
-        ("&Guardar", QKeySequence.StandardKey.Save, v.save),
-        ("Guardar &como…", QKeySequence.StandardKey.SaveAs, v.save_as),
+        ("accion.guardar", QKeySequence.StandardKey.Save, v.save),
+        ("accion.guardar_como", QKeySequence.StandardKey.SaveAs, v.save_as),
     ]
     for item in acciones:
         if item is None:
             # Fase 6g: los 10 últimos documentos abiertos o guardados (QSettings).
-            v.menu_recientes = menu.addMenu("Abrir &reciente")
+            v.menu_recientes = _menu(v, menu, "menu.abrir_reciente")
             v.menu_recientes.setToolTipsVisible(True)
             v.menu_recientes.aboutToShow.connect(v._llenar_recientes)
-            accion = QAction("&Importar texto…", v)
-            accion.setToolTip("Abre un .txt (UTF-8 o Shift-JIS) como documento nuevo, sin furigana")
+            accion = _accion(v, "accion.importar_texto")
+            v.rotulos.pista(accion, "pista.importar_texto")
             accion.triggered.connect(lambda _=False: v.import_text())
             menu.addAction(accion)
             menu.addSeparator()
             continue
-        texto, atajo, funcion = item
-        accion = QAction(texto, v)
+        clave, atajo, funcion = item
+        accion = _accion(v, clave)
         accion.setShortcut(atajo)
         # lambda: evita que Qt pase el argumento "checked" a la función
         accion.triggered.connect(lambda _=False, f=funcion: f())
         menu.addAction(accion)
 
     menu.addSeparator()
-    menu_exp = menu.addMenu("&Exportar")
-    for texto, funcion in [
-        ("&HTML…", v.export_html),
-        ("&PDF…", v.export_pdf),
-        ("&Texto plano (sin furigana)…", v.export_text),
+    menu_exp = _menu(v, menu, "menu.exportar")
+    for clave, funcion in [
+        ("accion.exportar_html", v.export_html),
+        ("accion.exportar_pdf", v.export_pdf),
+        ("accion.exportar_texto", v.export_text),
     ]:
-        accion = QAction(texto, v)
+        accion = _accion(v, clave)
         accion.triggered.connect(lambda _=False, f=funcion: f())
         menu_exp.addAction(accion)
 
 
 def _menu_editar(v: "MainWindow") -> None:
     W = QWebEnginePage.WebAction
-    menu_edit = v.menuBar().addMenu("&Editar")
+    menu_edit = _menu(v, v.menuBar(), "menu.editar")
     for item in [
-        ("&Deshacer", QKeySequence.StandardKey.Undo, W.Undo),
-        ("&Rehacer", QKeySequence.StandardKey.Redo, W.Redo),
+        ("accion.deshacer", QKeySequence.StandardKey.Undo, W.Undo),
+        ("accion.rehacer", QKeySequence.StandardKey.Redo, W.Redo),
         None,
-        ("Cor&tar", QKeySequence.StandardKey.Cut, W.Cut),
-        ("&Copiar", QKeySequence.StandardKey.Copy, W.Copy),
-        ("&Pegar", QKeySequence.StandardKey.Paste, W.Paste),
-        ("Seleccionar &todo", QKeySequence.StandardKey.SelectAll, W.SelectAll),
+        ("accion.cortar", QKeySequence.StandardKey.Cut, W.Cut),
+        ("accion.copiar", QKeySequence.StandardKey.Copy, W.Copy),
+        ("accion.pegar", QKeySequence.StandardKey.Paste, W.Paste),
+        ("accion.seleccionar_todo", QKeySequence.StandardKey.SelectAll, W.SelectAll),
     ]:
         if item is None:
             menu_edit.addSeparator()
             continue
-        texto, atajo, accion_web = item
-        accion = QAction(texto, v)
+        clave, atajo, accion_web = item
+        accion = _accion(v, clave)
         accion.setShortcut(atajo)
         accion.triggered.connect(lambda _=False, a=accion_web: v.view.page().triggerAction(a))
         menu_edit.addAction(accion)
     menu_edit.addSeparator()
-    for texto, atajo, reemplazo in [("&Buscar…", "Ctrl+F", False), ("R&eemplazar…", "Ctrl+H", True)]:
-        accion = QAction(texto, v)
+    for clave, atajo, reemplazo in [("accion.buscar", "Ctrl+F", False), ("accion.reemplazar", "Ctrl+H", True)]:
+        accion = _accion(v, clave)
         accion.setShortcut(QKeySequence(atajo))
         accion.triggered.connect(lambda _=False, r=reemplazo: v.show_find(r))
         menu_edit.addAction(accion)
     # Fase 6h (RF-42): Ir a página, como en Word. Fuera del modo página lo activa.
-    accion = QAction("&Ir a página…", v)
+    accion = _accion(v, "accion.ir_a_pagina")
     accion.setShortcut(QKeySequence("Ctrl+G"))
     accion.triggered.connect(lambda _=False: v.go_to_page())
     menu_edit.addAction(accion)
 
 
 def _menu_furigana(v: "MainWindow") -> None:
-    menu_furi = v.menuBar().addMenu("&Furigana")
-    for texto, atajo, funcion in [
-        ("&Añadir furigana", "Ctrl+Shift+F", v.add_furigana),
-        ("&Editar lectura…", "F2", v.edit_reading),
-        ("Furigana &manual…", "Ctrl+Shift+M", v.manual_furigana),
-        ("&Quitar furigana", "Ctrl+Shift+Q", v.remove_furigana),
-        ("&Diccionario personal…", "", v.edit_dictionary),
+    menu_furi = _menu(v, v.menuBar(), "menu.furigana")
+    for clave, atajo, funcion in [
+        ("accion.anadir_furigana", "Ctrl+Shift+F", v.add_furigana),
+        ("accion.editar_lectura", "F2", v.edit_reading),
+        ("accion.furigana_manual", "Ctrl+Shift+M", v.manual_furigana),
+        ("accion.quitar_furigana", "Ctrl+Shift+Q", v.remove_furigana),
+        ("accion.diccionario", "", v.edit_dictionary),
     ]:
-        accion = QAction(texto, v)
+        accion = _accion(v, clave)
         accion.setShortcut(QKeySequence(atajo))
         accion.triggered.connect(lambda _=False, f=funcion: f())
         menu_furi.addAction(accion)
 
     menu_furi.addSeparator()
-    v.acc_mostrar = QAction("Mostrar &furigana", v)
+    v.acc_mostrar = _accion(v, "accion.mostrar_furigana")
     v.acc_mostrar.setCheckable(True)
     v.acc_mostrar.setChecked(True)
     v.acc_mostrar.setShortcut(QKeySequence("Ctrl+Shift+H"))
     v.acc_mostrar.toggled.connect(lambda visible: v._editor.mostrar_furigana(visible))
     menu_furi.addAction(v.acc_mostrar)
-    v.acc_auto = QAction("Furigana auto&mático al escribir", v)
+    v.acc_auto = _accion(v, "accion.furigana_auto")
     v.acc_auto.setCheckable(True)
     v.acc_auto.setChecked(v.ajustes.value("furigana/auto", True, type=bool))
     v.acc_auto.toggled.connect(lambda _v: v._aplicar_auto())
@@ -200,10 +218,10 @@ def _menu_furigana(v: "MainWindow") -> None:
 
 def _menu_insertar(v: "MainWindow") -> None:
     """Insertar → símbolos japoneses frecuentes (Fase 6f)."""
-    menu = v.menuBar().addMenu("&Insertar")
+    menu = _menu(v, v.menuBar(), "menu.insertar")
     # Fase 6g. El atajo lo recoge el editor (como Ctrl+B): aquí solo se enseña.
-    accion = QAction("Salto de &página\tCtrl+Intro", v)
-    accion.setToolTip("La hoja acaba aquí en el PDF (y en el modo página)")
+    accion = _accion(v, "accion.salto_de_pagina")
+    v.rotulos.pista(accion, "pista.salto_de_pagina")
     accion.triggered.connect(lambda _=False: v.insert_page_break())
     menu.addAction(accion)
     menu.addSeparator()
@@ -211,14 +229,15 @@ def _menu_insertar(v: "MainWindow") -> None:
         if item is None:
             menu.addSeparator()
             continue
-        ver, nombre, abre, cierra = item
-        accion = QAction(f"{ver}    {nombre}", v)
+        ver, clave, abre, cierra = item
+        accion = QAction(v)
+        v.rotulos.poner(lambda a=accion, ver=ver, clave=clave: a.setText(f"{ver}    {t(clave)}"))
         accion.triggered.connect(lambda _=False, a=abre, c=cierra: v.insert_symbol(a, c))
         menu.addAction(accion)
     menu.addSeparator()
-    for titulo, simbolos in (("&Números en círculo", NUMEROS_EN_CIRCULO),
-                             ("&Flechas y figuras", FLECHAS_Y_FIGURAS)):
-        sub = menu.addMenu(titulo)
+    for clave, simbolos in (("menu.numeros_en_circulo", NUMEROS_EN_CIRCULO),
+                            ("menu.flechas_y_figuras", FLECHAS_Y_FIGURAS)):
+        sub = _menu(v, menu, clave)
         for c in simbolos:
             accion = QAction(c, v)
             accion.triggered.connect(lambda _=False, a=c: v.insert_symbol(a, ""))
@@ -231,48 +250,49 @@ def _menu_formato(v: "MainWindow") -> None:
     # queda esas teclas antes que Qt (ver editor.html). Por eso estas
     # acciones no llevan setShortcut; las teclas se ven en la pista del
     # botón y en Ayuda → Atajos de teclado.
-    menu_fmt = v.menuBar().addMenu("F&ormato")
+    menu_fmt = _menu(v, v.menuBar(), "menu.formato")
     v.acciones_formato = []
-    for texto, clave, _letra, teclas in FORMATOS:
-        accion = QAction(texto, v)
+    for clave in FORMATOS:
+        accion = _accion(v, f"formato.{clave}")
         accion.setCheckable(True)
-        accion.setToolTip(f"{texto.replace('&', '')} ({teclas})")
+        v.rotulos.poner(lambda a=accion, c=clave: a.setToolTip(
+            t("pista.formato", nombre=nombre_formato(c), teclas=t(f"formato.{c}.teclas"))))
         accion.triggered.connect(lambda _=False, c=clave: v.apply_format(c))
         menu_fmt.addAction(accion)
         v.acciones_formato.append(accion)
-    menu_esp = menu_fmt.addMenu("Espaciado entre &caracteres")
+    menu_esp = _menu(v, menu_fmt, "menu.espaciado")
     grupo_esp = QActionGroup(v)
     # Ninguno marcado cuando la selección mezcla espaciados distintos.
     grupo_esp.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
     v.acciones_espaciado = []
-    for texto, valor in ESPACIADOS:
-        accion = QAction(texto, v)
+    for clave, valor in ESPACIADOS:
+        accion = _accion(v, clave)
         accion.setCheckable(True)
         accion.triggered.connect(lambda _=False, x=valor: v.set_spacing(x))
         grupo_esp.addAction(accion)
         menu_esp.addAction(accion)
         v.acciones_espaciado.append((accion, valor))
     # Fase 6f: tipo de carácter de la selección y cifras en horizontal.
-    menu_tipo = menu_fmt.addMenu("Tipo &de carácter")
+    menu_tipo = _menu(v, menu_fmt, "menu.tipo_de_caracter")
     menu_tipo.setToolTipsVisible(True)
-    for texto, tipo in TIPOS_CARACTER:
-        accion = QAction(texto, v)
-        accion.setToolTip("Convierte la selección; las palabras con furigana no se tocan")
-        accion.triggered.connect(lambda _=False, t=tipo: v.convert_chars(t))
+    for clave, tipo in TIPOS_CARACTER:
+        accion = _accion(v, clave)
+        v.rotulos.pista(accion, "pista.tipo_de_caracter")
+        accion.triggered.connect(lambda _=False, x=tipo: v.convert_chars(x))
         menu_tipo.addAction(accion)
-    v.acc_tcy = QAction("Cifras en &horizontal (縦中横)", v)
+    v.acc_tcy = _accion(v, "accion.cifras_en_horizontal")
     v.acc_tcy.setCheckable(True)
-    v.acc_tcy.setToolTip("De 2 a 4 cifras en una sola casilla del texto vertical")
+    v.rotulos.pista(v.acc_tcy, "pista.cifras_en_horizontal")
     v.acc_tcy.triggered.connect(lambda _=False: v.set_tcy())
     menu_fmt.addAction(v.acc_tcy)
     # Fase 6g: tamaño del furigana del documento (se guarda con él).
-    menu_furigana = menu_fmt.addMenu("Tamaño del &furigana")
+    menu_furigana = _menu(v, menu_fmt, "menu.tamano_furigana")
     grupo_furi = QActionGroup(v)
     grupo_furi.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
     v.acciones_furigana = []
     for pct in TAMANOS_FURIGANA:
-        texto = f"{pct} %" + (" (normal)" if pct == document.FURIGANA_NORMAL else "")
-        accion = QAction(texto, v)
+        clave = "accion.tamano_furigana_normal" if pct == document.FURIGANA_NORMAL else "accion.tamano_furigana"
+        accion = _accion(v, clave, pct=pct)
         accion.setCheckable(True)
         accion.triggered.connect(lambda _=False, x=pct: v.set_furigana_size(x))
         grupo_furi.addAction(accion)
@@ -280,58 +300,70 @@ def _menu_formato(v: "MainWindow") -> None:
         v.acciones_furigana.append((accion, pct))
     # Fase 6h (RF-41): numeración de las páginas, del documento (sale en el
     # PDF). Sin atajo: Word no trae ninguno.
-    accion = QAction("&Numeración de páginas…", v)
-    accion.setToolTip("Número de página en cada hoja del modo página y del PDF")
+    accion = _accion(v, "accion.numeracion")
+    v.rotulos.pista(accion, "pista.numeracion")
     accion.triggered.connect(lambda _=False: v.edit_page_numbers())
     menu_fmt.addAction(accion)
     menu_fmt.setToolTipsVisible(True)
     menu_fmt.addSeparator()
     for item in [
-        ("Quitar &resaltado", lambda: v.highlight("")),
-        ("&Editar resaltados…", v.edit_highlights),
-        ("Quitar co&lor del texto", lambda: v.set_text_color("")),
-        ("Editar c&olores del texto…", v.edit_colors),
+        ("accion.quitar_resaltado", lambda: v.highlight("")),
+        ("accion.editar_resaltados", v.edit_highlights),
+        ("accion.quitar_color", lambda: v.set_text_color("")),
+        ("accion.editar_colores", v.edit_colors),
         None,
-        ("&Estilos…", v.edit_styles),
-        ("&Actualizar estilo según la selección", v.update_style_from_selection),
+        ("accion.estilos", v.edit_styles),
+        ("accion.actualizar_estilo", v.update_style_from_selection),
         None,
         # El atajo lo recoge el editor (como Ctrl+B): aquí solo se enseña.
-        ("&Quitar formato\tCtrl+Espacio", v.clear_format),
+        ("accion.quitar_formato", v.clear_format),
     ]:
         if item is None:
             menu_fmt.addSeparator()
             continue
-        texto, funcion = item
-        accion = QAction(texto, v)
+        clave, funcion = item
+        accion = _accion(v, clave)
         accion.triggered.connect(lambda _=False, f=funcion: f())
         menu_fmt.addAction(accion)
 
 
 def _menu_ver(v: "MainWindow") -> None:
-    menu_ver = v.menuBar().addMenu("&Ver")
-    menu_tema = menu_ver.addMenu("&Tema")
+    menu_ver = _menu(v, v.menuBar(), "menu.ver")
+    menu_tema = _menu(v, menu_ver, "menu.tema")
     grupo = QActionGroup(v)
     for clave, texto in TEMAS:
-        accion = QAction(texto, v)
+        accion = _accion(v, texto)
         accion.setCheckable(True)
         accion.setChecked(clave == v.tema)
         accion.triggered.connect(lambda _=False, c=clave: v.set_theme(c))
         grupo.addAction(accion)
         menu_tema.addAction(accion)
+    # 6j (RF-43, criterio 1): Ver → Idioma, con cada idioma escrito en su propio idioma. El cambio es al momento.
+    menu_idioma = _menu(v, menu_ver, "menu.ver.idioma")
+    grupo_idioma = QActionGroup(v)
+    v.acciones_idioma = []
+    for codigo in IDIOMAS:
+        accion = _accion(v, f"idioma.{codigo}")
+        accion.setCheckable(True)
+        accion.setChecked(codigo == idioma())
+        accion.triggered.connect(lambda _=False, c=codigo: v.cambiar_idioma(c))
+        grupo_idioma.addAction(accion)
+        menu_idioma.addAction(accion)
+        v.acciones_idioma.append((accion, codigo))
     menu_ver.addSeparator()
     # Zoom de la vista: agranda lo que se ve sin cambiar el documento (el
     # tamaño del texto es de la barra de formato). No sale en el PDF.
-    for texto, atajos, paso in [
-        ("&Acercar", ["Ctrl++", "Ctrl+="], 1),
-        ("A&lejar", ["Ctrl+-"], -1),
-        ("&Zoom normal", ["Ctrl+0"], 0),
+    for clave, atajos, paso in [
+        ("accion.acercar", ["Ctrl++", "Ctrl+="], 1),
+        ("accion.alejar", ["Ctrl+-"], -1),
+        ("accion.zoom_normal", ["Ctrl+0"], 0),
     ]:
-        accion = QAction(texto, v)
+        accion = _accion(v, clave)
         accion.setShortcuts([QKeySequence(a) for a in atajos])
         accion.triggered.connect(lambda _=False, p=paso: v.change_zoom(p))
         menu_ver.addAction(accion)
     menu_ver.addSeparator()
-    v.acc_vertical = QAction("Texto &vertical", v)
+    v.acc_vertical = _accion(v, "accion.texto_vertical")
     v.acc_vertical.setCheckable(True)
     v.acc_vertical.setChecked(v.ajustes.value("vista/vertical", False, type=bool))
     v.acc_vertical.setShortcut(QKeySequence("Ctrl+Alt+V"))
@@ -340,14 +372,14 @@ def _menu_ver(v: "MainWindow") -> None:
     # Fase 6h: modo página (hojas A4 con su número) o continuo. Es de la
     # vista: se recuerda, no se guarda en el documento. Ctrl+Alt+P es el de
     # «Diseño de impresión» de Word. Solo en horizontal (en vertical, desactivado).
-    v.acc_pagina = QAction("Modo &página", v)
+    v.acc_pagina = _accion(v, "accion.modo_pagina")
     v.acc_pagina.setCheckable(True)
     v.acc_pagina.setChecked(v.ajustes.value("vista/pagina", False, type=bool))
     v.acc_pagina.setShortcut(QKeySequence("Ctrl+Alt+P"))
     v.acc_pagina.toggled.connect(lambda _v: v._aplicar_pagina())
     menu_ver.addAction(v.acc_pagina)
     menu_ver.addSeparator()
-    v.acc_concentracion = QAction("Modo &concentración", v)
+    v.acc_concentracion = _accion(v, "accion.modo_concentracion")
     v.acc_concentracion.setCheckable(True)
     v.acc_concentracion.setShortcut(QKeySequence("F11"))
     v.acc_concentracion.toggled.connect(v._modo_concentracion)
@@ -355,7 +387,7 @@ def _menu_ver(v: "MainWindow") -> None:
     # Fase 6g: marcas de formato (¶ y 　). El atajo lo recoge el editor
     # (Ctrl+Mayús+8 por la tecla física, como Word: en el teclado español es
     # Ctrl+( ); aquí solo se enseña, como el de Quitar formato.
-    v.acc_marcas = QAction("Mostrar &marcas de formato\tCtrl+Mayús+8", v)
+    v.acc_marcas = _accion(v, "accion.marcas")
     v.acc_marcas.setCheckable(True)
     v.acc_marcas.setChecked(v.ajustes.value("vista/marcas", False, type=bool))
     v.acc_marcas.toggled.connect(v._aplicar_marcas)
@@ -363,7 +395,7 @@ def _menu_ver(v: "MainWindow") -> None:
     menu_ver.addSeparator()
     menu_ver.addAction(v.acc_navegacion)
     menu_ver.addAction(v.acc_analisis)
-    accion = QAction("E&stadísticas…", v)
+    accion = _accion(v, "accion.estadisticas")
     accion.triggered.connect(lambda _=False: v.show_statistics())
     menu_ver.addAction(accion)
     # Esc también sale, pero solo está activo dentro del modo concentración
@@ -378,12 +410,12 @@ def _menu_ver(v: "MainWindow") -> None:
 
 
 def _menu_ayuda(v: "MainWindow") -> None:
-    menu_ayuda = v.menuBar().addMenu("A&yuda")
-    accion = QAction("&Atajos de teclado", v)
+    menu_ayuda = _menu(v, v.menuBar(), "menu.ayuda")
+    accion = _accion(v, "accion.atajos")
     accion.setShortcut(QKeySequence("F1"))
     accion.triggered.connect(lambda _=False: v.show_shortcuts())
     menu_ayuda.addAction(accion)
-    accion = QAction("A&cerca de FuriEdit", v)
+    accion = _accion(v, "accion.acerca_de")
     accion.triggered.connect(lambda _=False: v.show_about())
     menu_ayuda.addAction(accion)
 
@@ -400,17 +432,17 @@ def registrar_atajos(v: "MainWindow", menu) -> None:
             v.addAction(accion)
 
 
-def rotular_accion_analisis(accion: QAction) -> None:
+def rotular_accion_analisis(v: "MainWindow", accion: QAction) -> None:
     """Texto, atajo y pista de Ver → Análisis gramatical (la acción es la del panel)."""
-    accion.setText("Análisis &gramatical")
+    v.rotulos.texto(accion, "accion.analisis")
     accion.setShortcut(QKeySequence("Ctrl+Shift+G"))
-    accion.setToolTip("Colorear las palabras por categoría (Ctrl+Mayús+G)")
+    v.rotulos.pista(accion, "pista.analisis")
 
 
-def rotular_accion_navegacion(accion: QAction) -> None:
+def rotular_accion_navegacion(v: "MainWindow", accion: QAction) -> None:
     """Texto y pista de Ver → Panel de navegación (la acción es la del panel)."""
-    accion.setText("Panel de &navegación")
-    accion.setToolTip("Los títulos del documento (Título 1 y Título 2): pulsa uno para ir a él")
+    v.rotulos.texto(accion, "accion.navegacion")
+    v.rotulos.pista(accion, "pista.navegacion")
 
 
 # ---------- barras ----------
@@ -422,7 +454,8 @@ def construir_barra_herramientas(v: "MainWindow") -> None:
     Los botones son texto, sin iconos que empaquetar. Ninguno se queda el
     foco: al pulsarlos se sigue escribiendo en el texto.
     """
-    barra = QToolBar("Formato", v)
+    barra = QToolBar(v)
+    v.rotulos.titulo(barra, "barra.formato")
     barra.setObjectName("barra_formato")
     barra.setMovable(False)
     barra.setFloatable(False)
@@ -432,7 +465,7 @@ def construir_barra_herramientas(v: "MainWindow") -> None:
     # Estilo de párrafo: un solo desplegable, como en Word.
     v.combo_estilo = QComboBox()
     v.combo_estilo.setMinimumWidth(120)
-    v.combo_estilo.setToolTip("Estilo del párrafo (Formato → Estilos… para cambiarlos)")
+    v.rotulos.pista(v.combo_estilo, "pista.combo_estilo")
     v.combo_estilo.activated.connect(
         lambda _i: v.set_paragraph_style(v.combo_estilo.currentData())
     )
@@ -444,7 +477,7 @@ def construir_barra_herramientas(v: "MainWindow") -> None:
     v.combo_fuente.setWritingSystem(QFontDatabase.WritingSystem.Japanese)
     v.combo_fuente.setEditable(False)
     v.combo_fuente.setMaximumWidth(220)
-    v.combo_fuente.setToolTip("Fuente del texto seleccionado")
+    v.rotulos.pista(v.combo_fuente, "pista.combo_fuente")
     # Variantes verticales antiguas de Windows (@MS 明朝): no se ofrecen.
     for i in range(v.combo_fuente.count() - 1, -1, -1):
         if v.combo_fuente.itemText(i).startswith("@"):
@@ -456,26 +489,26 @@ def construir_barra_herramientas(v: "MainWindow") -> None:
 
     v.combo_tamano = QComboBox()
     v.combo_tamano.setEditable(True)
-    v.combo_tamano.addItems([str(t) for t in TAMANOS])
+    v.combo_tamano.addItems([str(x) for x in TAMANOS])
     v.combo_tamano.setValidator(QIntValidator(TAMANO_MIN_PT, TAMANO_MAX_PT, v))
     v.combo_tamano.setFixedWidth(64)
-    v.combo_tamano.setToolTip("Tamaño en puntos del texto seleccionado")
+    v.rotulos.pista(v.combo_tamano, "pista.combo_tamano")
     v.combo_tamano.activated.connect(lambda _i: v.set_size_selection())
     v.combo_tamano.lineEdit().returnPressed.connect(v.set_size_selection)
     barra.addWidget(v.combo_tamano)
 
     barra.addSeparator()
-    for accion, (_texto, _clave, letra, _teclas) in zip(v.acciones_formato, FORMATOS):
+    for accion, clave in zip(v.acciones_formato, FORMATOS, strict=True):
         boton = QToolButton()
-        boton.setText(letra)
+        v.rotulos.texto(boton, f"formato.{clave}.letra")
         boton.setCheckable(True)
         boton.setAutoRaise(True)
-        boton.setToolTip(accion.toolTip())
+        v.rotulos.poner(lambda b=boton, a=accion: b.setToolTip(a.toolTip()))  # la de su acción, ya rotulada
         boton.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         fuente = boton.font()
-        fuente.setBold(letra == "N")
-        fuente.setUnderline(letra == "S")
-        fuente.setStrikeOut(letra == "T")
+        fuente.setBold(clave == "negrita")
+        fuente.setUnderline(clave == "subrayado")
+        fuente.setStrikeOut(clave == "tachado")
         boton.setFont(fuente)
         boton.clicked.connect(lambda _=False, a=accion: a.trigger())
         accion.toggled.connect(boton.setChecked)
@@ -525,15 +558,13 @@ def construir_barra_estado(v: "MainWindow") -> None:
     v.lbl_recuento = QToolButton()
     v.lbl_recuento.setAutoRaise(True)
     v.lbl_recuento.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    v.lbl_recuento.setToolTip("Caracteres del texto, sin furigana, espacios ni saltos de línea "
-                              "(con selección: los de la selección y los del documento). "
-                              "Pulsa para ver las estadísticas.")
+    v.rotulos.pista(v.lbl_recuento, "pista.recuento")
     v.lbl_recuento.clicked.connect(lambda _=False: v.show_statistics())
     # «Página X de Y» (RF-42), solo en modo página; al pulsarlo, Ir a página.
     v.lbl_pagina = QToolButton()
     v.lbl_pagina.setAutoRaise(True)
     v.lbl_pagina.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    v.lbl_pagina.setToolTip("Hoja del cursor y número de hojas. Pulsa para ir a otra página (Ctrl+G).")
+    v.rotulos.pista(v.lbl_pagina, "pista.pagina")
     v.lbl_pagina.clicked.connect(lambda _=False: v.go_to_page())
     v.lbl_pagina.setVisible(False)
     barra.addPermanentWidget(v.lbl_pagina)
@@ -541,26 +572,22 @@ def construir_barra_estado(v: "MainWindow") -> None:
     v._poner_recuento(0)
     # Cada interruptor es un botón plano que equivale a la opción del menú.
     for accion, si, no, ayuda in [
-        (v.acc_auto, "Furigana auto ✓", "Furigana auto ✗",
-         "Poner furigana al confirmar con el IME (menú Furigana)"),
-        (v.acc_mostrar, "Mostrar furigana ✓", "Mostrar furigana ✗",
-         "Mostrar u ocultar las lecturas (Ctrl+Mayús+H)"),
-        (v.acc_vertical, "Vertical", "Horizontal",
-         "Cambiar entre texto horizontal y vertical (Ctrl+Alt+V)"),
-        (v.acc_pagina, "Página", "Continuo",
-         "Cambiar entre modo página (hojas A4 con su número) y continuo (Ctrl+Alt+P)"),
+        (v.acc_auto, "interruptor.auto_si", "interruptor.auto_no", "pista.interruptor_auto"),
+        (v.acc_mostrar, "interruptor.mostrar_si", "interruptor.mostrar_no", "pista.interruptor_mostrar"),
+        (v.acc_vertical, "interruptor.vertical", "interruptor.horizontal", "pista.interruptor_vertical"),
+        (v.acc_pagina, "interruptor.pagina", "interruptor.continuo", "pista.interruptor_pagina"),
     ]:
         boton = QToolButton()
         boton.setAutoRaise(True)
-        boton.setToolTip(ayuda)
+        v.rotulos.pista(boton, ayuda)
         boton.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # el foco sigue en el texto
         boton.clicked.connect(lambda _=False, a=accion: a.toggle())
 
         def rotular(activa: bool, b=boton, si=si, no=no) -> None:
-            b.setText(si if activa else no)
+            b.setText(t(si) if activa else t(no))
 
         accion.toggled.connect(rotular)
-        rotular(accion.isChecked())
+        v.rotulos.poner(lambda r=rotular, a=accion: r(a.isChecked()))
         # Desactivado si su acción lo está (el modo página, en vertical).
         accion.changed.connect(lambda b=boton, a=accion: b.setEnabled(a.isEnabled()))
         barra.addPermanentWidget(boton)
@@ -588,17 +615,17 @@ def llenar_menu_resaltados(v: "MainWindow") -> None:
         )
         accion.triggered.connect(lambda _=False, i=r["id"]: v.highlight(i))
     v.menu_resaltados.addSeparator()
-    for texto, funcion in [
-        ("Quitar resaltado", lambda: v.highlight("")),
-        ("Editar resaltados…", v.edit_highlights),
+    for clave, funcion in [
+        ("lista.quitar_resaltado", lambda: v.highlight("")),
+        ("lista.editar_resaltados", v.edit_highlights),
     ]:
-        accion = v.menu_resaltados.addAction(texto)
+        accion = v.menu_resaltados.addAction(t(clave))
         accion.triggered.connect(lambda _=False, f=funcion: f())
     # El botón enseña el color que se aplicará al pulsarlo.
     actual = v._resaltado(v.resaltado_actual) or v.datos["resaltados"][0]
     v.resaltado_actual = actual["id"]
     v.boton_resaltado.setIcon(icono_color(actual["color"]))
-    v.boton_resaltado.setToolTip(f"Resaltar: {actual['nombre']}")
+    v.boton_resaltado.setToolTip(t("pista.resaltar", nombre=actual["nombre"]))
 
 
 def llenar_menu_colores(v: "MainWindow") -> None:
@@ -608,18 +635,18 @@ def llenar_menu_colores(v: "MainWindow") -> None:
         accion = v.menu_colores.addAction(icono_color(c["claro"]), c["nombre"].replace("&", "&&"))
         accion.triggered.connect(lambda _=False, i=c["id"]: v.set_text_color(i))
     v.menu_colores.addSeparator()
-    for texto, funcion in [
-        ("Color automático (quitar)", lambda: v.set_text_color("")),
-        ("Editar colores…", v.edit_colors),
+    for clave, funcion in [
+        ("lista.color_automatico", lambda: v.set_text_color("")),
+        ("lista.editar_colores", v.edit_colors),
     ]:
-        accion = v.menu_colores.addAction(texto)
+        accion = v.menu_colores.addAction(t(clave))
         accion.triggered.connect(lambda _=False, f=funcion: f())
     actual = next((c for c in document.colores(v.datos) if c["id"] == v.color_actual),
                   document.colores(v.datos)[0])
     v.color_actual = actual["id"]
     tinta = v.palette().windowText().color().name()
     v.boton_color.setIcon(icono_letra(actual["claro"], tinta))
-    v.boton_color.setToolTip(f"Color del texto: {actual['nombre']}")
+    v.boton_color.setToolTip(t("pista.color_del_texto", nombre=actual["nombre"]))
 
 
 def llenar_recientes(v: "MainWindow") -> None:
@@ -628,7 +655,7 @@ def llenar_recientes(v: "MainWindow") -> None:
     menu.clear()
     lista = v._lista_recientes()
     if not lista:
-        accion = menu.addAction("(No hay documentos recientes)")
+        accion = menu.addAction(t("lista.sin_recientes"))
         accion.setEnabled(False)
         return
     for i, ruta in enumerate(lista, 1):
@@ -638,7 +665,7 @@ def llenar_recientes(v: "MainWindow") -> None:
         accion.setToolTip(ruta)
         accion.triggered.connect(lambda _=False, r=ruta: v.open_recent(r))
     menu.addSeparator()
-    accion = menu.addAction("&Vaciar la lista")
+    accion = menu.addAction(t("lista.vaciar_recientes"))
     accion.triggered.connect(lambda _=False: v.ajustes.setValue("archivos/recientes", []))
 
 
@@ -652,19 +679,20 @@ def mostrar_menu_contextual(v: "MainWindow", pos) -> None:
         estado = estado or {}
         hay_ruby, hay_sel = bool(estado.get("ruby")), bool(estado.get("seleccion"))
         menu = QMenu(v)
-        for texto, funcion, activa in [
-            ("Editar lectura…", v.edit_reading, hay_ruby),
-            ("Quitar furigana", v.remove_furigana, hay_ruby or hay_sel),
-            ("Furigana manual…", v.manual_furigana, hay_sel),
-            ("Añadir furigana", v.add_furigana, True),
+        for clave, funcion, activa in [
+            ("contextual.editar_lectura", v.edit_reading, hay_ruby),
+            ("contextual.quitar_furigana", v.remove_furigana, hay_ruby or hay_sel),
+            ("contextual.furigana_manual", v.manual_furigana, hay_sel),
+            ("contextual.anadir_furigana", v.add_furigana, True),
         ]:
-            accion = menu.addAction(texto)
+            accion = menu.addAction(t(clave))
             accion.setEnabled(activa)
             accion.triggered.connect(lambda _=False, f=funcion: f())
         menu.addSeparator()
         W = QWebEnginePage.WebAction
-        for texto, accion_web in (("Cortar", W.Cut), ("Copiar", W.Copy), ("Pegar", W.Paste)):
-            accion = menu.addAction(texto)
+        for clave, accion_web in (("contextual.cortar", W.Cut), ("contextual.copiar", W.Copy),
+                                  ("contextual.pegar", W.Paste)):
+            accion = menu.addAction(t(clave))
             accion.setEnabled(v.view.pageAction(accion_web).isEnabled())
             accion.triggered.connect(
                 lambda _=False, a=accion_web: v.view.page().triggerAction(a)

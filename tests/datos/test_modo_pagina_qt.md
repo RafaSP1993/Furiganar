@@ -1,16 +1,16 @@
-# Fase 6h en la app (2026-11-30 13:42)
+# Fase 6h en la app (2026-12-01 20:40)
 
 - Qt 6.12.0, PySide6 6.12.0, Chromium 140.0.7339.225
 
 - OK: Ver → Modo página, marcable, con Ctrl+Alt+P — Ctrl+Alt+P
 - OK: botón de la barra de estado: «Continuo» — Continuo
-- OK: pulsar el botón pone el modo página: «Página», hojas en el editor — {'activo': True, 'paginas': 8, 'ms': 23.299999952316284, 'actual': 1}
+- OK: pulsar el botón pone el modo página: «Página», hojas en el editor — {'activo': True, 'paginas': 8, 'ms': 23.5, 'actual': 1}
 - OK: se recuerda en QSettings (vista/pagina)
 - OK: cambiar de modo no marca el documento como cambiado
 - OK: volver a continuo: el documento es el mismo, sin hojas ni reglas
 - OK: en vertical: menú y botón desactivados, el editor se ve continuo — {'activo': False, 'paginas': 0, 'ms': 0, 'actual': 0}
 - OK: en vertical, la pista del botón lo explica — El modo página solo está en horizontal
-- OK: al volver a horizontal: activados y otra vez en modo página — {'activo': True, 'paginas': 8, 'ms': 19.899999976158142, 'actual': 1}
+- OK: al volver a horizontal: activados y otra vez en modo página — {'activo': True, 'paginas': 8, 'ms': 24.299999952316284, 'actual': 1}
 
 ## Diagnóstico
 
@@ -40,15 +40,15 @@
 
 | Texto | Hojas en pantalla | Páginas del PDF | Desvío máximo | Coincide | Cálculo |
 |---|---|---|---|---|---|
-| largo (informativo) | 44 | 44 | 0 | sí | 206 ms |
+| largo (informativo) | 44 | 44 | 0 | sí | 168 ms |
 - OK: largo (informativo): cada línea en la caja de su hoja — 44 hojas, 0 fuera
-| con furigana | 8 | 8 | 0 | sí | 55 ms |
+| con furigana | 8 | 8 | 0 | sí | 51 ms |
 - OK: con furigana: cada línea en la caja de su hoja — 8 hojas, 0 fuera
 | con salto manual | 11 | 11 | 0 | sí | 24 ms |
 - OK: con salto manual: cada línea en la caja de su hoja — 11 hojas, 0 fuera
 | con títulos | 8 | 8 | 0 | sí | 22 ms |
 - OK: con títulos: cada línea en la caja de su hoja — 8 hojas, 0 fuera
-| largo con furigana al 60 % | 45 | 45 | 0 | sí | 194 ms |
+| largo con furigana al 60 % | 45 | 45 | 0 | sí | 218 ms |
 - OK: largo con furigana al 60 %: cada línea en la caja de su hoja — 45 hojas, 0 fuera
 
 - OK: las hojas de la pantalla son las páginas del PDF en todos los textos (desvío 0)
@@ -65,19 +65,19 @@
 - OK: Intro en la hoja 2: el cálculo por partes es igual que uno entero y todo cae en su hoja — 44 hojas, 0 líneas fuera
 - OK: deshacer: el cálculo por partes es igual que uno entero y todo cae en su hoja — 44 hojas, 0 líneas fuera
 - OK: escribir sí marca el documento como cambiado (como siempre)
-- (una letra en la hoja 51: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 11 ms, dibujar 1 ms, vista 8 ms, quitar 0 ms, cursor 0 ms, reglas 0 ms, hojas 0 ms)
-- (una línea más en la hoja 50: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 11 ms, dibujar 8 ms, vista 223 ms, quitar 1 ms, cursor 0 ms, reglas 5 ms, hojas 1 ms)
+- (una letra en la hoja 51: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 13 ms, dibujar 1 ms, vista 7 ms, quitar 0 ms, cursor 0 ms, reglas 0 ms, hojas 0 ms)
+- (una línea más en la hoja 50: 1 párrafos medidos, 0 veces se olvidó todo; por partes: ancla 0 ms, calcular 11 ms, dibujar 7 ms, vista 171 ms, quitar 2 ms, cursor 0 ms, reglas 5 ms, hojas 1 ms)
 
 ## Tiempos con 133 hojas
 
-- entrar en modo página: 966 ms
-- recalcular tras una letra en la hoja 51: 20 ms
-- recalcular tras una línea más en la hoja 50: 242 ms
+- entrar en modo página: 866 ms
+- recalcular tras una letra en la hoja 51: 21 ms
+- recalcular tras una línea más en la hoja 50: 189 ms
 - OK: más de 100 hojas — 133
 - OK: RNF-02: recalcular tras una letra: menos de 300 ms
 - OK: RNF-02: recalcular cuando se mueven todas las hojas de detrás: menos de 300 ms
-- escribir: 3.4 ms por tecla en modo página y 3.4 ms en continuo
-- OK: RNF-02: escribir en modo página: menos de 50 ms por tecla — 3.4 ms
+- escribir: 3.7 ms por tecla en modo página y 3.4 ms en continuo
+- OK: RNF-02: escribir en modo página: menos de 50 ms por tecla — 3.7 ms
 - OK: RNF-02: escribir en modo continuo: menos de 50 ms por tecla — 3.4 ms
 - OK: RF-41: Formato → Numeración de páginas…
 - OK: RF-41: en un documento sin numeración el diálogo abre con la casilla marcada, abajo al centro, 1 2 3 — {'activa': True, 'previa': '1   ·   2   ·   …', 'posicion': 'abajo-centro', 'formato': 'arabe', 'inicio': 1}

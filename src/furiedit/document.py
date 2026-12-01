@@ -22,6 +22,7 @@ de la letra) y aquí está `importar_texto` (Archivo → Importar texto…). Des
 from __future__ import annotations
 
 import codecs
+import copy
 import html as html_mod
 import json
 from pathlib import Path
@@ -64,6 +65,7 @@ from .services.css_builder import (
     css_de_datos,
     interlineado_minimo,
 )
+from .textos import nombre_por_defecto
 
 __all__ = [
     "ALINEACIONES",
@@ -102,6 +104,7 @@ __all__ = [
     "UTF16",
     "colores",
     "css_de_datos",
+    "datos_nuevos",
     "decodificar",
     "estilos",
     "importar_texto",
@@ -333,3 +336,14 @@ def importar_texto(path: str) -> tuple[str, str]:
 
 
 DATOS_POR_DEFECTO: dict[str, Any] = normalizar({})
+
+
+def datos_nuevos() -> dict[str, Any]:
+    """Los datos de un documento nuevo (RF-43, criterio 6): los de `DATOS_POR_DEFECTO`, con los nombres de los
+    estilos, los resaltados y los colores en el idioma de la interfaz (`textos.nombre_por_defecto`). Los documentos
+    que se abren conservan los suyos: solo se llama al crear uno."""
+    datos = copy.deepcopy(DATOS_POR_DEFECTO)
+    for tabla in ("estilos", "resaltados", "colores"):
+        for fila in datos[tabla]:
+            fila["nombre"] = nombre_por_defecto(tabla, fila["id"], fila["nombre"])
+    return datos

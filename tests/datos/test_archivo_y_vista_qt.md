@@ -1,15 +1,15 @@
-# Fase 6g en la app (2026-11-30 13:33)
+# Fase 6g en la app (2026-12-01 20:33)
 
 - OK: Archivo: Abrir reciente (submenú) e Importar texto… — ['Nuevo', 'Abrir…', 'Abrir reciente', 'Importar texto…', '', 'Guardar', 'Guardar como…', '', 'Exportar']
 - OK: Insertar empieza por Salto de página (Ctrl+Intro) — Salto de página	Ctrl+Intro
 - OK: Formato → Tamaño del furigana: 40 a 60 % — ['40 %', '45 %', '50 % (normal)', '55 %', '60 %']
-- OK: Ver: Mostrar marcas de formato y Panel de navegación — ['Tema', '', 'Acercar', 'Alejar', 'Zoom normal', '', 'Texto vertical', 'Modo página', '', 'Modo concentración', 'Mostrar marcas de formato\tCtrl+Mayús+8', '', 'Panel de navegación', 'Análisis gramatical', 'Estadísticas…']
-- OK: abrir 12 documentos: quedan los 10 últimos, el último primero — ['C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_a2bps6_a\\doc11.html', 'C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_a2bps6_a\\doc10.html', 'C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_a2bps6_a\\doc9.html']
+- OK: Ver: Mostrar marcas de formato y Panel de navegación — ['Tema', 'Idioma', '', 'Acercar', 'Alejar', 'Zoom normal', '', 'Texto vertical', 'Modo página', '', 'Modo concentración', 'Mostrar marcas de formato\tCtrl+Mayús+8', '', 'Panel de navegación', 'Análisis gramatical', 'Estadísticas…']
+- OK: abrir 12 documentos: quedan los 10 últimos, el último primero — ['C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_pwtr12v6\\doc11.html', 'C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_pwtr12v6\\doc10.html', 'C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_pwtr12v6\\doc9.html']
 - OK: volver a abrir uno lo sube (sin repetirlo)
 - OK: guardar también lo pone el primero
 - OK: el submenú: diez documentos y «Vaciar la lista» — ['&1  guardado.html', '&2  doc5.html']
-- OK: pulsar uno lo abre — C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_a2bps6_a\guardado.html
-- OK: uno que ya no existe se quita de la lista (con aviso) — ['C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_a2bps6_a\\doc5.html\n\nNo existe o se ha movido: se quita de la lista.']
+- OK: pulsar uno lo abre — C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_pwtr12v6\guardado.html
+- OK: uno que ya no existe se quita de la lista (con aviso) — ['C:\\Users\\RSP93\\AppData\\Local\\Temp\\furiedit_6g_pwtr12v6\\doc5.html\n\nNo existe o se ha movido: se quita de la lista.']
 - OK: con un solo documento en QSettings
 - OK: UTF-8: un párrafo por línea — <div>日本語の文。</div><div><br></div><div>二段落目</div>
 - OK: dice la codificación — Importado «utf8.txt» (UTF-8). Para ponerle lecturas: Furigana → Añadir furigana.
@@ -21,19 +21,19 @@
 - OK: la ventana tiene su candado (QLockFile)
 - OK: cada 60 s
 - OK: al guardar se borra
-- OK: la copia sabe de qué archivo es — C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_a2bps6_a\con_nombre.html
-- OK: una segunda ventana ofrece la copia del cierre brusco — ['FuriEdit no se cerró bien la última vez. Hay una copia de «perdido.html» del 30/11/2026 a las 13:33 con cambios que no se llegaron a guardar.']
-- OK: y la recupera: texto, datos, nombre y sin guardar — <div><ruby>今日<rt>きょう</rt></ruby>recuperado</div> C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_a2bps6_a\perdido.html True
+- OK: la copia sabe de qué archivo es — C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_pwtr12v6\con_nombre.html
+- OK: una segunda ventana ofrece la copia del cierre brusco — ['FuriEdit no se cerró bien la última vez. Hay una copia de «perdido.html» del 01/12/2026 a las 20:33 con cambios que no se llegaron a guardar.']
+- OK: y la recupera: texto, datos, nombre y sin guardar — <div><ruby>今日<rt>きょう</rt></ruby>recuperado</div> C:\Users\RSP93\AppData\Local\Temp\furiedit_6g_pwtr12v6\perdido.html True
 - OK: la copia vieja pasa a ser de la ventana nueva
 - OK: la de la primera ventana (abierta) no se ha tocado
 - OK: al cerrar bien, la copia y el candado se borran
-- FALLO: Descartar la borra — ['FuriEdit no se cerró bien la última vez. Hay una copia de «Sin título» del 30/11/2026 a las 13:33 con cambios que no se llegaron a guardar.']
+- OK: Descartar la borra — ['FuriEdit no se cerró bien la última vez. Hay una copia de «Sin título» del 01/12/2026 a las 20:33 con cambios que no se llegaron a guardar.']
 - OK: Nuevo (o Abrir) descarta también la copia del documento de antes
   - Carpeta de verdad (no se ha tocado): C:\Users\RSP93\AppData\Roaming\pytest-qt-qapp\recuperacion
 - OK: Ver → Mostrar marcas de formato: un ¶ por línea — 4
 - OK: y el 　 con CSS.highlights
 - OK: se recuerda (QSettings vista/marcas)
-- FALLO: Ctrl+Mayús+8 (el aviso del editor) lo quita
+- OK: Ctrl+Mayús+8 (el aviso del editor) lo quita
   - Ventana isVisible True; panel isVisible True, isHidden False
 - OK: el panel está abierto
 - OK: Ver → Panel de navegación: el esquema — ['今日の章', '  節', '終']
@@ -49,8 +49,8 @@
 - OK: un documento nuevo vuelve al 50 %
 - OK: al abrirlo, el menú marca el suyo
 - OK: Ctrl+Intro (tecla de verdad) pone el salto — <div>一ページ目</div><div class="salto"></div><div><br></div><div>二ページ目</div>
-- FALLO: Editar → Deshacer lo quita de un paso — <div>一ページ目</div><div class="salto"></div><div><br></div><div>二ページ目</div>
-- FALLO: Insertar → Salto de página — <div>一ページ目</div><div class="salto"></div><div class="salto"></div><div><br></div><div>二ページ目</div>
+- OK: Editar → Deshacer lo quita de un paso — <div>一ページ目</div><div>二ページ目</div>
+- OK: Insertar → Salto de página — <div>一ページ目</div><div class="salto"></div><div>二ページ目</div>
 - OK: el recuento no lo cuenta — 15 caracteres
-- FALLO: la página del editor es la de pagina.py
-- FALLO: PDF: tres hojas (cada salto empieza una) en A4 — 4 hojas, (595, 841) pt
+- OK: la página del editor es la de pagina.py
+- OK: PDF: tres hojas (cada salto empieza una) en A4 — 3 hojas, (595, 841) pt

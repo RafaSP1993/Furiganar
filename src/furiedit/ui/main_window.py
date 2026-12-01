@@ -5,6 +5,10 @@ métodos de los puertos de `presenters/puertos.py`). Desde F3.4, lo que es solo 
 y el modo concentración (`apariencia.py`), la Ayuda (`ayuda.py`), los cuadros del sistema (`cuadros.py`) y los iconos
 (`iconos.py`); y los nombres de siempre que llaman los menús y las pruebas, en `delegaciones.py` (H-27). Desde la
 6i.3 el editor se habla solo por el puente `QWebChannel` (`puente.py`, ADR-22).
+
+Desde la 6j (RF-43, ADR-12) la ventana cambia de idioma al momento: `cambiar_idioma()` (Ver → Idioma) y
+`retraducir()`, que vuelve a poner los textos de los menús, las barras, los paneles, la barra de estado y los avisos
+del editor sin tocar el documento, el cursor ni el historial de deshacer.
 """
 from pathlib import Path
 
@@ -12,10 +16,8 @@ from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMainWindow, QMessageBox
 
-from .. import diccionario, recuperacion
+from .. import diccionario, recuperacion, textos
 from ..presenters import (
-    FILTRO,  # noqa: F401  (se re-exportan: eran de esta ventana)
-    FILTRO_TEXTO,  # noqa: F401
     LIMITE_ESPERA,  # noqa: F401  (se re-exporta: lo usan las pruebas)
     LIMITE_PANELES,  # noqa: F401
     ZOOM_MAX,  # noqa: F401
@@ -30,7 +32,7 @@ from ..presenters import (
 )
 from ..services.autorrecuperacion import AutoRecoveryService
 from ..services.recientes import RecentFilesService
-from . import actions, cuadros, paneles
+from . import actions, cuadros, paneles, traduccion
 from .actions import FORMATOS
 from .adaptadores import AjustesQt, DiccionarioPersonalEnDisco, EditorPuente
 from .candado import CandadoQt
@@ -49,14 +51,10 @@ from .trabajos import Trabajos
 
 # Autorrecuperación (Fase 6g): cada cuánto se deja una copia si hay cambios.
 AUTOGUARDADO_MS = 60_000
+
 # Los paneles que se rehacen solos al escribir (análisis y navegación) esperan esto tras el último cambio; el
 # límite de tamaño (LIMITE_PANELES) es del presentador.
 PAUSA_PANELES_MS = 600
-
-
-def _cifra(n: int) -> str:
-    """1234 -> «1.234», como se escriben los números en español."""
-    return f"{n:,}".replace(",", ".")
 
 
 class MainWindow(QMainWindow, Delegaciones):
@@ -64,6 +62,8 @@ class MainWindow(QMainWindow, Delegaciones):
         """carpeta_recuperacion: dónde dejar las copias de autorrecuperación (por
         defecto, la carpeta de datos de la app; las pruebas ponen otra)."""
         super().__init__()
+        # Los textos fijos de la ventana (menús, barras, pistas): se vuelven a poner al cambiar de idioma (6j).
+        self.rotulos = traduccion.Rotulos()
         self._estado = EstadoDocumento()
         # MeCab, el modelo y el análisis gramatical van en segundo plano (Fase 2).
         self._trabajos = Trabajos(self)
@@ -152,6 +152,7 @@ class MainWindow(QMainWindow, Delegaciones):
         return timer
 
     def _al_cargar_editor(self) -> None:
+        self._editor.poner_textos(textos.textos_del_editor())  # los avisos del editor, en el idioma de la interfaz
         self._aplicar_vista()
         self._aplicar_auto()
         self._aplicar_tema()
@@ -182,6 +183,36 @@ class MainWindow(QMainWindow, Delegaciones):
     def _close_now(self) -> None:
         self.dirty = False
         self.close()
+
+    # ---------- idioma de la interfaz (6j, RF-43) ----------
+
+    def cambiar_idioma(self, codigo: str) -> None:
+        """Ver → Idioma: cambia el idioma al momento y lo recuerda (QSettings), sin reiniciar."""
+        if codigo != textos.idioma():
+            traduccion.cambiar_idioma(self.ajustes, codigo)
+            self.retraducir()
+        for accion, de in self.acciones_idioma:
+            accion.setChecked(de == codigo)
+
+    def retraducir(self) -> None:
+        """Vuelve a poner todos los textos de la ventana en el idioma actual (ADR-12, ADR-20: en la vista).
+
+        No toca el documento, el cursor, la selección ni el historial de deshacer, y no marca cambios (RF-43,
+        criterio 4): solo cambian rótulos. Los diálogos se abren ya en el idioma nuevo (leen `t()` al crearse)."""
+        # Primero los paneles: su título cambia también el texto de su acción (toggleViewAction), que los rótulos
+        # vuelven a poner después con su & y su atajo (Ver → Análisis gramatical, Ver → Panel de navegación).
+        self.panel_analisis.retraducir()
+        self.panel_navegacion.retraducir()
+        self.find_bar.retraducir()
+        self.rotulos.retraducir()
+        self.llenar_menu_resaltados()  # «Quitar resaltado», «Editar resaltados…» y la pista del botón
+        self.llenar_menu_colores()
+        self.permitir_modo_pagina(self.acc_pagina.isEnabled())  # la pista del botón Página/Continuo
+        self._update_title()
+        self._principal.actualizar_pagina()
+        if self._cargado:
+            self._contar()
+            self._editor.poner_textos(textos.textos_del_editor())  # los avisos del editor, por el puente (ADR-22)
 
     def _al_cambiar_de_documento(self) -> None:
         self.borrar_analisis()  # el análisis era del documento anterior
@@ -221,8 +252,7 @@ class MainWindow(QMainWindow, Delegaciones):
     def permitir_modo_pagina(self, permitido: bool) -> None:
         self.acc_pagina.setEnabled(permitido)
         self.boton_pagina.setToolTip(
-            "Cambiar entre modo página (hojas A4 con su número) y continuo (Ctrl+Alt+P)" if permitido else
-            "El modo página solo está en horizontal")
+            textos.t("pista.interruptor_pagina") if permitido else textos.t("pista.pagina_solo_horizontal"))
 
     def alternar_marcas(self) -> None:
         self.acc_marcas.toggle()
@@ -243,12 +273,14 @@ class MainWindow(QMainWindow, Delegaciones):
         self.lbl_pagina.setVisible(texto is not None)
 
     def pedir_pagina(self, total: int, actual: int) -> int | None:
-        n, aceptado = QInputDialog.getInt(self, "Ir a página", f"Página (de 1 a {_cifra(total)}):", actual, 1, total)
+        titulo = textos.t("dialogo.ir_a_pagina.titulo")
+        texto = textos.t("dialogo.ir_a_pagina.texto", total=textos.cifra(total))
+        n, aceptado = QInputDialog.getInt(self, titulo, texto, actual, 1, total)
         self.view.setFocus()
         return n if aceptado else None
 
     def mostrar_estadisticas(self, tabla: str) -> None:
-        cuadros.mostrar_texto(self, "Estadísticas", tabla)
+        cuadros.mostrar_texto(self, textos.t("dialogo.estadisticas.titulo"), tabla)
 
     def empezar_espera(self, mensaje: str) -> None:
         # El trabajo va en segundo plano: el bucle de eventos sigue y el cursor se ve sin processEvents().
@@ -295,7 +327,7 @@ class MainWindow(QMainWindow, Delegaciones):
 
     def mostrar_formato(self, formato: EstadoFormato) -> None:
         """Pone la barra de formato tal como está la selección."""
-        for accion, (_texto, clave, _letra, _teclas) in zip(self.acciones_formato, FORMATOS):
+        for accion, clave in zip(self.acciones_formato, FORMATOS, strict=True):
             accion.setChecked(formato.marcado(clave))
         self.acc_tcy.setChecked(formato.tcy)
         for accion, valor in self.acciones_espaciado:

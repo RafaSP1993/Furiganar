@@ -3,6 +3,7 @@
 // así ProseMirror lo dibuja dentro del mismo <ruby> (y del mismo formato) que la palabra.
 import type { Node as NodoPM } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { AddMarkStep, RemoveMarkStep, type Mapping } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { ctx } from "./contexto";
 import { esquema } from "./esquema";
@@ -78,18 +79,22 @@ export const pluginRt = new Plugin<DecorationSet>({
       // cambia nada junto a la composición. La transacción que la cierra ya rehace los párrafos tocados.
       if (componiendoAhora()) return set;
       // Solo se rehacen los párrafos que ha tocado la transacción (RNF-02: no se recorre el documento entero).
+      // Los pasos de marca (quitar o poner furigana, RF-12) no mueven posiciones y su mapa está vacío: el tramo
+      // que hay que rehacer es el suyo, o el <rt> viejo se quedaría dibujado sobre el texto (y deja un hueco).
       const tam = tr.doc.content.size;
-      tr.mapping.maps.forEach((mapa, k) => {
-        const resto = tr.mapping.slice(k + 1);
-        mapa.forEach((_a, _b, desde, hasta) => {
-          const ini = Math.max(0, resto.map(desde, -1) - 1);
-          const fin = Math.min(tam, Math.max(resto.map(hasta, 1) + 1, ini));
-          tr.doc.nodesBetween(ini, fin, (n, pos) => {
-            if (!n.isTextblock) return true;
-            set = set.remove(set.find(pos, pos + n.nodeSize)).add(tr.doc, rtsDeBloque(n, pos));
-            return false;
-          });
+      const rehacer = (desde: number, hasta: number, resto: Mapping) => {
+        const ini = Math.max(0, resto.map(desde, -1) - 1);
+        const fin = Math.min(tam, Math.max(resto.map(hasta, 1) + 1, ini));
+        tr.doc.nodesBetween(ini, fin, (n, pos) => {
+          if (!n.isTextblock) return true;
+          set = set.remove(set.find(pos, pos + n.nodeSize)).add(tr.doc, rtsDeBloque(n, pos));
+          return false;
         });
+      };
+      tr.steps.forEach((step, k) => {
+        const resto = tr.mapping.slice(k + 1);
+        if (step instanceof AddMarkStep || step instanceof RemoveMarkStep) rehacer(step.from, step.to, resto);
+        else step.getMap().forEach((_a, _b, desde, hasta) => rehacer(desde, hasta, resto));
       });
       return set;
     },

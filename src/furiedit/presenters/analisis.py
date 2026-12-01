@@ -10,6 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .. import gramatica
+from ..textos import t
 from .estado import EstadoDocumento
 from .puertos import Ajustes, EditorAnalisis, Programador, PuertoTrabajos, VistaAnalisis
 
@@ -50,9 +51,7 @@ class AnalysisPresenter:
 
         def comprobar(disponible: Any) -> None:
             if not disponible:
-                self.vista.desactivar_analisis(
-                    "Este motor web no admite CSS.highlights: el análisis no está disponible."
-                )
+                self.vista.desactivar_analisis(t("analisis.no_disponible"))
 
         self.editor.analisis_disponible(comprobar)
 
@@ -90,7 +89,7 @@ class AnalysisPresenter:
             self.editor.pintar_analisis(version, tramos, al_pintar)
 
         def al_fallar(error: Exception) -> None:  # p. ej. falta el diccionario de MeCab en el ejecutable
-            self.vista.mostrar_error("No se pudo analizar el texto", error)
+            self.vista.mostrar_error(t("error.analizar"), error)
 
         self.trabajos.lanzar("analisis", analizar, al_terminar, al_fallar)
 
@@ -138,7 +137,7 @@ class AnalysisPresenter:
     def ir_a_titulo(self, linea: int, texto: str) -> None:
         def tras(encontrado: Any) -> None:
             if not encontrado:
-                self.vista.mostrar_aviso("Ese título ya no está en el documento.")
+                self.vista.mostrar_aviso(t("aviso.titulo_no_esta"))
                 self.actualizar_esquema()
 
         self.vista.enfocar_editor()

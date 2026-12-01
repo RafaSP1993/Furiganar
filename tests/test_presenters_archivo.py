@@ -8,7 +8,7 @@ import pytest
 from vistas_falsas import Montaje
 
 from furiedit import document, recuperacion
-from furiedit.presenters import FILTRO, FILTRO_TEXTO
+from furiedit.presenters import filtro, filtro_texto
 from furiedit.services.recientes import CLAVE
 
 HTML = "<div>日本<b>語</b></div>"
@@ -126,7 +126,7 @@ def test_si_guardar_como_se_cancela_no_se_sigue(m):
     m.vista.guardar_cambios = "guardar"  # sin nombre: Guardar como, y se cancela
     hecho = []
     m.archivo.confirmar_descartar(lambda: hecho.append(1))
-    assert hecho == [] and m.estado.dirty and ("guardar", ("Guardar como", "", FILTRO)) in m.vista.dialogos
+    assert hecho == [] and m.estado.dirty and ("guardar", ("Guardar como", "", filtro())) in m.vista.dialogos
 
 
 def test_cerrar_bien_borra_la_copia_y_suelta_el_candado(m):
@@ -159,7 +159,7 @@ def test_abrir_lee_el_archivo_y_lo_pone_el_primero_de_los_recientes(m, tmp_path)
     m.ajustes.valores[CLAVE] = [str(tmp_path / "otro.html")]
     m.vista.ruta_abrir = str(ruta)
     m.archivo.abrir()
-    assert m.vista.dialogos == [("abrir", ("Abrir", FILTRO))]
+    assert m.vista.dialogos == [("abrir", ("Abrir", filtro()))]
     assert m.editor.argumentos("poner_contenido") == [("<div>abierto</div>",)]
     assert m.estado.path == ruta and m.estado.datos["furigana"] == 45
     assert m.archivo.lista_recientes() == [str(ruta), str(tmp_path / "otro.html")]
@@ -206,7 +206,7 @@ def test_importar_un_texto_es_un_documento_nuevo_sin_guardar_que_no_va_a_recient
     txt.write_bytes("一行目\n二行目\n".encode("cp932"))
     m.vista.ruta_abrir = str(txt)
     m.archivo.importar()
-    assert m.vista.dialogos == [("abrir", ("Importar texto", FILTRO_TEXTO))]
+    assert m.vista.dialogos == [("abrir", ("Importar texto", filtro_texto()))]
     assert m.editor.argumentos("poner_contenido") == [("<div>一行目</div><div>二行目</div>",)]
     assert m.estado.path is None and m.estado.dirty and m.archivo.lista_recientes() == []
     aviso = [a for n, a in m.vista.eventos if n == "mostrar_aviso"][-1]

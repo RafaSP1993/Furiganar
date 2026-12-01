@@ -122,6 +122,15 @@ describe("edición del furigana", () => {
     expect(fg.quitarFurigana()).toBe(false);
   });
 
+  it("el <rt> dibujado desaparece también donde no está el primer párrafo (defecto: quedaba encima y dejaba un hueco)", () => {
+    montar("<div>あ<ruby>今日<rt>きょう</rt></ruby>い</div><div>う<ruby>元気<rt>げんき</rt></ruby>え</div>");
+    seleccionPM(8, 10); // 元気, en el segundo párrafo
+    expect(fg.quitarFurigana()).toBe(true);
+    expect(html()).toBe("<div>あ<ruby>今日<rt>きょう</rt></ruby>い</div><div>う元気え</div>");
+    expect(ctx.view.dom.querySelectorAll("rt")).toHaveLength(1); // solo el de 今日
+    expect(ctx.view.dom.textContent).toBe("あ今日きょういう元気え");
+  });
+
   it("estadoMenu y textoSeleccion", () => {
     seleccionPM(5);
     expect(fg.estadoMenu()).toEqual({ ruby: true, seleccion: false });

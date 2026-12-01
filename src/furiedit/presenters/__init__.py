@@ -13,14 +13,12 @@ El estado que comparten (ruta, cambios sin guardar, datos del documento‚Ä¶) est√
 """
 
 from .analisis import LIMITE_PANELES, AnalysisPresenter
-from .archivo import FILTRO, FILTRO_TEXTO, FilePresenter
+from .archivo import FilePresenter, filtro, filtro_texto
 from .estado import EstadoDocumento
 from .estilo import EstadoFormato, StylePresenter
 from .principal import LIMITE_ESPERA, ZOOM_MAX, ZOOM_MIN, ZOOM_PASO, MainPresenter
 
 __all__ = [
-    "FILTRO",
-    "FILTRO_TEXTO",
     "LIMITE_ESPERA",
     "LIMITE_PANELES",
     "ZOOM_MAX",
@@ -32,4 +30,6 @@ __all__ = [
     "FilePresenter",
     "MainPresenter",
     "StylePresenter",
+    "filtro",
+    "filtro_texto",
 ]

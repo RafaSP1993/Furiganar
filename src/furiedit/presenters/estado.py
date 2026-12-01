@@ -6,7 +6,6 @@ nombres, como propiedades de este objeto (los `test_*_qt.py` los leen y los pone
 
 from __future__ import annotations
 
-import copy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -15,7 +14,8 @@ from .. import document
 
 
 def _datos_por_defecto() -> dict[str, Any]:
-    return copy.deepcopy(document.DATOS_POR_DEFECTO)
+    """Los de un documento nuevo: los nombres de estilos, resaltados y colores, en el idioma de la interfaz."""
+    return document.datos_nuevos()
 
 
 @dataclass

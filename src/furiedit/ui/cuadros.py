@@ -8,6 +8,7 @@ from PySide6.QtGui import QPageLayout, QPageSize
 from PySide6.QtWidgets import QMessageBox, QWidget
 
 from .. import pagina
+from ..textos import t
 
 
 def preguntar_guardar_cambios(padre: QWidget) -> str | None:
@@ -15,8 +16,8 @@ def preguntar_guardar_cambios(padre: QWidget) -> str | None:
     B = QMessageBox.StandardButton
     resp = QMessageBox.question(
         padre,
-        "Cambios sin guardar",
-        "El documento tiene cambios sin guardar. ¿Quieres guardarlos?",
+        t("cuadro.cambios.titulo"),
+        t("cuadro.cambios.texto"),
         B.Save | B.Discard | B.Cancel,
         B.Save,
     )
@@ -31,13 +32,12 @@ def preguntar_recuperacion(padre: QWidget, nombre: str, fecha: str) -> str | Non
     """«recuperar», «descartar» o None («Ahora no»: se queda para la próxima vez)."""
     caja = QMessageBox(padre)
     caja.setIcon(QMessageBox.Icon.Question)
-    caja.setWindowTitle("Recuperar documento")
-    caja.setText(f"FuriEdit no se cerró bien la última vez. Hay una copia de «{nombre}» "
-                 f"del {fecha} con cambios que no se llegaron a guardar.")
-    caja.setInformativeText("¿Quieres recuperarla?")
-    si = caja.addButton("Recuperar", QMessageBox.ButtonRole.AcceptRole)
-    no = caja.addButton("Descartar", QMessageBox.ButtonRole.DestructiveRole)
-    caja.addButton("Ahora no", QMessageBox.ButtonRole.RejectRole)
+    caja.setWindowTitle(t("cuadro.recuperar.titulo"))
+    caja.setText(t("cuadro.recuperar.texto", nombre=nombre, fecha=fecha))
+    caja.setInformativeText(t("cuadro.recuperar.pregunta"))
+    si = caja.addButton(t("cuadro.recuperar.si"), QMessageBox.ButtonRole.AcceptRole)
+    no = caja.addButton(t("cuadro.recuperar.descartar"), QMessageBox.ButtonRole.DestructiveRole)
+    caja.addButton(t("cuadro.recuperar.ahora_no"), QMessageBox.ButtonRole.RejectRole)
     caja.setDefaultButton(si)
     caja.exec()
     if caja.clickedButton() is si:

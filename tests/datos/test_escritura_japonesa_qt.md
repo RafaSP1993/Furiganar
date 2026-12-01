@@ -1,4 +1,4 @@
-# Fase 6f en la app (2026-11-30 13:41)
+# Fase 6f en la app (2026-12-01 20:40)
 
 - OK: menú Insertar entre Furigana y Formato — ['Archivo', 'Editar', 'Furigana', 'Insertar', 'Formato', 'Ver', 'Ayuda']
 - OK: Formato → Tipo de carácter con cuatro opciones — ['Hiragana (ひらがな)', 'Katakana (カタカナ)', 'Ancho completo (全角)', 'Medio ancho (半角)']
@@ -8,7 +8,7 @@
 - OK: la barra de búsqueda tiene las dos casillas — ['Ignorar 全角/半角', 'Ignorar ひらがな/カタカナ']
 - OK: Formato → Tipo de carácter → Ancho completo (tres párrafos, furigana, negrita) — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>のテスト</div><div>ガイコクゴと<b>パン</b></div><div>ＡＢＣ</div>
 - OK: avisa de la palabra con furigana que se ha saltado — Se han saltado 1 palabra con furigana (cambia la lectura con F2).
-- FALLO: Editar → Deshacer lo deja como estaba (un paso) — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>のテスト</div><div>ガイコクゴと<b>パン</b></div><div>ＡＢＣ</div>
+- OK: Editar → Deshacer lo deja como estaba (un paso) — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>のﾃｽﾄ</div><div>ｶﾞｲｺｸｺﾞと<b>ﾊﾟﾝ</b></div><div>ABC</div>
 - OK: ひらがな → カタカナ — <div>ヒラガナ</div>
 - OK: sin selección, avisa y no cambia nada — Selecciona primero el texto que quieres convertir.
 - OK: Formato → Cifras en horizontal — <div>平成<span class="tcy">12</span>年3月</div><div>二つ目</div>
@@ -29,7 +29,7 @@
 - OK: Ignorar 全角/半角 — 2 de 2
 - OK: y además Ignorar ひらがな/カタカナ — 3 de 3
 - OK: Reemplazar todo con las dos casillas — <div class="e-titulo1">外国語</div><div>と<b>外国語</b>と外国語</div>
-- FALLO: y se deshace de un paso — <div class="e-titulo1">外国語</div><div>と<b>外国語</b>と外国語</div>
+- OK: y se deshace de un paso — <div class="e-titulo1">ガイコクゴ</div><div>と<b>ｶﾞｲｺｸｺﾞ</b>とがいこくご</div>
 - OK: Insertar → 「」 escribe la pareja — <div>あ「」い</div>
 - OK: con selección de dos párrafos, la envuelve — <div>「<ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文」</div>
 - OK: Insertar → Números en círculo → ① — <div>①「<ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文」</div>

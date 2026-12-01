@@ -237,6 +237,11 @@ class EditorPuente:
     def aviso_temporal(self, texto: str) -> None:
         self._mandar("avisoTemporal", texto)
 
+    def poner_textos(self, textos_editor: dict[str, str]) -> None:
+        """Los textos propios del editor (sus avisos y el rótulo del salto de página) en el idioma de la interfaz
+        (6j, RF-43: los avisos del editor llegan desde Python por el puente, ADR-12 y ADR-22)."""
+        self._mandar("ponerTextos", textos_editor)
+
     def buscar(self, texto: str, hacia_atras: bool, opciones: dict[str, bool], respuesta: Respuesta) -> None:
         self._pedir("buscar", respuesta, texto, bool(hacia_atras), opciones)
 

@@ -1,6 +1,6 @@
 # Modo página con el Chromium de PySide6 (test_pantalla_igual_al_pdf_qt.py)
 
-- Fecha: 2026-11-30 13:43
+- Fecha: 2026-12-01 20:42
 - Qt 6.12.0, PySide6 6.12.0, Chromium 140.0.7339.225
 - devicePixelRatio de la pantalla: 1.0
 - Fuente del editor: "BIZ UDMincho Medium", "BIZ UDMincho", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", "Hiragino Mincho ProN", serif
@@ -20,7 +20,7 @@ Ventana de altos con las mismas páginas en los seis textos: de -0.50 a +2.75 px
 | con salto manual | 11 | 11 | 0 | sí | 11/11 págs., desvío 0 | 11/11 págs., desvío 1 |
 | largo (informativo) | 44 | 44 | 0 | sí | 44/44 págs., desvío 0 | 44/44 págs., desvío 11 |
 
-Criterio del enfoque B: CUMPLE. Plan de reserva: HAY DIFERENCIAS. Cálculo del texto largo (44 págs.): 146 ms.
+Criterio del enfoque B: CUMPLE. Plan de reserva: HAY DIFERENCIAS. Cálculo del texto largo (44 págs.): 138 ms.
 
   - solo párrafos (reserva): p3 calc «えた。電車の窓から見える山と川の» pdf «く。今日は朝から天気がよく、公園» (1); p4 calc «海の近くの町に住んでいたころ、毎» pdf «広げて、まだ行ったことのない場所» (1); p5 calc «夕食のあと、家族で小さな音楽会を» pdf «色は、季節ごとに少しずつ変わって» (1)
   - con títulos (reserva): p4 calc «のない場所を探してみた。久しぶり» pdf «かった。今日は朝から天気がよく、» (1); p5 calc «祖母の家の庭には、毎年同じ時期に» pdf «も静かな声で客に話しかける。机の» (1); p6 calc «小さな店の主人は、いつも静かな声» pdf «けの本と冷めたお茶が置いてある。» (1)
@@ -42,7 +42,7 @@ Ventana de altos con las mismas páginas en los seis textos: de -0.25 a +4.00 px
 | con salto manual | 22 | 22 | 0 | sí | 22/22 págs., desvío 0 | 22/21 págs., desvío 16 |
 | largo (informativo) | 96 | 96 | 0 | sí | 96/96 págs., desvío 0 | 96/95 págs., desvío 20 |
 
-Criterio del enfoque B: CUMPLE. Plan de reserva: HAY DIFERENCIAS. Cálculo del texto largo (96 págs.): 141 ms.
+Criterio del enfoque B: CUMPLE. Plan de reserva: HAY DIFERENCIAS. Cálculo del texto largo (96 págs.): 145 ms.
 
   - solo párrafos (reserva): p4 calc «朝早く起きて浜辺を歩いた。机の上» pdf «けの本と冷めたお茶が置いてある。» (1); p5 calc «さな店の主人は、いつも静かな声で» pdf «る。祖母の家の庭には、毎年同じ時» (1); p6 calc «ら手帳に予定を書き込んだ。駅のホ» pdf «電車を待ちながら手帳に予定を書き» (1)
   - con títulos (reserva): p2 calc «けの本と冷めたお茶が置いてある。» pdf «会った友達は、少しも変わっていな» (1); p3 calc «待ちながら手帳に予定を書き込んだ» pdf «を覚えるには、声に出して何度も読» (1); p4 calc «くつもりだ。» pdf «祖母の家の庭には、毎年同じ時期に» (1)
@@ -63,7 +63,7 @@ Ventana de altos con las mismas páginas en los seis textos: de -4.00 a +0.75 px
 | con salto manual | 27 | 27 | 0 | sí | 27/27 págs., desvío 0 | 27/27 págs., desvío 6 |
 | largo (informativo) | 129 | 129 | 0 | sí | 129/129 págs., desvío 0 | 129/127 págs., desvío 29 |
 
-Criterio del enfoque B: CUMPLE. Plan de reserva: HAY DIFERENCIAS. Cálculo del texto largo (129 págs.): 208 ms.
+Criterio del enfoque B: CUMPLE. Plan de reserva: HAY DIFERENCIAS. Cálculo del texto largo (129 págs.): 183 ms.
 
   - solo párrafos (reserva): p3 calc «どもたちは校庭で、日が暮れるまで» pdf «を追いかけていた。夕食のあと、家» (1); p4 calc «があり、来月の予定について話し合» pdf «夕食のあと、家族で小さな音楽会を» (1); p5 calc «机の上には、読みかけの本と冷めた» pdf «置いてある。小さな店の主人は、い» (1)
   - con títulos (reserva): p4 calc «新しい言葉を覚えるには、声に出し» pdf «も読むのがいちばんだ。昼過ぎに短» (1); p5 calc «祖母の家の庭には、毎年同じ時期に» pdf «変わっていなかった。雨の日は家で» (2); p6 calc «の日は家で料理をして、新聞をゆっ» pdf «週末は自転車に乗って、隣の町の市» (2)

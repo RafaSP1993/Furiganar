@@ -3,19 +3,12 @@ import asyncio
 import os
 import sys
 
-from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 
 from .log import configure_logging
 from .ui.main_window import MainWindow
-
-
-def _instalar_traduccion(app: QApplication) -> None:
-    """Pone en español los textos propios de Qt (botones Guardar, Cancelar…)."""
-    traductor = QTranslator(app)
-    carpeta = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
-    if traductor.load(QLocale(QLocale.Language.Spanish), "qtbase", "_", carpeta):
-        app.installTranslator(traductor)
+from .ui.traduccion import aplicar_idioma_inicial
 
 
 def main() -> None:
@@ -23,7 +16,8 @@ def main() -> None:
     app = QApplication(sys.argv)
     app.setOrganizationName("FuriEdit")  # carpeta de datos: …/FuriEdit/FuriEdit
     app.setApplicationName("FuriEdit")
-    _instalar_traduccion(app)
+    # El idioma de la interfaz (RF-43): el guardado o, la primera vez, el de Windows; y la traducción de Qt (H-32).
+    aplicar_idioma_inicial(QSettings("FuriEdit", "FuriEdit"))
     # Un solo bucle de eventos (ADR-22, 6i.3): el de Qt, que qasync hace servir también de bucle de asyncio. Se
     # importa aquí, con la librería de Qt ya elegida: qasync la busca al importarse.
     os.environ.setdefault("QT_API", "pyside6")
