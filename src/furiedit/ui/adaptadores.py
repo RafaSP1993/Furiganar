@@ -85,6 +85,12 @@ class EditorPuente:
     def dar_foco(self) -> None:
         self._mandar("darFoco")
 
+    def deshacer(self) -> None:
+        self._mandar("deshacer")
+
+    def rehacer(self) -> None:
+        self._mandar("rehacer")
+
     # ---------- vista y página ----------
 
     def aplicar_vertical(self, vertical: bool) -> None:

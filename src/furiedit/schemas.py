@@ -441,7 +441,7 @@ ComandoEditor = Literal[
     "infoRuby", "reemplazarRuby", "textoSeleccion", "reemplazarSeleccion", "quitarFurigana", "mostrarFurigana",
     "estadoMenu",
     # el documento entero
-    "htmlDocumento", "htmlActual", "ponerContenido", "quitarFoco", "darFoco",
+    "htmlDocumento", "htmlActual", "ponerContenido", "quitarFoco", "darFoco", "deshacer", "rehacer",
     # vista y página
     "aplicarTema", "aplicarVista", "mostrarMarcas", "ponerZoomVista", "avisoTemporal", "configurarPagina",
     "modoPagina", "infoPaginas", "irAPagina", "datosEstadisticas", "estadisticasConPaginas", "tablasBusqueda",

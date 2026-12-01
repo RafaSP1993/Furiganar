@@ -66,13 +66,12 @@ def test_el_puente_manda_un_comando_al_editor_y_contesta_una_consulta(vista):
 
 def test_los_avisos_del_editor_llegan_como_senales_del_puente_y_el_titulo_no_cambia(vista):
     p = vista.puente
-    assert esperar(lambda: _lanzar(vista, "avisarCambio()"), senal=p.documento_cambiado) == ()
-    assert esperar(lambda: _lanzar(vista, "pedir('sel')"), senal=p.seleccion_movida) == ()
-    assert esperar(lambda: _lanzar(vista, "pedir('pag')"), senal=p.paginas_cambiadas) == ()
-    assert esperar(lambda: _lanzar(vista, "pedir('marcas')"), senal=p.marcas_pedidas) == ()
-    assert esperar(lambda: _lanzar(vista, "pedir('f2')"), senal=p.lectura_pedida) == ()
-    codigo = ("(() => { const r = document.createRange(); r.selectNodeContents(editor.firstChild.firstChild);"
-              " apuntarRango(r, r.toString(), ''); })()")
+    assert esperar(lambda: _lanzar(vista, "pruebas.avisarCambio()"), senal=p.documento_cambiado) == ()
+    assert esperar(lambda: _lanzar(vista, "pruebas.pedir('sel')"), senal=p.seleccion_movida) == ()
+    assert esperar(lambda: _lanzar(vista, "pruebas.pedir('pag')"), senal=p.paginas_cambiadas) == ()
+    assert esperar(lambda: _lanzar(vista, "pruebas.pedir('marcas')"), senal=p.marcas_pedidas) == ()
+    assert esperar(lambda: _lanzar(vista, "pruebas.pedir('f2')"), senal=p.lectura_pedida) == ()
+    codigo = "pruebas.apuntar(0, 2, '')"  # las letras de 日本 (el documento de la prueba de antes)
     (ident,) = esperar(lambda: _lanzar(vista, codigo), senal=p.furigana_pedido)
     assert isinstance(ident, int) and ident >= 1
     assert esperar(lambda fin: p.llamar("textoPendiente", [ident], fin)) == ({"texto": "日本", "kana": ""},)

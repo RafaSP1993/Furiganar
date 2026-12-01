@@ -71,8 +71,7 @@ def preparar(page, url, html, ancho_mm, margen_mm):
     page.goto(url)
     page.evaluate(
         """([html, css]) => {
-            editor.innerHTML = html;
-            anclarRubies();
+            ponerContenido(html);
             aplicarCSSDatos(css);
             aplicarTema("claro");
             const st = document.createElement("style");
