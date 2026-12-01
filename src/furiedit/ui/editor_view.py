@@ -17,6 +17,7 @@ from .puente import EditorBridge
 
 logger = get_logger(__name__)
 
+# El build del editor (frontend/, `npm run build`; ADR-24): un solo HTML con todo dentro.
 EDITOR_HTML = Path(__file__).parent / "editor.html"
 QWEBCHANNEL_JS = "qrc:///qtwebchannel/qwebchannel.js"  # viene con Qt (módulo QtWebChannel)
 # Si el editor no conecta con el canal en este tiempo tras cargar, algo falla: se apunta en el registro.
@@ -25,6 +26,16 @@ VIGIA_MS = 5000
 
 class _EditorPage(QWebEnginePage):
     """Página web que reenvía los mensajes de consola JS al logger de Python."""
+
+    def triggerAction(self, action, checked=False) -> None:
+        # Editar → Deshacer y Rehacer: el historial es el del editor (ProseMirror, 6i.4), no el de Chromium, así que
+        # van por el puente; el resto de las acciones (cortar, copiar, pegar…), como siempre.
+        vista = self.parent()
+        W = QWebEnginePage.WebAction
+        if action in (W.Undo, W.Redo) and isinstance(vista, EditorView):
+            vista.puente.llamar("deshacer" if action == W.Undo else "rehacer")
+            return
+        super().triggerAction(action, checked)
 
     def javaScriptConsoleMessage(self, level, message, lineNumber, sourceID) -> None:
         msg = f"JS ({sourceID}:{lineNumber}): {message}"

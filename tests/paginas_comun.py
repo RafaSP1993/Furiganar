@@ -4,7 +4,7 @@ Los textos de prueba, el CSS del editor en modo página, el script del enfoque B
 (`JS_PAGINAS`), la comparación con el PDF (`comparar`, `criterio`, `tabla`), lo
 que se mira en la pantalla (`JS_VISTA`, `JS_NUMEROS`) y `@page` con sus casos
 (`CUERPO_PAGE`, `numeros_de_pdf`, `CASOS_PAGE`). Python puro: sin Playwright ni
-Qt. Lo usan `estudio_modo_pagina.py` y `prueba_modo_pagina.py` (Chrome) y
+Qt. Lo usan `estudio_modo_pagina.py` y `chrome/prueba_modo_pagina.py` (Chrome) y
 `test_modo_pagina_qt.py` y `test_pantalla_igual_al_pdf_qt.py` (Qt). Antes vivía
 en `estudio_modo_pagina.py` (y `JS_VISTA` y `JS_NUMEROS`, en
 `prueba_modo_pagina.py`), y las pruebas se importaban entre sí.

@@ -2,8 +2,8 @@
 
 - `EditorPuente` manda, por cada método de los puertos, la función del editor y los argumentos que mandaba
   `EditorWeb` en sus cadenas de JS (los casos salen de `test_presenters_editor_web.py`, al que sustituye).
-- La lista de funciones de Python (`schemas.ComandoEditor`) es la del editor (`COMANDOS_PUENTE` en `editor.html`) y
-  cada una existe en el editor.
+- La lista de funciones de Python (`schemas.ComandoEditor`) es la del editor (`COMANDOS_PUENTE` en
+  `frontend/src/puente.ts`) y cada una está en los `comandos` del editor (`frontend/src/main.ts`; 6i.4, T11).
 - Las llamadas y las respuestas se validan con pydantic (`LlamadaAlEditor`, `RespuestaDelEditor`).
 - Ninguna parte de la app vuelve a `runJavaScript()` ni a los avisos por `document.title`.
 
@@ -22,7 +22,9 @@ from furiedit.ui.adaptadores import EditorPuente
 
 RAIZ = Path(__file__).resolve().parent.parent
 APP = RAIZ / "src" / "furiedit"
-EDITOR_HTML = APP / "ui" / "editor.html"
+FRONTEND = RAIZ / "frontend" / "src"
+PUENTE_TS = FRONTEND / "puente.ts"
+MAIN_TS = FRONTEND / "main.ts"
 
 
 class Puente:
@@ -73,6 +75,8 @@ CASOS = [
     ("poner_contenido", ("<div>日<b>x</b></div>",), "ponerContenido", ["<div>日<b>x</b></div>"], True),
     ("quitar_foco", (), "quitarFoco", [], True),
     ("dar_foco", (), "darFoco", [], False),
+    ("deshacer", (), "deshacer", [], False),
+    ("rehacer", (), "rehacer", [], False),
     # vista y página
     ("aplicar_vertical", (True,), "aplicarVista", [True], False),
     ("modo_pagina", (False,), "modoPagina", [False], False),
@@ -156,10 +160,18 @@ def test_el_editor_del_puente_implementa_todo_el_puerto_del_editor():
 
 
 def _comandos_del_editor() -> list[str]:
-    texto = EDITOR_HTML.read_text(encoding="utf-8")
-    bloque = re.search(r"const COMANDOS_PUENTE = new Set\(\[(.*?)\]\);", texto, re.S)
-    assert bloque, "editor.html no tiene COMANDOS_PUENTE"
+    texto = PUENTE_TS.read_text(encoding="utf-8")
+    bloque = re.search(r"export const COMANDOS_PUENTE = \[(.*?)\] as const;", texto, re.S)
+    assert bloque, "puente.ts no tiene COMANDOS_PUENTE"
     return re.findall(r'"([A-Za-z]+)"', bloque.group(1))
+
+
+def _funciones_del_editor() -> set[str]:
+    # Las claves del objeto `comandos` de main.ts (`nombre,` o `nombre: modulo.funcion,`): las que van en `window`.
+    texto = MAIN_TS.read_text(encoding="utf-8")
+    bloque = re.search(r"const comandos: Comandos = \{(.*?)\} as Comandos;", texto, re.S)
+    assert bloque, "main.ts no tiene el objeto comandos"
+    return set(re.findall(r"(?:^|[{,\s])([A-Za-z]+)\s*(?=[:,}]|$)", bloque.group(1)))
 
 
 def test_las_funciones_del_puente_son_las_mismas_en_python_y_en_el_editor():
@@ -170,8 +182,8 @@ def test_las_funciones_del_puente_son_las_mismas_en_python_y_en_el_editor():
 
 @pytest.mark.parametrize("funcion", COMANDOS_EDITOR)
 def test_cada_funcion_del_puente_existe_en_el_editor(funcion):
-    # Declarada con `function` en el script del editor: así está en `window` y el puente la encuentra.
-    assert re.search(rf"^\s*function {funcion}\(", EDITOR_HTML.read_text(encoding="utf-8"), re.M), funcion
+    # En el objeto `comandos` de main.ts: así está en `window` y el puente la encuentra (las que falten contestan null).
+    assert funcion in _funciones_del_editor(), funcion
 
 
 def test_cada_caso_usa_una_funcion_del_puente():
@@ -204,6 +216,6 @@ def test_ninguna_parte_de_la_app_llama_a_run_javascript_ni_avisa_por_el_titulo()
         codigo = re.sub(r'"""(?:.|\n)*?"""|#.*', "", archivo.read_text(encoding="utf-8"))  # sin comentarios
         assert ".runJavaScript(" not in codigo, archivo.name
         assert "titleChanged" not in codigo, archivo.name
-    html = EDITOR_HTML.read_text(encoding="utf-8")
-    assert html.count("document.title =") == 1  # el del puente falso, en avisarPython
-    assert re.search(r"function avisarPython\(tipo, n\) \{(?:(?!\n  \}).)*document\.title =", html, re.S)
+    fuentes = {ts.name: ts.read_text(encoding="utf-8") for ts in sorted(FRONTEND.glob("*.ts"))}
+    assert sum(t.count("document.title =") for t in fuentes.values()) == 1  # el del puente falso
+    assert "(t) => (document.title = t)" in fuentes["puente.ts"]

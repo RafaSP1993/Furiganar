@@ -130,15 +130,15 @@ def poner(v, html, datos=None, ms=200):
 
 
 def elegir(v, ini, fin):
-    js(v, f"(seleccionar(rangoLetras(editor, {ini}, {fin})), true)")
+    js(v, f"pruebas.elegir({ini}, {fin})")
 
 
 def todo(v):
-    js(v, "(seleccionar(rangoLetras(editor, 0, letras(editor).length)), true)")
+    js(v, "pruebas.elegir(0, pruebas.letras())")
 
 
 def html(v):
-    return js(v, "sinAnclas(editor.innerHTML)")
+    return js(v, "htmlDocumento()")
 
 
 def menu(v, nombre):

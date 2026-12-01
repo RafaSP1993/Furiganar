@@ -1,0 +1,332 @@
+/* El aspecto del editor: copiado tal cual de editor.html (6i.4, T2); se adapta en las tareas siguientes. */
+/* Todo el aspecto sale de estas variables. Fuente y tamaño los cambia el
+   menú Ver; los colores, la clase del tema en <html> (tema-sepia, tema-oscuro;
+   sin clase = claro). Nada de esto se guarda en el documento. */
+:root {
+  --fuente: "BIZ UDMincho Medium", "BIZ UDMincho", "Yu Mincho", "Noto Serif JP",
+            "Noto Serif CJK JP", "Hiragino Mincho ProN", serif;
+  --tamano: 20px;
+  --interlineado: 2.3;       /* espacio para que quepa el furigana */
+  --ancho: 40em;             /* ~40 caracteres por línea (1em = 1 carácter) */
+  --margen: min(2.5rem, 4vb);        /* alrededor del papel */
+  --relleno: min(3.5rem, 6vi);       /* a los lados del texto */
+  --relleno-b: min(3rem, 6vb);       /* arriba y abajo del texto */
+  --fondo: #eeece7;          /* fuera del papel */
+  --papel: #fcfbf8;
+  --tinta: #1f1f1f;
+  --tinta-ruby: #5f5f5f;     /* furigana: algo más suave que el texto */
+  --resalte: #00000010;      /* palabra con furigana bajo el ratón */
+  --sombra: #0000001a;
+}
+:root.tema-sepia {
+  --fondo: #e8dfcc; --papel: #f6eedc; --tinta: #3b2f22; --tinta-ruby: #6b5a45;
+  --resalte: #5a3b1a14; --sombra: #5a3b1a22;
+}
+:root.tema-oscuro {
+  --fondo: #1b1b1d; --papel: #242427; --tinta: #e6e3dc; --tinta-ruby: #a9a59c;
+  --resalte: #ffffff14; --sombra: #00000066;
+  color-scheme: dark;        /* barras de desplazamiento oscuras */
+}
+html, body { background: var(--fondo); }
+body {
+  margin: 0;
+  font-family: var(--fuente);
+  font-size: var(--tamano);
+  line-height: var(--interlineado);
+  color: var(--tinta);
+}
+/* El papel: columna centrada de ancho limitado. Se usan propiedades lógicas
+   (inline = a lo largo de la línea, block = de una línea a la siguiente)
+   para que sirvan igual en horizontal y en vertical. */
+#editor {
+  box-sizing: content-box;
+  inline-size: min(var(--ancho), calc(100% - 2rem - 2 * var(--relleno)));
+  min-block-size: calc(100vb - 2 * var(--margen) - 2 * var(--relleno-b));
+  margin-block: var(--margen);
+  margin-inline: auto;
+  padding-block: var(--relleno-b);
+  padding-inline: var(--relleno);
+  background: var(--papel);
+  border-radius: 3px;
+  box-shadow: 0 1px 4px var(--sombra);
+  outline: none;
+  white-space: pre-wrap;
+  caret-color: var(--tinta);
+  /* 禁則処理 (Fase 6f): además de lo básico (ninguna línea empieza por 、。」
+     ni acaba en 「), tampoco empieza por kana pequeña (っゃ…) ni por ー.
+     Se hereda, y el PDF se imprime desde aquí. */
+  line-break: strict;
+}
+/* El furigana es solo lectura visual: no se puede seleccionar, ni arrastrando
+   con el ratón ni con Mayús+flechas. Los eventos del ratón sí le llegan y
+   suben al <ruby>: de ahí viven el resalte al pasar por encima y el doble
+   clic → F2. Lo que Chromium no selecciona tampoco recibe el cursor, así que
+   un clic sobre la lectura lo coloca a mano (más abajo, en mousedown). */
+rt {
+  font-size: 0.5em;
+  color: var(--tinta-ruby);
+  user-select: none;
+  -webkit-user-select: none;
+  /* Los puntos de énfasis se heredan: la lectura no los lleva nunca. Y el
+     espaciado entre caracteres tampoco: se calcula en píxeles con la letra
+     del texto y en la lectura, que es la mitad, separaría demasiado. */
+  -webkit-text-emphasis: none;
+  text-emphasis: none;
+  letter-spacing: normal;
+}
+/* Con un color de texto, la lectura va del mismo color (como en los libros). */
+#editor [data-c] rt { color: inherit; }
+/* Lectura centrada sobre la palabra, sin separar los kanjis (Chromium ≥ 128). */
+@supports (ruby-align: center) { ruby { ruby-align: center; } }
+/* El kanji es texto con la marca ruby (6i.4): el plugin de la palabra (T5) no deja el cursor dentro. La lectura
+   es una decoración de solo lectura (contenteditable=false). La lectura se cambia con F2. */
+ruby { border-radius: 3px; }
+/* Pista de que la palabra se puede editar; nunca mientras se escribe. */
+body:not(.tecleando) #editor ruby:hover { background: var(--resalte); }
+/* Interruptor global: oculta las lecturas pero conserva su espacio */
+#editor.sin-furigana rt { visibility: hidden; }
+
+/* --- Formato del documento (Fase 6c) ---
+   La negrita y el subrayado son <b> y <u>, que ya se ven bien en cualquier
+   navegador. Los puntos de énfasis (傍点) son <em class="bouten">: hace
+   falta esta regla porque un <em> a secas saldría en cursiva, y las fuentes
+   japonesas no tienen cursiva (el navegador inclina los kanji y quedan
+   torcidos). «under right» coloca los puntos debajo del carácter en
+   horizontal —así no chocan con el furigana, que va encima— y a su derecha
+   en vertical, como en los libros. */
+em.bouten {
+  font-style: normal;
+  -webkit-text-emphasis: filled sesame;
+  text-emphasis: filled sesame;
+  -webkit-text-emphasis-position: under right;
+  text-emphasis-position: under right;
+}
+/* Resaltados con nombre: <mark data-r="r1">. El color de cada uno lo pone el
+   <style> que genera Python a partir de la tabla del documento
+   (document.css_de_datos → aplicarCSSDatos), no este archivo: así renombrar
+   un resaltado o cambiarle el color no toca el texto. Aquí solo va lo que
+   vale para todos. print-color-adjust hace falta porque, al imprimir (y por
+   tanto en el PDF), el navegador no pinta los fondos si no se le pide. */
+/* Sin fondo por defecto: un resaltado que ya no está en la tabla (borrado y
+   vuelto con Ctrl+Z, o pegado de otro documento) no sale con el amarillo
+   del navegador. */
+mark {
+  color: inherit;
+  background: transparent;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Avisos flotantes (pista de F2, salida del modo concentración). Fuera del
+   editor: no se guardan ni se copian. */
+#aviso {
+  position: fixed;
+  z-index: 10;
+  writing-mode: horizontal-tb;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font: 12px/1.5 "Segoe UI", system-ui, sans-serif;
+  background: var(--tinta);
+  color: var(--papel);
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+#aviso.visible { opacity: 0.9; }
+
+/* Texto vertical, como en los libros japoneses: toda la página pasa a
+   vertical, así las columnas van de derecha a izquierda, el desplazamiento
+   empieza por la derecha y el papel queda centrado igual que en horizontal. */
+html.vertical { writing-mode: vertical-rl; }
+/* Números: lo ideal son dos cifras en horizontal dentro de la columna
+   (縦中横). Chromium aún no admite «digits 2»; mientras tanto las cifras y
+   letras van erguidas una debajo de otra, en vez de tumbadas. */
+#editor.vertical { text-orientation: upright; }
+@supports (text-combine-upright: digits 2) {
+  #editor.vertical { text-orientation: mixed; text-combine-upright: digits 2; }
+}
+/* 縦中横 a mano (Fase 6f): Formato → Cifras en horizontal envuelve de 2 a 4
+   cifras en <span class="tcy">, que en vertical ocupan una sola casilla. En
+   horizontal no hace nada (solo actúa en texto vertical). */
+#editor .tcy { text-combine-upright: all; }
+
+/* Salto de página (Fase 6g): <div class="salto">, que pone Ctrl+Intro. En
+   pantalla es una raya discontinua con su nombre en medio; no se escribe
+   dentro (como el <ruby>, es de solo lectura) y el cursor lo salta. Al
+   imprimir (y en el PDF) la hoja acaba ahí y el salto no ocupa nada: CSS
+   probado en la 6h.1. Propiedades lógicas: vale en horizontal y en vertical. */
+#editor .salto {
+  -webkit-user-modify: read-only;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 1.6em;
+  margin-block: 0.3em;
+  background: repeating-linear-gradient(to right, var(--tinta-ruby) 0 4px, transparent 4px 8px)
+              center / 100% 1px no-repeat;
+  break-after: page;
+}
+html.vertical #editor .salto {
+  background: repeating-linear-gradient(to bottom, var(--tinta-ruby) 0 4px, transparent 4px 8px)
+              center / 1px 100% no-repeat;
+}
+#editor .salto::after {
+  content: "改ページ · Salto de página";
+  padding-inline: 0.6em;
+  background: var(--papel);
+  color: var(--tinta-ruby);
+  font: 11px/1.4 "Segoe UI", system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+/* Marcas de formato (Fase 6g, Ver → Mostrar marcas de formato). Nada de
+   esto está en el documento: el espacio de ancho completo (　) se pinta con
+   CSS.highlights (como el análisis gramatical) y los ¶ del final de cada
+   párrafo van en una capa aparte, encima del papel, que no se puede pulsar
+   ni seleccionar. Ninguna de las dos ocupa sitio: no cambian las líneas. */
+#marcas {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#marcas span {
+  position: absolute;
+  writing-mode: horizontal-tb;
+  color: var(--tinta-ruby);
+  opacity: 0.75;
+  white-space: nowrap;
+}
+@media screen {
+  ::highlight(marca-espacio) { background-color: color-mix(in srgb, var(--tinta-ruby) 22%, transparent); }
+}
+
+/* Modo página (Fase 6h, Ver → Modo página). Es de la vista: nada de esto
+   está en el documento ni sale en el PDF (todo va en @media screen). El
+   editor toma el ancho útil de la hoja, sin relleno ni fondo, igual que al
+   imprimir; las hojas (papel, sombra y número) van detrás, en una capa aparte
+   (#hojas) que no se puede pulsar ni seleccionar. El hueco entre hojas lo
+   abren unas «franjas» (un ::before flotante con shape-outside) que genera
+   el script en <style id="franjas">: empujan solo la línea que empieza hoja.
+   Las medidas de la hoja las pone configurarPagina (pagina.py). */
+:root {
+  --hoja-ancho: 210mm; --hoja-alto: 297mm; --hoja-margen: 15mm; --util-ancho: 180mm;
+  --hueco-hojas: 24px;       /* fondo entre hoja y hoja */
+}
+#hojas { display: none; }
+@media screen {
+  /* body es la referencia de la capa: con la ventana estrecha, las hojas y
+     el texto se centran en el mismo ancho (y aparece la barra horizontal). */
+  html.modo-pagina body {
+    position: relative;
+    min-inline-size: calc(var(--hoja-ancho) + 2 * var(--hueco-hojas));
+  }
+  html.modo-pagina #editor {
+    display: flow-root;      /* contiene las franjas; el margen del primer párrafo queda dentro */
+    position: relative;
+    z-index: 1;              /* por encima de las hojas */
+    inline-size: var(--util-ancho);
+    min-block-size: 0;
+    margin-block: calc(var(--hueco-hojas) + var(--hoja-margen));
+    margin-inline: auto;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  /* El salto de página (6g) es aquí el final de la hoja: como al imprimir,
+     no ocupa nada (el cálculo empieza hoja nueva detrás). */
+  html.modo-pagina #editor .salto { block-size: 0; margin: 0; background: none; }
+  html.modo-pagina #editor .salto::after { display: none; }
+  html.modo-pagina #marcas { z-index: 2; }
+  html.modo-pagina #hojas {
+    display: block;
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: 0;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #hojas .hoja {
+    position: absolute;
+    inset-inline: 0;
+    margin-inline: auto;
+    inline-size: var(--hoja-ancho);
+    block-size: var(--hoja-alto);
+    background: var(--papel);
+    box-shadow: 0 1px 4px var(--sombra);
+  }
+  #hojas .fin { position: absolute; inline-size: 1px; block-size: var(--hueco-hojas); }
+  /* El número de página, en la caja de margen que toque (como @page). */
+  #hojas .numero {
+    position: absolute;
+    inset-inline: var(--hoja-margen);
+    block-size: var(--hoja-margen);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 14px/1 var(--fuente);
+    color: var(--tinta);
+    white-space: pre;
+  }
+  #hojas .numero.abajo { inset-block-end: 0; }
+  #hojas .numero.arriba { inset-block-start: 0; }
+  #hojas .numero.izquierda { justify-content: flex-start; }
+  #hojas .numero.derecha { justify-content: flex-end; }
+  /* Zoom en modo página: se amplía la vista entera (como una imagen) y el
+     texto se maqueta siempre al 100 %, como en el PDF. Con el zoom de Qt
+     (setZoomFactor) Chromium redondea el alto de cada línea en píxeles ya
+     ampliados y alguna hoja empezaba una línea antes o después que en el PDF.
+     Con menos del 100 %, el cuerpo sigue ocupando su alto sin escalar: el
+     margen negativo quita lo que sobra abajo. Para medir se quita un momento
+     solo el transform (sin-zoom), que no cambia la maquetación: las medidas
+     son en px del documento, no de la pantalla. */
+  html.modo-pagina.con-zoom body {
+    transform-origin: 0 0;
+    inline-size: calc(100% / var(--zoom-vista));
+    margin-block-end: var(--recorte-zoom, 0px);
+  }
+  html.modo-pagina.con-zoom:not(.sin-zoom) body { transform: scale(var(--zoom-vista)); }
+}
+
+/* PDF: siempre en claro y sin adornos; los márgenes los pone la página (A4). */
+@media print {
+  /* El salto termina la hoja y no ocupa nada; las marcas no salen. */
+  #editor .salto { border: 0; block-size: 0; height: 0; margin: 0; background: none; }
+  #editor .salto::after { display: none; }
+  #marcas { display: none; }
+  :root, :root.tema-sepia, :root.tema-oscuro {
+    --fondo: #fff; --papel: #fff; --tinta: #1f1f1f; --tinta-ruby: #5f5f5f;
+    color-scheme: light;
+  }
+  #editor {
+    inline-size: auto;
+    min-block-size: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  /* En horizontal, el ancho exacto del texto de la hoja (180 mm), el mismo
+     que el modo página (6h). Con «auto» Chromium usa el de QPageLayout, que
+     Qt redondea a puntos enteros (A4 de 594,96 pt y márgenes de 43 pt): 1,7 px
+     menos, y con la letra de 20 px una línea de 34 caracteres (680 px en
+     680,31) pasaba a tener 33 y las páginas no coincidían con la pantalla.
+     Lo que sobra (< 2 px) cae en el margen y no se ve. */
+  html:not(.vertical) #editor { inline-size: var(--util-ancho); }
+  #aviso { display: none; }
+  #editor ruby:hover { background: none; }
+}
+
+/* Lo mínimo de prosemirror-view/style/prosemirror.css (MIT); white-space ya lo pone #editor (pre-wrap). */
+.ProseMirror { word-wrap: break-word; font-variant-ligatures: none; font-feature-settings: "liga" 0; }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.ProseMirror-hideselection { caret-color: transparent; }
+.ProseMirror:focus { outline: none; }

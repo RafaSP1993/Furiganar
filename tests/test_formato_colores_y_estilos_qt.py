@@ -89,7 +89,7 @@ def test_formatos_nuevos(ventana):
 def test_estilos_y_deshacer(ventana):
     v = ventana
     poner(v, f'<div>{R}の題</div><div>本文</div>')
-    js(v, "(cursorEnLetra(1), true)")
+    js(v, "(pruebas.ponerCursor(1), true)")
     v.set_paragraph_style("titulo1")
     _pausa()
     ok = anota("estilo de párrafo", 'class="e-titulo1"' in html(v), html(v))
@@ -112,7 +112,7 @@ def test_actualizar_estilo(ventana):
     v = ventana
     poner(v, '<div class="e-cita">引用の文</div>')
     elegir(v, 0, 4)
-    js(v, "formatearVarios([['tamano', '18pt'], ['subrayado', true]])")
+    js(v, "pruebas.formatearVarios([['tamano', '18pt'], ['subrayado', true]])")
     v.update_style_from_selection()
     _pausa(300)
     cita = next(e for e in v.datos["estilos"] if e["id"] == "cita")

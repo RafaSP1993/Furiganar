@@ -1,0 +1,25 @@
+{
+  "name": "furiedit-editor",
+  "private": true,
+  "version": "0.0.0",
+  "description": "El editor de FuriEdit (6i.4, ADR-23 y ADR-24): un solo HTML que carga QWebEngine.",
+  "type": "module",
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
+  "scripts": {
+    "build": "vite build",
+    "build:dev": "vite build --mode development",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tiptap/pm": "^3.35.0"
+  },
+  "devDependencies": {
+    "jsdom": "^27.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.0.0",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.0"
+  }
+}
