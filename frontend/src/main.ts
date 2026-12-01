@@ -2,7 +2,7 @@
 import "./editor.css";
 import { EditorState, type Transaction } from "@tiptap/pm/state";
 import { EditorView } from "@tiptap/pm/view";
-import { history } from "@tiptap/pm/history";
+import { history, redo, undo } from "@tiptap/pm/history";
 import { closeHistory } from "@tiptap/pm/history";
 import { atributosEditor, avisarCambio, ctx, pedir } from "./contexto";
 import * as analisis from "./analisis";
@@ -78,6 +78,10 @@ function aplicarCSSDatos(css: string): void {
 const htmlActual = (): string => htmlDe(ctx.view.state.doc);
 const htmlDocumento = (): string => htmlDe(ctx.view.state.doc);
 const quitarFoco = (): void => (ctx.view.dom as HTMLElement).blur();
+// Editar → Deshacer y Rehacer (el menú de Qt): el historial es el de ProseMirror, no el de Chromium (WebAction.Undo
+// no hace nada con él). Mientras el IME compone, nada.
+const deshacer = (): boolean => !ctx.view.composing && undo(ctx.view.state, ctx.view.dispatch);
+const rehacer = (): boolean => !ctx.view.composing && redo(ctx.view.state, ctx.view.dispatch);
 const darFoco = (): void => ctx.view.focus();
 
 function aplicarTema(nombre: string): void {
@@ -100,7 +104,7 @@ function avisoTemporal(texto: string, ms?: number): void {
 }
 
 const comandos: Comandos = {
-  ponerContenido, htmlActual, htmlDocumento, quitarFoco, darFoco, aplicarTema, avisoTemporal, aplicarCSSDatos,
+  ponerContenido, htmlActual, htmlDocumento, quitarFoco, darFoco, deshacer, rehacer, aplicarTema, avisoTemporal, aplicarCSSDatos,
   analisisDisponible: analisis.analisisDisponible, datosAnalisis: analisis.datosAnalisis,
   pintarAnalisis: analisis.pintarAnalisis, borrarAnalisis: analisis.borrarAnalisis,
   mostrarCategorias: analisis.mostrarCategorias, modoAnalisis: analisis.modoAnalisis,

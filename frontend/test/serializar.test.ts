@@ -32,6 +32,13 @@ describe("el HTML de hoy sale igual", () => {
     it(h, () => expect(ida(h)).toBe(h));
   }
 
+  it("un documento vacío se guarda vacío (Descartar la copia y Nuevo dejan \"\")", () => {
+    expect(ida("")).toBe("");
+    expect(ida("<div><br></div>")).toBe("");
+    expect(ida('<div class="e-cita"><br></div>')).toBe('<div class="e-cita"><br></div>');
+    expect(ida("<div><br></div><div><br></div>")).toBe("<div><br></div><div><br></div>");
+  });
+
   it("fuente, tamaño, espaciado y color en un solo <span>, como la barra de hoy", () => {
     const h = ida('<div><span style="font-family: Meiryo; font-size: 14pt; letter-spacing: 0.1em" data-c="c1">字</span></div>');
     const span = new DOMParser().parseFromString(h, "text/html").querySelector("span") as HTMLElement;

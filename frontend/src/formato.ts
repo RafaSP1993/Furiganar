@@ -112,7 +112,9 @@ export function resaltar(id: string): string {
 /** El elemento de la pantalla donde se dibuja la letra que empieza en `pos`. */
 function elementoDeLetra(pos: number): HTMLElement | null {
   try {
-    const { node, offset } = ctx.view.domAtPos(pos + 1);
+    // Lado −1: el nodo de texto de la letra aunque acabe ahí (en el borde, domAtPos daría el elemento de fuera, sin
+    // el formato de dentro: el espaciado o el tamaño de la última letra salían mal).
+    const { node, offset } = ctx.view.domAtPos(pos + 1, -1);
     if (node.nodeType === Node.TEXT_NODE) return node.parentElement;
     const hijo = node.childNodes[offset - 1] || node.childNodes[offset];
     return (hijo && hijo.nodeType === Node.ELEMENT_NODE ? (hijo as HTMLElement) : (node as HTMLElement)) || null;

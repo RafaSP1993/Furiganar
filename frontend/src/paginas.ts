@@ -289,6 +289,7 @@ export function textoNumeroPagina(k: number, total: number, n: Numeracion): stri
 // --- Estado del modo página ---
 
 let PAGINA: Pagina = { anchoMm: 210, altoMm: 297, margenMm: 15 }; // hasta que llegue la de Python
+let paginaDePython: Record<string, unknown> = { ...PAGINA }; // tal como llegó (con altoUtilPx…), para las pruebas
 let NUMERACION: Numeracion = { ...NUMERACION_INICIAL };
 
 interface Bordes {
@@ -359,6 +360,8 @@ const esSalto = (n: Node | null): boolean =>
   !!n && n.nodeType === Node.ELEMENT_NODE && n.nodeName === "DIV" && (n as Element).classList.contains("salto");
 
 export const medidasHoja = (): Medidas => medidasDe(PAGINA);
+/** La página tal como la dio Python (pagina.para_editor): la variable PAGINA del editor viejo. */
+export const pagina = (): Record<string, unknown> => paginaDePython;
 export const zoomEfectivo = (): number => (modoPaginaActivo ? zoomPagina : 1);
 export const resultado = (): Calculo | null => resultadoPaginas;
 /** Si hay un recálculo pendiente (para Ir a página y las pruebas). */
@@ -396,6 +399,7 @@ export function iniciarPaginas(): void {
 /** Las medidas de la hoja (pagina.para_editor de Python). */
 export function configurarPagina(p: Pagina): void {
   PAGINA = { ...p };
+  paginaDePython = { ...p };
   const raiz = document.documentElement.style;
   raiz.setProperty("--hoja-ancho", p.anchoMm + "mm");
   raiz.setProperty("--hoja-alto", p.altoMm + "mm");

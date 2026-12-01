@@ -112,7 +112,7 @@ def test_actualizar_estilo(ventana):
     v = ventana
     poner(v, '<div class="e-cita">引用の文</div>')
     elegir(v, 0, 4)
-    js(v, "formatearVarios([['tamano', '18pt'], ['subrayado', true]])")
+    js(v, "pruebas.formatearVarios([['tamano', '18pt'], ['subrayado', true]])")
     v.update_style_from_selection()
     _pausa(300)
     cita = next(e for e in v.datos["estilos"] if e["id"] == "cita")

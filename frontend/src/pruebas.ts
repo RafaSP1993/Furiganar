@@ -2,13 +2,13 @@
 // del editor, con las mismas coordenadas por «letras» (el texto sin las lecturas). No las usa Python.
 import { redo, undo } from "@tiptap/pm/history";
 import { Selection, TextSelection } from "@tiptap/pm/state";
-import { ctx } from "./contexto";
+import { avisarCambio, ctx, pedir } from "./contexto";
 import { letraDePos, posDeLetra, rangoDeLetras, totalLetras } from "./posiciones";
 import { finDeLinea } from "./analisis";
 import { estiloSeleccion, formatearVarios } from "./formato";
 import * as pag from "./paginas";
 import { normalizarTexto } from "./busqueda";
-import { htmlSeleccion } from "./furigana";
+import { apuntarRango, htmlSeleccion } from "./furigana";
 import { textoPlanoDe } from "./pegado";
 import { htmlDe } from "./serializar";
 
@@ -33,6 +33,7 @@ export const paginas = {
   /** paginar(): recalcula ya; paginar(null): sin mover la vista. */
   paginar: (ancla?: null) => pag.paginar(ancla),
   invalidarPaginas: pag.invalidarPaginas,
+  pagina: pag.pagina,
   medidasHoja: pag.medidasHoja,
   zoomEfectivo: pag.zoomEfectivo,
   trozosDe: pag.trozosDe,
@@ -116,6 +117,14 @@ export const pruebas = {
   tecla(key: string, code = key, ctrl = false, shift = false): boolean {
     const e = new KeyboardEvent("keydown", { key, code, ctrlKey: ctrl, shiftKey: shift, bubbles: true, cancelable: true });
     return !!ctx.view.someProp("handleKeyDown", (f: (v: unknown, e: KeyboardEvent) => boolean) => f(ctx.view, e));
+  },
+  /** Los avisos a Python, como los mandaba el editor viejo (pedir y avisarCambio). */
+  pedir: (tipo: "f2" | "sel" | "pag" | "marcas") => pedir(tipo),
+  avisarCambio: () => avisarCambio(),
+  /** Apunta las letras [a, b) como texto pendiente de furigana (apuntarRango del editor viejo) y avisa «furi». */
+  apuntar(a: number, b: number, kana = ""): void {
+    const r = rangoDeLetras(doc(), a, b);
+    if (r) apuntarRango(r.from, r.to, kana);
   },
   /** La normalización de la búsqueda (normalizarTexto del editor viejo). */
   normalizarTexto,

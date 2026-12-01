@@ -253,14 +253,14 @@ def test_marcas(ventana):
     poner(v, f'あい<div>{R}の　本</div><div><br></div><div class="e-titulo1">題</div>')
     v.acc_marcas.setChecked(True)
     _pausa(200)
-    n = js(v, "capaMarcas.childElementCount")
+    n = js(v, "document.getElementById('marcas').childElementCount")
     ok = anota("Ver → Mostrar marcas de formato: un ¶ por línea", n == 4, f"{n}")
     ok &= anota("y el 　 con CSS.highlights", js(v, "CSS.highlights.get('marca-espacio').size") == 1)
     ok &= anota("se recuerda (QSettings vista/marcas)", v.ajustes.value("vista/marcas", type=bool) is True)
-    js(v, "(pedir('marcas'), true)")  # lo que hace Ctrl+Mayús+8 en el editor
+    js(v, "(pruebas.pedir('marcas'), true)")  # lo que hace Ctrl+Mayús+8 en el editor
     _pausa(200)
     ok &= anota("Ctrl+Mayús+8 (el aviso del editor) lo quita", not v.acc_marcas.isChecked()
-                and js(v, "capaMarcas.childElementCount") == 0)
+                and js(v, "document.getElementById('marcas').childElementCount") == 0)
     assert ok, f"ver {SALIDA}"
 
 
@@ -370,7 +370,7 @@ def test_salto_y_pagina(ventana):
     _pausa(500)
     ok &= anota("el recuento no lo cuenta", v.lbl_recuento.text() == "15 caracteres", v.lbl_recuento.text())
     ok &= anota("la página del editor es la de pagina.py",
-                js(v, "PAGINA.altoUtilPx") == pagina.para_editor()["altoUtilPx"])
+                js(v, "pruebas.paginas.pagina().altoUtilPx") == pagina.para_editor()["altoUtilPx"])
     ruta = DATOS / "prueba_6g_saltos.pdf"
     DATOS.mkdir(exist_ok=True)
     resultado = _esperar(lambda: v._exportar_pdf(ruta), v.view.page().pdfPrintingFinished)

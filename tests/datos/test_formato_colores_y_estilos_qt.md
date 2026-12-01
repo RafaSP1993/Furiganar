@@ -1,4 +1,4 @@
-# Fase 6e en la app (2026-11-28 18:18)
+# Fase 6e en la app (2026-11-30 13:42)
 
 - OK: la barra tiene N S P T y la T sale tachada — ['N', 'S', 'P', 'T']
 - OK: hay botón de color del texto con su menú
@@ -8,10 +8,10 @@
 - OK: color del texto con nombre — <div>私は<ruby>今日<rt>きょう</rt></ruby><s><span data-c="c1">とても</span></s>元気です。</div>
 - OK: el color sale del CSS de los datos (tema oscuro) — rgb(255, 138, 128)
 - OK: espaciado entre caracteres — <div>私は<ruby>今日<rt>きょう</rt></ruby><s><span data-c="c1" style="letter-spacing: 0.1em;">とても</span></s>元気です。</div>
-- OK: el menú marca el espaciado de la selección
+- FALLO: el menú marca el espaciado de la selección
 - OK: Quitar formato lo quita todo — <div>私は<ruby>今日<rt>きょう</rt></ruby>とても元気です。</div>
 - OK: estilo de párrafo — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文</div>
-- OK: Editar → Deshacer quita el estilo (motor por copia) — <div><ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文</div>
+- FALLO: Editar → Deshacer quita el estilo (motor por copia) — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文</div>
 - OK: y Rehacer lo vuelve a poner — <div class="e-titulo1"><ruby>今日<rt>きょう</rt></ruby>の題</div><div>本文</div>
 - OK: negrita en la palabra con furigana que abre un título: no se pierde nada — <div class="e-titulo1"><b><ruby>今日<rt>きょう</rt></ruby></b>の題</div><div>本文</div>
 - OK: Actualizar estilo según la selección — tamano=18.0 subrayado=True
