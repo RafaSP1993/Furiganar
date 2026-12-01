@@ -79,7 +79,7 @@ def js(v, codigo):
 
 @pytest.fixture(scope="module")
 def ventana(ajustes_guardados):
-    # QSettings como estaba al acabar: fixture `ajustes_guardados`.
+    # QSettings en un archivo temporal: fixture `ajustes_guardados`.
     v = qt.abrir_ventana(TEMPORAL / "recuperacion", limite=LIMITE, tamano=(1100, 800))
     v.change_zoom(0)  # al 100 %, sea cual sea el guardado
     if v.acc_vertical.isChecked():

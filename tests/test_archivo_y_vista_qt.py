@@ -16,9 +16,9 @@ Escribe el resultado en `tests/datos/test_archivo_y_vista_qt.md` y el PDF en
 Uso (en el .venv, desde la carpeta del proyecto):
     pytest tests/test_archivo_y_vista_qt.py -s
 Marcador `qt` (pytest-qt): entra en `pytest -m "not lento"`. Antes,
-`prueba_6g_qt.py` (6i.2, F3.5). Lo deja todo como estaba: los ajustes de
-QSettings se copian al empezar y se devuelven al acabar, y las copias de
-autorrecuperación van a una carpeta temporal (no se toca %APPDATA%).
+`prueba_6g_qt.py` (6i.2, F3.5). Los ajustes de QSettings van a un archivo
+temporal (fixture `ajustes_guardados`) y las copias de autorrecuperación, a
+una carpeta temporal: no se toca %APPDATA% ni el registro.
 """
 import json
 import pathlib
@@ -54,7 +54,7 @@ def _abrir_ventana():
 
 @pytest.fixture(scope="module")
 def ventana(ajustes_guardados):
-    # QSettings como estaba al acabar (también la geometría que guarda el cierre): fixture `ajustes_guardados`.
+    # QSettings en un archivo temporal (también la geometría que guarda el cierre): fixture `ajustes_guardados`.
     v = _abrir_ventana()
     INFORME.append(f"# Fase 6g en la app ({time.strftime('%Y-%m-%d %H:%M')})\n")
     yield v

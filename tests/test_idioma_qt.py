@@ -7,8 +7,8 @@ Con `MainWindow` oculta y el editor cargado, Ver → Idioma pasa por español, i
 - un documento nuevo recibe los nombres por defecto en el idioma de la interfaz y uno abierto conserva los suyos
   (criterio 6).
 
-Marcador `qt` (pytest-qt): entra en `pytest -m "not lento"`. Deja QSettings como estaba (`ajustes_guardados`), la
-interfaz en español y Qt sin traducción (como lo dejan los demás tests de Qt, que no pasan por `main.py`).
+Marcador `qt` (pytest-qt): entra en `pytest -m "not lento"`. Usa `ajustes_guardados` (un archivo temporal) y deja
+la interfaz en español y Qt sin traducción (como lo dejan los demás tests de Qt, que no pasan por `main.py`).
 """
 import json
 
