@@ -75,6 +75,8 @@ CASOS = [
     ("poner_contenido", ("<div>日<b>x</b></div>",), "ponerContenido", ["<div>日<b>x</b></div>"], True),
     ("quitar_foco", (), "quitarFoco", [], True),
     ("dar_foco", (), "darFoco", [], False),
+    ("deshacer", (), "deshacer", [], False),
+    ("rehacer", (), "rehacer", [], False),
     # vista y página
     ("aplicar_vertical", (True,), "aplicarVista", [True], False),
     ("modo_pagina", (False,), "modoPagina", [False], False),

@@ -69,6 +69,9 @@ export function sliceDeHtml(html: string): Slice {
 
 /** El HTML del documento, con el marcado de hoy. */
 export function htmlDe(doc: NodoPM): string {
+  // Un documento vacío (una sola línea vacía y sin estilo) se guarda vacío, como el editor viejo.
+  const unico = doc.childCount === 1 ? doc.firstChild! : null;
+  if (unico && unico.type.name === "paragraph" && !unico.content.size && !unico.attrs.estilo) return "";
   return htmlDeFragmento(doc.content);
 }
 
