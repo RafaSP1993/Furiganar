@@ -1,11 +1,23 @@
-"""Iconos pintados con QPainter (sin archivos que empaquetar) y el desplegable de fuentes japonesas.
+"""Iconos: los de la app y los que se pintan con QPainter (desplegable de fuentes japonesas incluido).
 
-Salen de `dialogos.py` en F3.4 (H-31): los usan los diálogos, `actions.py` (menús y botones de resaltado y color) y
-el panel de análisis, que antes importaba `dialogos` solo por `icono_color`.
+`icono_de_la_app` usa `icono.ico` (y `icono.png`), que están en esta misma carpeta: así la ruta funciona igual
+desde el código y dentro del `.exe` (PyInstaller deja el paquete con sus datos; ADR-11, H-33). Los demás salen de
+`dialogos.py` en F3.4 (H-31): los usan los diálogos, `actions.py` (menús y botones de resaltado y color) y el
+panel de análisis, que antes importaba `dialogos` solo por `icono_color`.
 """
+
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QComboBox
+
+ICONO = Path(__file__).with_name("icono.ico")
+
+
+def icono_de_la_app() -> QIcon:
+    """El icono de la ventana y del `.exe` (Fase 7): `icono.ico`, junto a este módulo."""
+    return QIcon(str(ICONO))
 
 
 def icono_color(color: str) -> QIcon:

@@ -39,3 +39,6 @@ tests/datos/pegado_web_*_anotado.md
 
 # Dependencias del editor (6i.4, ADR-24): las instala `npm install` en frontend/
 frontend/node_modules/
+
+# Salida del instalador (Fase 7, ADR-11): la crea Inno Setup en packaging\salida\
+packaging/salida/

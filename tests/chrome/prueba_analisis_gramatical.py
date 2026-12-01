@@ -72,9 +72,8 @@ def pintado(page):
 
 def main() -> int:
     # Los imports de furiedit, después de comun (que pone src/ en sys.path).
-    from furiedit.readings import Token
-
     from furiedit import gramatica
+    from furiedit.readings import Token
 
     def falso(texto):
         """Corta por la palabra más larga del diccionario; lo demás, signo suelto."""
