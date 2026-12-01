@@ -24,18 +24,29 @@ def bot(qapp, request):
 
 
 @pytest.fixture(scope="module")
-def ajustes_guardados(bot):
-    """Los `QSettings` de FuriEdit como estaban: se copian al empezar el módulo y se devuelven al acabar
-    (también la geometría que guarda la ventana al cerrarse). Las ventanas que dependen de esta fixture se
-    cierran antes de que se devuelvan."""
+def ajustes_guardados(bot, tmp_path_factory):
+    """Las `QSettings` de la app en un archivo temporal: los tests de Qt no tocan las del usuario.
+
+    La ventana las pide con `QSettings("FuriEdit", "FuriEdit")`; aquí esa llamada devuelve el archivo temporal (se
+    cambia en `ui/main_window.py`, que es el único sitio que las crea). Así valen también en un proceso que no puede
+    escribir en el registro —un token restringido: `setValue` daría `AccessError` y la lectura, el valor viejo—. Los
+    tests que dependen de esta fixture llevan a la suya la geometría que guarda la ventana al cerrarse, y el archivo
+    temporal se desecha al acabar el módulo.
+    """
     from PySide6.QtCore import QSettings
 
-    ajustes = QSettings("FuriEdit", "FuriEdit")
-    copia = {k: ajustes.value(k) for k in ajustes.allKeys()}
-    yield ajustes
-    for k in ajustes.allKeys():
-        if k not in copia:
-            ajustes.remove(k)
-    for k, valor in copia.items():
-        ajustes.setValue(k, valor)
-    ajustes.sync()
+    import furiedit.ui.main_window as main_window
+
+    ruta = tmp_path_factory.mktemp("ajustes") / "ajustes.ini"
+    ajustes = QSettings(str(ruta), QSettings.Format.IniFormat)
+    # Los valores reales, como punto de partida (solo se leen); lo que escriban los tests, al archivo temporal.
+    reales = QSettings("FuriEdit", "FuriEdit")
+    for clave in reales.allKeys():
+        ajustes.setValue(clave, reales.value(clave))
+    original = main_window.QSettings
+    main_window.QSettings = lambda *args, **kwargs: ajustes  # type: ignore[assignment]
+    try:
+        yield ajustes
+    finally:
+        main_window.QSettings = original
+        ajustes.sync()
