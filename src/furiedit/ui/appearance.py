@@ -1,0 +1,59 @@
+"""The theme (light, sepia, dark, or system) and focus mode (F11 and Esc)."""
+
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QApplication
+
+from ..texts import t
+
+if TYPE_CHECKING:
+    from .main_window import MainWindow
+
+BACKGROUNDS = {"claro": "#eeece7", "sepia": "#e8dfcc", "oscuro": "#1b1b1d"}
+
+
+def apply_theme(window: "MainWindow") -> None:
+    """Apply the theme to the editor (CSS) and the Qt window, and remember it."""
+    scheme = Qt.ColorScheme
+    hints = QApplication.styleHints()
+    outline = {"claro": scheme.Light, "sepia": scheme.Light, "oscuro": scheme.Dark}.get(
+        window.theme, scheme.Unknown
+    )
+    hints.setColorScheme(outline)
+    if window.theme in BACKGROUNDS:
+        css_theme = window.theme
+    else:
+        css_theme = "oscuro" if hints.colorScheme() == scheme.Dark else "claro"
+    window.view.page().setBackgroundColor(QColor(BACKGROUNDS[css_theme]))
+    window._editor.apply_theme(css_theme)
+    window.settings.setValue("vista/tema", window.theme)
+
+
+def concentration_mode(window: "MainWindow", active: bool) -> None:
+    """Full screen without menus or bars: only the text (F11 / Esc)."""
+    window.action_exit_focus.setEnabled(active)
+    if active:
+        window._geometria_previa = window.saveGeometry()
+        window._estaba_maximizada = window.isMaximized()
+        window.menuBar().hide()
+        window.format_toolbar.hide()
+        window.statusBar().hide()
+        window._panel_estaba_abierto = window.analysis_panel.isVisible()
+        window.analysis_panel.hide()
+        window.find_bar.hide()
+        window.showFullScreen()
+        window._editor.temporary_notice(t("aviso.salir_concentracion"))
+    else:
+        window.menuBar().show()
+        window.format_toolbar.show()
+        window.statusBar().show()
+        if getattr(window, "_panel_estaba_abierto", False):
+            window.analysis_panel.show()
+        if window._estaba_maximizada:
+            window.showMaximized()
+        else:
+            window.showNormal()
+        window._geometria_previa = None
+    window.view.setFocus()

@@ -1,395 +1,357 @@
-"""Ventana principal: el editor (`editor_view.py`), los menús y barras (`actions.py`) y los paneles (`paneles.py`).
+"""Main window: the editor (``editor_view.py``), menus and bars (``actions.py``), and panels (``panels.py``)."""
 
-Es la vista de los presentadores (ADR-20): decide `presenters/`; aquí se crea todo, se conecta y se pinta (los
-métodos de los puertos de `presenters/puertos.py`). Desde F3.4, lo que es solo vista vive en módulos de `ui/`: el tema
-y el modo concentración (`apariencia.py`), la Ayuda (`ayuda.py`), los cuadros del sistema (`cuadros.py`) y los iconos
-(`iconos.py`); y los nombres de siempre que llaman los menús y las pruebas, en `delegaciones.py` (H-27). Desde la
-6i.3 el editor se habla solo por el puente `QWebChannel` (`puente.py`, ADR-22).
-
-Desde la 6j (RF-43, ADR-12) la ventana cambia de idioma al momento: `cambiar_idioma()` (Ver → Idioma) y
-`retraducir()`, que vuelve a poner los textos de los menús, las barras, los paneles, la barra de estado y los avisos
-del editor sin tocar el documento, el cursor ni el historial de deshacer.
-"""
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMainWindow, QMessageBox
 
-from .. import diccionario, recuperacion, textos
+from .. import dictionary, recovery, texts
 from ..presenters import (
-    LIMITE_ESPERA,  # noqa: F401  (se re-exporta: lo usan las pruebas)
-    LIMITE_PANELES,  # noqa: F401
+    PANEL_LIMIT,  # noqa: F401
+    WAIT_LIMIT,  # noqa: F401
     ZOOM_MAX,  # noqa: F401
     ZOOM_MIN,  # noqa: F401
-    ZOOM_PASO,  # noqa: F401
+    ZOOM_STEP,  # noqa: F401
     AnalysisPresenter,
-    EstadoDocumento,
-    EstadoFormato,
+    DocumentState,
     FilePresenter,
+    FormatState,
     MainPresenter,
     StylePresenter,
 )
-from ..services.autorrecuperacion import AutoRecoveryService
-from ..services.recientes import RecentFilesService
-from . import actions, cuadros, paneles, traduccion
-from .actions import FORMATOS
-from .adaptadores import AjustesQt, DiccionarioPersonalEnDisco, EditorPuente
-from .candado import CandadoQt
-from .delegaciones import Delegaciones
-from .dialogos import (
-    DialogoColoresTexto,
-    DialogoDiccionario,
-    DialogoEstilos,
-    DialogoLectura,
-    DialogoNumeracion,
-    DialogoResaltados,
+from ..services.autorecovery import AutoRecoveryService
+from ..services.recent_files import RecentFilesService
+from . import actions, message_boxes, panels, translations
+from .actions import FORMATS
+from .adapters import DiskDictionary, EditorAdapter, QtSettings
+from .delegates import Delegates
+from .dialogs import (
+    DictionaryDialog,
+    HighlightsDialog,
+    NumberingDialog,
+    ReadingDialog,
+    StylesDialog,
+    TextColorsDialog,
 )
 from .editor_view import EditorView
 from .find_bar import FindBar
-from .trabajos import Trabajos
+from .jobs import Jobs
+from .lock import QtLock
 
-# Autorrecuperación (Fase 6g): cada cuánto se deja una copia si hay cambios.
-AUTOGUARDADO_MS = 60_000
+AUTOSAVE_MS = 60_000
 
-# Los paneles que se rehacen solos al escribir (análisis y navegación) esperan esto tras el último cambio; el
-# límite de tamaño (LIMITE_PANELES) es del presentador.
-PAUSA_PANELES_MS = 600
+PANELS_PAUSE_MS = 600
 
 
-class MainWindow(QMainWindow, Delegaciones):
-    def __init__(self, carpeta_recuperacion: Path | None = None) -> None:
-        """carpeta_recuperacion: dónde dejar las copias de autorrecuperación (por
-        defecto, la carpeta de datos de la app; las pruebas ponen otra)."""
+class MainWindow(QMainWindow, Delegates):
+    def __init__(self, recovery_folder: Path | None = None) -> None:
+        """``recovery_folder``: where auto-recovery copies go (default: the app data folder; tests use another)."""
         super().__init__()
-        # Los textos fijos de la ventana (menús, barras, pistas): se vuelven a poner al cambiar de idioma (6j).
-        self.rotulos = traduccion.Rotulos()
-        self._estado = EstadoDocumento()
-        # MeCab, el modelo y el análisis gramatical van en segundo plano (Fase 2).
-        self._trabajos = Trabajos(self)
-        self._espera_activa = False  # cursor de espera puesto por un trabajo largo
+        self.labels = translations.Labels()
+        self._state = DocumentState()
+        self._jobs = Jobs(self)
+        self._wait_active = False
 
         self.view = EditorView(self)
-        # El editor, por su puente (ADR-22): lo usan los presentadores y la vista (tema, menú, buscar).
-        self._editor = EditorPuente(self.view.puente.llamar)
-        self.view.cargar_editor()
-        self.view.menu_pedido.connect(self._menu_contextual)
-        self.view.page().pdfPrintingFinished.connect(self._pdf_terminado)
+        self._editor = EditorAdapter(self.view.bridge.call)
+        self.view.load_editor()
+        self.view.menu_requested.connect(self._context_menu)
+        self.view.page().pdfPrintingFinished.connect(self._pdf_finished)
         self.setCentralWidget(self.view)
 
         self.find_bar = FindBar(self, self._editor)
         self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, self.find_bar)
 
-        # Preferencias de la vista (no se guardan en el documento).
-        self.ajustes = QSettings("FuriEdit", "FuriEdit")
-        zoom_inicial = float(self.ajustes.value("vista/zoom", 1.0))
-        self.tema = str(self.ajustes.value("vista/tema", "sistema"))
-        self.view.editor_listo.connect(self._al_cargar_editor)  # cargado y con el puente conectado
+        self.settings = QSettings("FuriEdit", "FuriEdit")
+        initial_zoom = float(self.settings.value("vista/zoom", 1.0))
+        self.theme = str(self.settings.value("vista/tema", "sistema"))
+        self.view.editor_ready.connect(self._on_editor_loaded)
 
-        # La ventana se abre donde se cerró (tamaño, posición y si estaba maximizada).
-        geometria = self.ajustes.value("ventana/geometria")
-        if geometria is None or not self.restoreGeometry(geometria):
+        geometry = self.settings.value("ventana/geometria")
+        if geometry is None or not self.restoreGeometry(geometry):
             self.resize(900, 650)
-        self._geometria_previa = None  # la de antes del modo concentración
+        self._previous_geometry = None
 
-        # Diccionario personal: lecturas fijas del usuario, en su carpeta de datos.
-        carpeta = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
-        self.ruta_diccionario = Path(carpeta) / "diccionario.json"
-        diccionario.activar(diccionario.cargar(self.ruta_diccionario))
+        folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
+        self.dictionary_path = Path(folder) / "diccionario.json"
+        dictionary.activate(dictionary.load(self.dictionary_path))
 
-        # Autorrecuperación (Fase 6g): esta ventana deja sus copias con su id, y
-        # un candado (QLockFile) dice a otro FuriEdit que la ventana sigue abierta (F3.3: en services/).
-        carpeta_copias = Path(carpeta_recuperacion or Path(carpeta) / recuperacion.CARPETA)
-        self._copias = AutoRecoveryService(carpeta_copias, CandadoQt)
-        self._copias.tomar_candado()
-        self._timer_copia = self._temporizador(AUTOGUARDADO_MS, self._autoguardar, repetir=True)
-        self._timer_copia.start()
-        # Análisis gramatical y navegación: se rehacen tras una pausa al escribir.
-        self._timer_paneles = self._temporizador(PAUSA_PANELES_MS, self._actualizar_paneles)
-        # Recuento de caracteres: se pide ~300 ms después del último cambio, no en cada tecla.
-        self._timer_recuento = self._temporizador(300, self._contar)
+        copies_folder = Path(recovery_folder or Path(folder) / recovery.RECOVERY_DIR)
+        self._copies = AutoRecoveryService(copies_folder, QtLock)
+        self._copies.acquire_lock()
+        self._copy_timer = self._timer(AUTOSAVE_MS, self._autosave, repeat=True)
+        self._copy_timer.start()
+        self._panels_timer = self._timer(PANELS_PAUSE_MS, self._update_panels)
+        self._count_timer = self._timer(300, self._count)
 
-        # Presentadores (ADR-20): deciden; esta ventana pinta. El editor se les da por el puerto `EditorPuente`.
-        editor, ajustes = self._editor, AjustesQt(self.ajustes)
-        programar = QTimer.singleShot
-        self._analisis = AnalysisPresenter(editor, self, self._estado, ajustes, self._trabajos, programar)
-        self._principal = MainPresenter(
-            editor, self, self._estado, ajustes, self._trabajos, DiccionarioPersonalEnDisco(self.ruta_diccionario),
-            programar, zoom=zoom_inicial,
-            pedir_formato=lambda: self._estilo.pedir_formato(),
-            paneles_al_dia=lambda: self._analisis.paneles_al_dia(),
+        editor, settings = self._editor, QtSettings(self.settings)
+        schedule = QTimer.singleShot
+        self._analysis = AnalysisPresenter(editor, self, self._state, settings, self._jobs, schedule)
+        self._main = MainPresenter(
+            editor, self, self._state, settings, self._jobs, DiskDictionary(self.dictionary_path),
+            schedule, zoom=initial_zoom,
+            request_format=lambda: self._style.request_format(),
+            panels_up_to_date=lambda: self._analysis.panels_up_to_date(),
         )
-        self._estilo = StylePresenter(editor, self, self._estado, self._principal.marcar_modificado)
-        # Archivos y autorrecuperación (F3.3): las copias y los recientes son servicios sin Qt (services/).
-        self._archivo = FilePresenter(
-            editor, self, self._estado, RecentFilesService(ajustes), self._copias, programar,
-            aplicar_datos=self._aplicar_datos, al_cambiar_de_documento=self._al_cambiar_de_documento,
-            tras_cargar=self._tras_cargar_contenido, actualizar_titulo=self._update_title,
-            marcar_modificado=self._marcar_modificado,
+        self._style = StylePresenter(editor, self, self._state, self._main.mark_modified)
+        self._file = FilePresenter(
+            editor, self, self._state, RecentFilesService(settings), self._copies, schedule,
+            apply_data=self._apply_data, on_document_change=self._on_document_change,
+            after_load=self._after_load, update_title=self._update_title,
+            mark_modified=self._mark_modified,
         )
-        self._conectar_avisos()  # los avisos del editor (señales del puente) a MainPresenter
+        self._connect_notices()
 
-        paneles.construir_panel_analisis(self)
-        paneles.construir_panel_navegacion(self)
-        actions.construir_menus(self)
-        actions.construir_barra_herramientas(self)
-        actions.construir_barra_estado(self)
-        # Con la barra de menús oculta (modo concentración) sus atajos dejan de
-        # funcionar; añadiendo las acciones también a la ventana siguen activos.
-        actions.registrar_atajos(self, self.menuBar())
+        panels.build_analysis_panel(self)
+        panels.build_navigation_panel(self)
+        actions.build_menus(self)
+        actions.build_toolbar(self)
+        actions.build_status_bar(self)
+        actions.register_shortcuts(self, self.menuBar())
         QApplication.styleHints().colorSchemeChanged.connect(
-            lambda _esquema: self.tema == "sistema" and self._aplicar_tema()
+            lambda _outline: self.theme == "sistema" and self._apply_theme()
         )
-        self._aplicar_tema()
+        self._apply_theme()
         self._update_title()
 
-    def _temporizador(self, ms: int, al_vencer, repetir: bool = False) -> QTimer:
+    def _timer(self, ms: int, on_timeout, repeat: bool = False) -> QTimer:
         timer = QTimer(self)
-        if not repetir:
+        if not repeat:
             timer.setSingleShot(True)
         timer.setInterval(ms)
-        timer.timeout.connect(al_vencer)
+        timer.timeout.connect(on_timeout)
         return timer
 
-    def _al_cargar_editor(self) -> None:
-        self._editor.poner_textos(textos.textos_del_editor())  # los avisos del editor, en el idioma de la interfaz
-        self._aplicar_vista()
-        self._aplicar_auto()
-        self._aplicar_tema()
-        self._aplicar_datos()
-        # Tablas para buscar ignorando el ancho o el tipo de kana (6f) y la página fija (6g): las del PDF.
-        self._principal.preparar_editor()
-        self._aplicar_pagina()  # también el zoom
-        self._aplicar_marcas(self.acc_marcas.isChecked())
-        self._contar()
-        self._pedir_formato()
-        self._preparar_analisis()
-        if paneles.abierto(self.panel_navegacion):
-            self.actualizar_esquema()
-        self._archivo.al_cargar_editor()  # ¿quedaron copias de un cierre brusco? (una vez)
+    def _on_editor_loaded(self) -> None:
+        self._editor.set_texts(texts.editor_texts())
+        self._apply_view()
+        self._apply_auto()
+        self._apply_theme()
+        self._apply_data()
+        self._main.prepare_editor()
+        self._apply_page()
+        self._apply_marks(self.action_marks.isChecked())
+        self._count()
+        self._request_format()
+        self._prepare_analysis()
+        if panels.is_open(self.navigation_panel):
+            self.update_outline()
+        self._file.on_editor_loaded()
 
     def closeEvent(self, event) -> None:
-        if self.dirty:  # RF-17: se pregunta; si se guarda o se descarta, _close_now vuelve a cerrar
+        if self.dirty:
             event.ignore()
-            self._archivo.confirmar_descartar(self._close_now)
+            self._file.confirm_discard(self._close_now)
             return
-        # En modo concentración se guarda la ventana de antes (no la pantalla completa).
-        self.ajustes.setValue("ventana/geometria", self._geometria_previa or self.saveGeometry())
-        self._timer_copia.stop()
-        self._archivo.al_cerrar()  # cierre bien hecho: la copia sobra y el candado se suelta
-        self._trabajos.esperar()  # que ningún hilo siga con MeCab al cerrar
+        self.settings.setValue("ventana/geometria", self._previous_geometry or self.saveGeometry())
+        self._copy_timer.stop()
+        self._file.on_close()
+        self._jobs.wait_for_done()
         event.accept()
 
     def _close_now(self) -> None:
         self.dirty = False
         self.close()
 
-    def _al_cambiar_de_documento(self) -> None:
-        self.borrar_analisis()  # el análisis era del documento anterior
-        self._principal.descartar_furigana()  # y el furigana en marcha, también
+    def _on_document_change(self) -> None:
+        self.clear_analysis()
+        self._main.discard_furigana()
 
-    def _tras_cargar_contenido(self) -> None:
-        self._contar()
-        self._analisis.al_cargar_documento()  # con el panel abierto, el documento nuevo sale analizado
+    def _after_load(self) -> None:
+        self._count()
+        self._analysis.on_document_loaded()
 
-    # ---------- la ventana como vista de los presentadores (presenters/puertos.py): solo pinta o pregunta ----------
-    # VistaBase y VistaDeModo
-    def enfocar_editor(self) -> None:
+    def focus_editor(self) -> None:
         self.view.setFocus()
 
-    def editor_cargado(self) -> bool:
-        return self._cargado
+    def editor_loaded(self) -> bool:
+        return self._loaded
 
-    def mostrar_aviso(self, texto: str, ms: int = 4000) -> None:
-        self.statusBar().showMessage(texto, ms)
+    def show_notice(self, text: str, ms: int = 4000) -> None:
+        self.statusBar().showMessage(text, ms)
 
-    def mostrar_error(self, titulo: str, error: Exception) -> None:
-        QMessageBox.warning(self, titulo, str(error))
+    def show_error(self, title: str, error: Exception) -> None:
+        QMessageBox.warning(self, title, str(error))
 
-    def es_vertical(self) -> bool:
-        return self.acc_vertical.isChecked()
+    def is_vertical(self) -> bool:
+        return self.action_vertical.isChecked()
 
-    def modo_pagina_marcado(self) -> bool:
-        return self.acc_pagina.isChecked()
+    def page_mode_checked(self) -> bool:
+        return self.action_page.isChecked()
 
-    def modo_pagina_permitido(self) -> bool:
-        return self.acc_pagina.isEnabled()
+    def page_mode_allowed(self) -> bool:
+        return self.action_page.isEnabled()
 
-    # VistaPrincipal
-    def activar_modo_pagina(self) -> None:
-        self.acc_pagina.setChecked(True)
+    def enable_page_mode(self) -> None:
+        self.action_page.setChecked(True)
 
-    def permitir_modo_pagina(self, permitido: bool) -> None:
-        self.acc_pagina.setEnabled(permitido)
-        self.boton_pagina.setToolTip(
-            textos.t("pista.interruptor_pagina") if permitido else textos.t("pista.pagina_solo_horizontal"))
+    def allow_page_mode(self, allowed: bool) -> None:
+        self.action_page.setEnabled(allowed)
+        self.page_button.setToolTip(
+            texts.t("pista.interruptor_pagina") if allowed else texts.t("pista.pagina_solo_horizontal")
+        )
 
-    def alternar_marcas(self) -> None:
-        self.acc_marcas.toggle()
+    def toggle_marks(self) -> None:
+        self.action_marks.toggle()
 
-    def poner_zoom_qt(self, factor: float) -> None:
+    def set_qt_zoom(self, factor: float) -> None:
         self.view.setZoomFactor(factor)
 
-    def poner_titulo(self, titulo: str, guardado: str) -> None:
-        self.setWindowTitle(titulo)
-        self.lbl_guardado.setText(guardado)
+    def set_title(self, title: str, saved: str) -> None:
+        self.setWindowTitle(title)
+        self.saved_label.setText(saved)
 
-    def poner_recuento(self, texto: str) -> None:
-        self.lbl_recuento.setText(texto)
+    def set_count(self, text: str) -> None:
+        self.count_label.setText(text)
 
-    def poner_pagina(self, texto: str | None) -> None:
-        if texto is not None:
-            self.lbl_pagina.setText(texto)
-        self.lbl_pagina.setVisible(texto is not None)
+    def set_page(self, text: str | None) -> None:
+        if text is not None:
+            self.page_label.setText(text)
+        self.page_label.setVisible(text is not None)
 
-    def pedir_pagina(self, total: int, actual: int) -> int | None:
-        titulo = textos.t("dialogo.ir_a_pagina.titulo")
-        texto = textos.t("dialogo.ir_a_pagina.texto", total=textos.cifra(total))
-        n, aceptado = QInputDialog.getInt(self, titulo, texto, actual, 1, total)
+    def ask_page(self, total: int, current: int) -> int | None:
+        title = texts.t("dialogo.go_to_page.titulo")
+        message = texts.t("dialogo.go_to_page.texto", total=texts.format_number(total))
+        number, accepted = QInputDialog.getInt(self, title, message, current, 1, total)
         self.view.setFocus()
-        return n if aceptado else None
+        return number if accepted else None
 
-    def mostrar_estadisticas(self, tabla: str) -> None:
-        cuadros.mostrar_texto(self, textos.t("dialogo.estadisticas.titulo"), tabla)
+    def display_statistics(self, table: str) -> None:
+        message_boxes.show_text(self, texts.t("dialogo.statistics.titulo"), table)
 
-    def empezar_espera(self, mensaje: str) -> None:
-        # El trabajo va en segundo plano: el bucle de eventos sigue y el cursor se ve sin processEvents().
-        if not self._espera_activa:
+    def start_wait(self, message: str) -> None:
+        if not self._wait_active:
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-            self._espera_activa = True
-        self.statusBar().showMessage(mensaje)
+            self._wait_active = True
+        self.statusBar().showMessage(message)
 
-    def terminar_espera(self, habia_espera: bool) -> None:
-        if habia_espera and self._espera_activa:
+    def end_wait(self, was_waiting: bool) -> None:
+        if was_waiting and self._wait_active:
             QApplication.restoreOverrideCursor()
-            self._espera_activa = False
+            self._wait_active = False
             self.statusBar().clearMessage()
 
-    def reiniciar_recuento(self) -> None:
-        self._timer_recuento.start()
+    def restart_count(self) -> None:
+        self._count_timer.start()
 
-    def reiniciar_paneles(self) -> None:
-        self._timer_paneles.start()
+    def restart_panels(self) -> None:
+        self._panels_timer.start()
 
-    def pedir_lectura(
-        self, titulo: str, palabra: str, candidatas: list[str], vacia_quita: bool
+    def ask_reading(
+        self, title: str, word: str, candidates: list[str], empty_removes: bool
     ) -> tuple[str, bool] | None:
-        dialogo = DialogoLectura(self, titulo, palabra, candidatas, vacia_quita)
-        return (dialogo.lectura(), dialogo.recordar.isChecked()) if dialogo.exec() else None
+        dialog = ReadingDialog(self, title, word, candidates, empty_removes)
+        return (dialog.reading(), dialog.remember.isChecked()) if dialog.exec() else None
 
-    def pedir_diccionario(self, entradas: dict[str, str]) -> dict[str, str] | None:
-        dialogo = DialogoDiccionario(self, entradas)
-        return dialogo.entradas() if dialogo.exec() else None
+    def ask_dictionary(self, entries: dict[str, str]) -> dict[str, str] | None:
+        dialog = DictionaryDialog(self, entries)
+        return dialog.entries() if dialog.exec() else None
 
-    # VistaEstilo
-    def llenar_menu_resaltados(self) -> None:
-        actions.llenar_menu_resaltados(self)
+    def fill_highlight_menu(self) -> None:
+        actions.fill_highlight_menu(self)
 
-    def llenar_menu_colores(self) -> None:
-        actions.llenar_menu_colores(self)
+    def fill_color_menu(self) -> None:
+        actions.fill_color_menu(self)
 
-    def refrescar_datos(self) -> None:
-        self.llenar_menu_resaltados()
-        self.llenar_menu_colores()
-        self._llenar_combo_estilos()
-        for accion, pct in self.acciones_furigana:
-            accion.setChecked(pct == self.datos.get("furigana"))
+    def refresh_data(self) -> None:
+        self.fill_highlight_menu()
+        self.fill_color_menu()
+        self._fill_style_combo()
+        for action, percent in self.furigana_actions:
+            action.setChecked(percent == self.data.get("furigana"))
 
-    def mostrar_formato(self, formato: EstadoFormato) -> None:
-        """Pone la barra de formato tal como está la selección."""
-        for accion, clave in zip(self.acciones_formato, FORMATOS, strict=True):
-            accion.setChecked(formato.marcado(clave))
-        self.acc_tcy.setChecked(formato.tcy)
-        for accion, valor in self.acciones_espaciado:
-            accion.setChecked(formato.espaciado_es(valor))
-        familia = formato.fuente
-        if familia and familia != self.combo_fuente.currentFont().family():
-            self.combo_fuente.blockSignals(True)
-            self.combo_fuente.setCurrentFont(QFont(familia))
-            self.combo_fuente.blockSignals(False)
-        texto = formato.tamano
-        if texto != self.combo_tamano.currentText():
-            self.combo_tamano.blockSignals(True)
-            self.combo_tamano.setCurrentText(texto)
-            self.combo_tamano.blockSignals(False)
-        fila = self.combo_estilo.findData(formato.estilo)
-        if fila != self.combo_estilo.currentIndex():
-            self.combo_estilo.blockSignals(True)
-            self.combo_estilo.setCurrentIndex(fila)
-            self.combo_estilo.blockSignals(False)
+    def show_format(self, state: FormatState) -> None:
+        """Set the format toolbar to match the selection."""
+        for action, key in zip(self.format_actions, FORMATS, strict=True):
+            action.setChecked(state.is_marked(key))
+        self.action_tcy.setChecked(state.tcy)
+        for action, value in self.spacing_actions:
+            action.setChecked(state.has_spacing(value))
+        family = state.font
+        if family and family != self.font_combo.currentFont().family():
+            self.font_combo.blockSignals(True)
+            self.font_combo.setCurrentFont(QFont(family))
+            self.font_combo.blockSignals(False)
+        text = state.size
+        if text != self.size_combo.currentText():
+            self.size_combo.blockSignals(True)
+            self.size_combo.setCurrentText(text)
+            self.size_combo.blockSignals(False)
+        row = self.style_combo.findData(state.style)
+        if row != self.style_combo.currentIndex():
+            self.style_combo.blockSignals(True)
+            self.style_combo.setCurrentIndex(row)
+            self.style_combo.blockSignals(False)
 
-    def pedir_estilos(self, estilos: list[dict], base: dict, usos: dict) -> list[dict] | None:
-        dialogo = DialogoEstilos(self, estilos, base, usos)
-        return dialogo.resultado() if dialogo.exec() else None
+    def ask_styles(self, styles: list[dict], base: dict, uses: dict) -> list[dict] | None:
+        dialog = StylesDialog(self, styles, base, uses)
+        return dialog.result() if dialog.exec() else None
 
-    def pedir_resaltados(self, filas: list[dict], usos: dict | None) -> list[dict] | None:
-        dialogo = DialogoResaltados(self, filas, usos)
-        return dialogo.resultado() if dialogo.exec() else None
+    def ask_highlights(self, rows: list[dict], uses: dict | None) -> list[dict] | None:
+        dialog = HighlightsDialog(self, rows, uses)
+        return dialog.result() if dialog.exec() else None
 
-    def pedir_colores(self, filas: list[dict], usos: dict | None) -> list[dict] | None:
-        dialogo = DialogoColoresTexto(self, filas, usos)
-        return dialogo.resultado() if dialogo.exec() else None
+    def ask_colors(self, rows: list[dict], uses: dict | None) -> list[dict] | None:
+        dialog = TextColorsDialog(self, rows, uses)
+        return dialog.result() if dialog.exec() else None
 
-    def pedir_numeracion(self, numeracion: dict) -> dict | None:
-        dialogo = DialogoNumeracion(self, numeracion)  # se busca aquí: test_modo_pagina_qt lo sustituye (H-27)
-        aceptado = dialogo.exec()
+    def ask_numbering(self, numbering: dict) -> dict | None:
+        dialog = NumberingDialog(self, numbering)
+        accepted = dialog.exec()
         self.view.setFocus()
-        return dialogo.numeracion() if aceptado else None
+        return dialog.numbering() if accepted else None
 
-    # VistaAnalisis
-    def analisis_habilitado(self) -> bool:
-        return self.panel_analisis.widget().isEnabled()
+    def analysis_enabled(self) -> bool:
+        return self.analysis_panel.widget().isEnabled()
 
-    def analisis_abierto(self) -> bool:
-        return paneles.abierto(self.panel_analisis)
+    def analysis_open(self) -> bool:
+        return panels.is_open(self.analysis_panel)
 
-    def navegacion_abierta(self) -> bool:
-        return paneles.abierto(self.panel_navegacion)
+    def navigation_open(self) -> bool:
+        return panels.is_open(self.navigation_panel)
 
-    def modo_analisis(self) -> str:
-        return self.panel_analisis.modo()
+    def analysis_mode(self) -> str:
+        return self.analysis_panel.mode()
 
-    def categorias_visibles(self) -> list[str]:
-        return self.panel_analisis.visibles()
+    def visible_categories(self) -> list[str]:
+        return self.analysis_panel.visible_categories()
 
-    def terminaciones(self) -> bool:
-        return self.panel_analisis.terminaciones()
+    def endings(self) -> bool:
+        return self.analysis_panel.endings()
 
-    def poner_recuento_analisis(self, recuento: dict[str, int] | None) -> None:
-        self.panel_analisis.poner_recuento(recuento)
+    def set_analysis_count(self, count: dict[str, int] | None) -> None:
+        self.analysis_panel.set_count(count)
 
-    def desactivar_analisis(self, motivo: str) -> None:
-        self.panel_analisis.desactivar(motivo)
+    def disable_analysis(self, reason: str) -> None:
+        self.analysis_panel.disable(reason)
 
-    def poner_esquema(self, titulos: list) -> None:
-        self.panel_navegacion.poner(titulos)
+    def set_outline(self, headings: list) -> None:
+        self.navigation_panel.set_headings(headings)
 
-    # VistaArchivo (F3.3)
-    def pedir_ruta_abrir(self, titulo: str, filtro: str) -> str | None:
-        return QFileDialog.getOpenFileName(self, titulo, "", filtro)[0] or None
+    def ask_open_path(self, title: str, filter_text: str) -> str | None:
+        return QFileDialog.getOpenFileName(self, title, "", filter_text)[0] or None
 
-    def pedir_ruta_guardar(self, titulo: str, propuesta: str, filtro: str) -> str | None:
-        return QFileDialog.getSaveFileName(self, titulo, propuesta, filtro)[0] or None
+    def ask_save_path(self, title: str, proposal: str, filter_text: str) -> str | None:
+        return QFileDialog.getSaveFileName(self, title, proposal, filter_text)[0] or None
 
-    def preguntar_guardar_cambios(self) -> str | None:
-        return cuadros.preguntar_guardar_cambios(self)
+    def ask_save_changes(self) -> str | None:
+        return message_boxes.ask_save_changes(self)
 
-    def preguntar_recuperacion(self, nombre: str, fecha: str) -> str | None:
-        return cuadros.preguntar_recuperacion(self, nombre, fecha)
+    def ask_recovery(self, name: str, date: str) -> str | None:
+        return message_boxes.ask_recovery(self, name, date)
 
-    def mostrar_advertencia(self, titulo: str, texto: str) -> None:
-        QMessageBox.warning(self, titulo, texto)
+    def show_warning(self, title: str, text: str) -> None:
+        QMessageBox.warning(self, title, text)
 
-    def preparar_pdf(self) -> None:
-        # Chromium pinta los márgenes con el fondo de la vista: en blanco mientras se exporta (con tema oscuro
-        # saldrían negros). El zoom es de la vista, no del documento: el PDF sale al 100 %.
+    def prepare_pdf(self) -> None:
         self.view.page().setBackgroundColor(QColor("white"))
         self.view.setZoomFactor(1.0)
 
-    def imprimir_pdf(self, ruta: str) -> None:
-        hoja = cuadros.hoja_pdf()
-        self.view.page().printToPdf(ruta, hoja)
+    def print_pdf(self, path: str) -> None:
+        page_layout = message_boxes.pdf_page()
+        self.view.page().printToPdf(path, page_layout)
 
-    def restaurar_tras_pdf(self) -> None:
-        self._aplicar_tema()  # devuelve a la vista el fondo del tema
-        self._aplicar_zoom()
+    def restore_after_pdf(self) -> None:
+        self._apply_theme()
+        self._apply_zoom()

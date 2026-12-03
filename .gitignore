@@ -5,40 +5,28 @@ __pycache__/
 build/
 dist/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+pytest-of-*/
 .idea/
 .vscode/
 tests/datos/rendimiento.txt
 ml/datos/
 tests/datos/control_informe.md
-
-# Artículos de prensa del conjunto de control: tienen derechos de autor y no se versionan (6i, 2026-11-21)
 tests/datos/textos_control_prensa.md
-# Noticia de la auditoría anotada (6i, tarea 12): también tiene derechos de autor
 tests/datos/texto_auditoria_noticia.md
-# Páginas web pegadas en FuriEdit (6i, capa 4 del banco): textos de terceros
 tests/datos/pegado_web_*.html
-
-# Respaldos de antes de cada fase (con Git ya no hacen falta)
 respaldos/
-
-# Archivos que ya no sirven, a la espera de borrarlos a mano
 to_delete/
-
-# Pruebas sueltas en la raíz
 /test*.html
 /test*.pdf
 /prueba_tema_oscuro*.pdf
-
-# PDF que generan las pruebas de Qt (se rehacen al ejecutarlas)
 tests/datos/*.pdf
-
-# Banco de pruebas de la 6i (tarea 6): informes y resultados con frases de los corpus (KWDLC, Wikipedia, Aozora)
 tests/datos/banco/informe_*.md
 tests/datos/banco/resultados_*
 tests/datos/pegado_web_*_anotado.md
-
-# Dependencias del editor (6i.4, ADR-24): las instala `npm install` en frontend/
 frontend/node_modules/
-
-# Salida del instalador (Fase 7, ADR-11): la crea Inno Setup en packaging\salida\
 packaging/salida/
+Instrucciones/
+tests/datos/test_*.md
+tests/datos/banco/corpus_report*.md

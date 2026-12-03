@@ -1,103 +1,94 @@
-"""Exportación a HTML independiente y a texto plano. No importa Qt.
-
-(La exportación a PDF la hace Chromium desde la ventana: ver main_window.py.)
-"""
+"""Export to standalone HTML and plain text. Does not import Qt."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from . import document
-from .html_utils import HtmlElement, es_elemento, etiqueta, parsear_fragmento
+from .html_utils import HtmlElement, is_element, parse_fragment, tag_name
 from .io_utils import atomic_write_text
 
 
-def export_html(path: str, editor_html: str, datos: dict[str, Any] | None = None) -> None:
-    """Copia independiente del documento (mismo formato que Guardar)."""
-    document.save(path, editor_html, datos)
+def export_html(path: str, editor_html: str, data: dict[str, Any] | None = None) -> None:
+    """Write a standalone copy of the document (same format as Save)."""
+    document.save(path, editor_html, data)
 
 
-def export_text(path: str, editor_html: str, datos: dict[str, Any] | None = None) -> None:
-    """Texto plano: `datos` no se usa (está para que todos exporten igual)."""
+def export_text(path: str, editor_html: str, data: dict[str, Any] | None = None) -> None:
+    """Write plain text; ``data`` is unused but keeps every exporter signature equal."""
     atomic_write_text(path, to_text(editor_html), encoding="utf-8")
 
 
-def _es_salto(el: HtmlElement) -> bool:
-    """¿Es el <div class="salto"> del salto de página (Fase 6g)?"""
-    clases = el.get("class") or ""
-    return "salto" in clases.split()
+def _is_page_break(element: HtmlElement) -> bool:
+    """Return whether this is the page-break ``<div class="salto">``."""
+    classes = element.get("class") or ""
+    return "salto" in classes.split()
 
 
-def _salto(partes: list[str]) -> None:
-    if partes and not partes[-1].endswith("\n"):
-        partes.append("\n")
+def _line_break(parts: list[str]) -> None:
+    if parts and not parts[-1].endswith("\n"):
+        parts.append("\n")
 
 
-def _recorrer_texto(el: HtmlElement, partes: list[str], oculto: bool = False, en_salto: bool = False) -> None:
-    """Texto de `el` (sin su tail), sin las lecturas. Las mismas reglas que el HTMLParser de antes de la Fase 2:
-
-    - <div> y <p> cortan la línea al abrirse y al cerrarse (también dentro de <rt> o de un salto);
-    - el salto de página (<div class="salto">) no es texto: no da ninguna línea, ni vacía;
-    - el texto de <rt> y <rp> no cuenta, pero un <br> dentro sí corta la línea;
-    - los comentarios no son texto.
-    """
-    if not es_elemento(el):
+def _walk_text(element: HtmlElement, parts: list[str], hidden: bool = False, in_break: bool = False) -> None:
+    """Collect ``element``'s text (without its tail), excluding readings."""
+    if not is_element(element):
         return
-    tag = etiqueta(el)
+    tag = tag_name(element)
     if tag in ("div", "p"):
-        _salto(partes)
-        en_salto = en_salto or (tag == "div" and _es_salto(el))
-    elif en_salto:
-        pass  # dentro de un salto solo cuentan los bloques
+        _line_break(parts)
+        in_break = in_break or (tag == "div" and _is_page_break(element))
+    elif in_break:
+        pass
     elif tag in ("rt", "rp"):
-        oculto = True
+        hidden = True
     elif tag == "br":
-        partes.append("\n")
-    visible = not oculto and not en_salto
-    if el.text and visible:
-        partes.append(el.text)
-    for hijo in el:
-        _recorrer_texto(hijo, partes, oculto, en_salto)
-        if hijo.tail and visible:
-            partes.append(hijo.tail)
+        parts.append("\n")
+    visible = not hidden and not in_break
+    if element.text and visible:
+        parts.append(element.text)
+    for child in element:
+        _walk_text(child, parts, hidden, in_break)
+        if child.tail and visible:
+            parts.append(child.tail)
     if tag in ("div", "p"):
-        _salto(partes)
+        _line_break(parts)
 
 
-ANCLA = "\u200b"
-CASILLAS_400, LINEAS_400 = 20, 20
+ANCHOR = "\u200b"
+CELLS_400, LINES_400 = 20, 20
 
 
-def contar_caracteres(editor_html: str) -> int:
-    """Caracteres del texto (文字数): sin lecturas, espacios ni saltos de línea."""
-    return sum(1 for c in to_text(editor_html) if not c.isspace() and c != ANCLA)
+def count_characters(editor_html: str) -> int:
+    """Return the character count (文字数): no readings, spaces, or line breaks."""
+    return sum(1 for char in to_text(editor_html) if not char.isspace() and char != ANCHOR)
 
 
-def estadisticas(editor_html: str) -> dict[str, int]:
-    """Recuento del documento o de una selección (Fase 6f)."""
-    lineas = to_text(editor_html).replace(ANCLA, "").split("\n")
-    if lineas and lineas[-1] == "":
-        lineas.pop()
-    con_espacios = sum(len(linea) for linea in lineas)
-    filas = sum(max(1, -(-len(linea) // CASILLAS_400)) for linea in lineas)
+def statistics(editor_html: str) -> dict[str, int]:
+    """Return document or selection counts."""
+    lines = to_text(editor_html).replace(ANCHOR, "").split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    with_spaces = sum(len(line) for line in lines)
+    rows = sum(max(1, -(-len(line) // CELLS_400)) for line in lines)
     return {
-        "caracteres": sum(1 for linea in lineas for c in linea if not c.isspace()),
-        "caracteres_con_espacios": con_espacios,
-        "parrafos": sum(1 for linea in lineas if linea.strip()),
-        "lineas_400": filas,
-        "paginas_400": -(-filas // LINEAS_400),
+        "caracteres": sum(1 for line in lines for char in line if not char.isspace()),
+        "caracteres_con_espacios": with_spaces,
+        "parrafos": sum(1 for line in lines if line.strip()),
+        "lineas_400": rows,
+        "paginas_400": -(-rows // LINES_400),
     }
 
 
 def to_text(editor_html: str) -> str:
-    """HTML del editor -> texto plano: sin furigana, un salto por línea."""
+    """Convert editor HTML to plain text: no furigana, one line per line."""
     if not editor_html:
         return ""
-    cuerpo = parsear_fragmento(editor_html)
-    partes: list[str] = [cuerpo.text] if cuerpo.text else []
-    for nodo in cuerpo:
-        _recorrer_texto(nodo, partes)
-        if nodo.tail:
-            partes.append(nodo.tail)
-    texto = "".join(partes).rstrip("\n")
-    return texto + "\n" if texto else ""
+    body = parse_fragment(editor_html)
+    parts: list[str] = [body.text] if body.text else []
+    for node in body:
+        _walk_text(node, parts)
+        if node.tail:
+            parts.append(node.tail)
+    text = "".join(parts).rstrip("\n")
+    return text + "\n" if text else ""

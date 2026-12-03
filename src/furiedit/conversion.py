@@ -1,218 +1,166 @@
-"""Tipo de carácter (文字種変換) y normalización para buscar. No importa Qt.
-
-Dos usos:
-
-- **Formato → Tipo de carácter** sobre la selección, como en Word japonés:
-  ひらがな ⇄ カタカナ y 半角 ⇄ 全角 (letras, cifras, signos ASCII y katakana).
-  `convertir(texto, tipo)` recibe el texto de un trozo de la selección y
-  devuelve el texto convertido. El largo puede cambiar (ｶﾞ son dos caracteres
-  y ガ uno), así que el editor sustituye el trozo entero.
-- **Buscar con «Ignorar ancho completo/medio» e «Ignorar hiragana/katakana»**:
-  `tablas_busqueda()` da dos tablas «carácter -> texto» que el editor aplica
-  letra a letra al documento y a lo buscado (así sabe a qué letras del
-  documento corresponde cada coincidencia). Las tablas salen de aquí para que
-  la regla esté en un solo sitio y tenga tests; `normalizar_busqueda` las
-  aplica igual que el editor.
-
-Solo se usa la biblioteca estándar (unicodedata).
-"""
+"""Character-type conversion (文字種変換) and search normalization. Does not import Qt."""
 
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator
 
-TIPOS = ("hiragana", "katakana", "completo", "medio")
+CHARACTER_TYPES = ("hiragana", "katakana", "completo", "medio")
 
-ESPACIO_COMPLETO = "　"
-# Marcas de sonoro sueltas: combinables (las deja NFKC/NFD) y de ancho completo.
-SONORO, SEMISONORO = "゙", "゚"
-SONORO_SUELTO, SEMISONORO_SUELTO = "゛", "゜"  # ゛ ゜
+FULLWIDTH_SPACE = "　"
+VOICED_MARK, SEMIVOICED_MARK = "゙", "゚"
+STANDALONE_VOICED_MARK, STANDALONE_SEMIVOICED_MARK = "゛", "゜"
 
-# Katakana de medio ancho: ｦ (FF66) .. ﾟ (FF9F), ｰ incluida. La puntuación de
-# medio ancho (｡｢｣､･, FF61-FF65) no es katakana: va aparte.
-_KATA_MEDIO_INI, _KATA_MEDIO_FIN = "ｦ", "ﾟ"
-_PUNTUACION_MEDIA_INI, _PUNTUACION_MEDIA_FIN = "｡", "･"
+_HALFWIDTH_KATAKANA_START, _HALFWIDTH_KATAKANA_END = "ｦ", "ﾟ"
+_HALFWIDTH_PUNCTUATION_START, _HALFWIDTH_PUNCTUATION_END = "｡", "･"
 
 
-def _es_kata_medio(c: str) -> bool:
-    return _KATA_MEDIO_INI <= c <= _KATA_MEDIO_FIN
+def _is_halfwidth_katakana(char: str) -> bool:
+    return _HALFWIDTH_KATAKANA_START <= char <= _HALFWIDTH_KATAKANA_END
 
 
-# Katakana de ancho completo -> medio ancho. Sale de NFKC (medio -> completo)
-# dado la vuelta; las sonoras (ガ = カ + ゛) se escriben con dos caracteres.
-_A_MEDIO: dict[str, str] = {}
-for _cp in range(0xFF66, 0xFFA0):
-    _medio = chr(_cp)
-    _completo = unicodedata.normalize("NFKC", _medio)
-    if len(_completo) == 1 and _completo not in (SONORO, SEMISONORO):
-        _A_MEDIO.setdefault(_completo, _medio)
-for _cp in range(0x30A1, 0x30FB):
-    _c = chr(_cp)
-    _partes = unicodedata.normalize("NFD", _c)
-    if len(_partes) == 2 and _partes[0] in _A_MEDIO:
-        _A_MEDIO[_c] = _A_MEDIO[_partes[0]] + ("ﾞ" if _partes[1] == SONORO else "ﾟ")
+_TO_HALFWIDTH: dict[str, str] = {}
+for _code_point in range(0xFF66, 0xFFA0):
+    _halfwidth = chr(_code_point)
+    _fullwidth = unicodedata.normalize("NFKC", _halfwidth)
+    if len(_fullwidth) == 1 and _fullwidth not in (VOICED_MARK, SEMIVOICED_MARK):
+        _TO_HALFWIDTH.setdefault(_fullwidth, _halfwidth)
+for _code_point in range(0x30A1, 0x30FB):
+    _char = chr(_code_point)
+    _parts = unicodedata.normalize("NFD", _char)
+    if len(_parts) == 2 and _parts[0] in _TO_HALFWIDTH:
+        _TO_HALFWIDTH[_char] = _TO_HALFWIDTH[_parts[0]] + ("ﾞ" if _parts[1] == VOICED_MARK else "ﾟ")
 
 
-# ---------- tipo de carácter ----------
-
-
-def a_katakana(texto: str) -> str:
-    """ひらがな -> カタカナ (de ancho completo). Lo demás no cambia."""
+def to_katakana(text: str) -> str:
+    """Convert hiragana (full-width) to katakana; leave everything else unchanged."""
     out = []
-    for c in texto:
-        if "ぁ" <= c <= "ゖ" or c in "ゝゞ":  # ゝゞ: marcas de repetición
-            out.append(chr(ord(c) + 0x60))
+    for char in text:
+        if "ぁ" <= char <= "ゖ" or char in "ゝゞ":
+            out.append(chr(ord(char) + 0x60))
         else:
-            out.append(c)
+            out.append(char)
     return "".join(out)
 
 
-def a_hiragana(texto: str) -> str:
-    """カタカナ -> ひらがな; la katakana de medio ancho también (ｶﾅ -> かな).
-
-    No se tocan ヵ y ヶ (casi siempre son contadores: 一ヶ月, y ゕ ゖ apenas
-    existen en las fuentes), ni ヷ..ヺ, que no tienen hiragana, ni ー.
-
-    Hay otras dos funciones parecidas, a propósito distintas (H-29; no se
-    unifican porque cambiaría lecturas): `readings.kata_to_hira` (lecturas de
-    MeCab) solo pasa la katakana de ancho completo ァ..ヶ, con ヵ ヶ incluidas, y
-    no toca ヽヾ ni el medio ancho; `ml.candidatas.a_hiragana` hace lo mismo que
-    `kata_to_hira` y además quita los espacios.
-    """
+def to_hiragana(text: str) -> str:
+    """Convert katakana to hiragana, including half-width katakana (ｶﾅ -> かな)."""
     out = []
-    for c in _kata_medio_a_completo(texto):
-        if "ァ" <= c <= "ヴ" or c in "ヽヾ":
-            out.append(chr(ord(c) - 0x60))
+    for char in _halfwidth_katakana_to_fullwidth(text):
+        if "ァ" <= char <= "ヴ" or char in "ヽヾ":
+            out.append(chr(ord(char) - 0x60))
         else:
-            out.append(c)
+            out.append(char)
     return "".join(out)
 
 
-def a_ancho_completo(texto: str) -> str:
-    """半角 -> 全角: letras, cifras, signos ASCII, espacio y katakana.
-
-    Las sonoras de medio ancho se juntan (ｶﾞ -> ガ). La puntuación japonesa de
-    medio ancho (｡｢｣､･) pasa también a la normal.
-    """
+def to_fullwidth(text: str) -> str:
+    """Convert half-width letters, digits, ASCII signs, spaces, and katakana to full-width."""
     out = []
-    for c in _kata_medio_a_completo(texto, con_puntuacion=True):
-        if "!" <= c <= "~":
-            out.append(chr(ord(c) + 0xFEE0))
-        elif c == " ":
-            out.append(ESPACIO_COMPLETO)
+    for char in _halfwidth_katakana_to_fullwidth(text, with_punctuation=True):
+        if "!" <= char <= "~":
+            out.append(chr(ord(char) + 0xFEE0))
+        elif char == " ":
+            out.append(FULLWIDTH_SPACE)
         else:
-            out.append(c)
+            out.append(char)
     return "".join(out)
 
 
-def a_medio_ancho(texto: str) -> str:
-    """全角 -> 半角: letras, cifras, signos ASCII, espacio y katakana.
-
-    Las sonoras se parten (ガ -> ｶﾞ). La ー pasa a ｰ solo detrás de katakana
-    (en すごーい se queda). La puntuación japonesa (。「」、・) no cambia: es
-    del texto japonés, no de la katakana. Las que no tienen medio ancho (ヮ,
-    ヰ, ヱ, ヵ, ヶ) y la hiragana tampoco.
-    """
+def to_halfwidth(text: str) -> str:
+    """Convert full-width letters, digits, ASCII signs, spaces, and katakana to half-width."""
     out: list[str] = []
-    for c in texto:
-        if "！" <= c <= "～":
-            out.append(chr(ord(c) - 0xFEE0))
-        elif c == ESPACIO_COMPLETO:
+    for char in text:
+        if "！" <= char <= "～":
+            out.append(chr(ord(char) - 0xFEE0))
+        elif char == FULLWIDTH_SPACE:
             out.append(" ")
-        elif c == "ー":
-            out.append("ｰ" if out and _es_kata_medio(out[-1][-1]) else c)
+        elif char == "ー":
+            out.append("ｰ" if out and _is_halfwidth_katakana(out[-1][-1]) else char)
         else:
-            out.append(_A_MEDIO.get(c, c))
+            out.append(_TO_HALFWIDTH.get(char, char))
     return "".join(out)
 
 
-_CONVERSIONES = {
-    "hiragana": a_hiragana,
-    "katakana": a_katakana,
-    "completo": a_ancho_completo,
-    "medio": a_medio_ancho,
+_CONVERSIONS = {
+    "hiragana": to_hiragana,
+    "katakana": to_katakana,
+    "completo": to_fullwidth,
+    "medio": to_halfwidth,
 }
 
 
-def convertir(texto: str, tipo: str) -> str:
-    """Convierte texto al tipo de carácter ("hiragana", "katakana", "completo", "medio")."""
+def convert(text: str, character_type: str) -> str:
+    """Convert text to a character type: ``hiragana``, ``katakana``, ``completo``, or ``medio``."""
     try:
-        return _CONVERSIONES[tipo](texto)
+        return _CONVERSIONS[character_type](text)
     except KeyError:
-        raise ValueError(f"Tipo de carácter desconocido: {tipo!r}") from None
+        raise ValueError(f"Unknown character type: {character_type!r}") from None
 
 
-def _kata_medio_a_completo(texto: str, con_puntuacion: bool = False) -> str:
-    """Pasa a ancho completo los tramos de katakana de medio ancho (y, si se
-    pide, la puntuación de medio ancho), juntando las sonoras: NFKC de
-    «ｶﾞ» es «ガ». Una ﾞ o ﾟ suelta (sin letra delante) queda como ゛ o ゜."""
+def _halfwidth_katakana_to_fullwidth(text: str, with_punctuation: bool = False) -> str:
+    """Convert runs of half-width katakana (and optionally punctuation) to full-width."""
     out: list[str] = []
-    tramo: list[str] = []
+    run: list[str] = []
 
-    def cerrar() -> None:
-        if tramo:
-            hecho = unicodedata.normalize("NFKC", "".join(tramo))
-            hecho = hecho.replace(SONORO, SONORO_SUELTO).replace(SEMISONORO, SEMISONORO_SUELTO)
-            out.append(hecho)
-            tramo.clear()
+    def flush() -> None:
+        if run:
+            result = unicodedata.normalize("NFKC", "".join(run))
+            result = result.replace(VOICED_MARK, STANDALONE_VOICED_MARK).replace(
+                SEMIVOICED_MARK, STANDALONE_SEMIVOICED_MARK
+            )
+            out.append(result)
+            run.clear()
 
-    for c in texto:
-        puntuacion = _PUNTUACION_MEDIA_INI <= c <= _PUNTUACION_MEDIA_FIN
-        if _es_kata_medio(c) or (con_puntuacion and puntuacion):
-            tramo.append(c)
+    for char in text:
+        is_punctuation = _HALFWIDTH_PUNCTUATION_START <= char <= _HALFWIDTH_PUNCTUATION_END
+        if _is_halfwidth_katakana(char) or (with_punctuation and is_punctuation):
+            run.append(char)
         else:
-            cerrar()
-            out.append(c)
-    cerrar()
+            flush()
+            out.append(char)
+    flush()
     return "".join(out)
 
 
-# ---------- normalización para buscar ----------
+def _width_letter(char: str) -> str:
+    """Return one letter without width differences."""
+    if "＀" <= char <= "￯" or char == FULLWIDTH_SPACE:
+        char = unicodedata.normalize("NFKC", char)
+    return "".join(unicodedata.normalize("NFD", item) if "぀" <= item <= "ヿ" else item for item in char)
 
 
-def _ancho_letra(c: str) -> str:
-    """Una letra sin el ancho: ＡＢＣ -> ABC, ｶ -> カ, 　 -> espacio, y las
-    sonoras partidas en letra + marca combinable (ガ -> カ + ゙), que es lo que
-    da ｶﾞ letra a letra. Así ガ, ｶﾞ y ガ (ya partida) se encuentran igual."""
-    if "＀" <= c <= "￯" or c == ESPACIO_COMPLETO:
-        c = unicodedata.normalize("NFKC", c)
-    return "".join(unicodedata.normalize("NFD", x) if "぀" <= x <= "ヿ" else x for x in c)
+def _kana_letter(char: str) -> str:
+    """Return one letter with katakana converted to hiragana (カ -> か, ヽ -> ゝ)."""
+    if "ァ" <= char <= "ヶ" or char in "ヽヾ":
+        return chr(ord(char) - 0x60)
+    return char
 
 
-def _kana_letra(c: str) -> str:
-    """Una letra con la katakana pasada a hiragana (カ -> か, ヽ -> ゝ)."""
-    if "ァ" <= c <= "ヶ" or c in "ヽヾ":
-        return chr(ord(c) - 0x60)
-    return c
+def _range(start: int, end: int) -> Iterator[str]:
+    return (chr(code_point) for code_point in range(start, end + 1))
 
 
-def _rango(ini: int, fin: int) -> Iterator[str]:
-    return (chr(cp) for cp in range(ini, fin + 1))
+def _table(function: Callable[[str], str], letters: Iterable[str]) -> dict[str, str]:
+    return {char: function(char) for char in letters if function(char) != char}
 
 
-def _tabla(funcion: Callable[[str], str], letras: Iterable[str]) -> dict[str, str]:
-    return {c: funcion(c) for c in letras if funcion(c) != c}
-
-
-def tablas_busqueda() -> dict[str, dict[str, str]]:
-    """Las dos tablas que usa el editor para buscar ignorando el ancho y el
-    tipo de kana: {"ancho": {letra: texto}, "kana": {letra: letra}}. Solo
-    llevan las letras que cambian; la de kana se aplica después de la de ancho."""
-    japones = list(_rango(0x3000, 0x30FF))
+def search_tables() -> dict[str, dict[str, str]]:
+    """Return the two tables the editor uses to ignore width and kana type."""
+    japanese = list(_range(0x3000, 0x30FF))
     return {
-        "ancho": _tabla(_ancho_letra, japones + list(_rango(0xFF00, 0xFFEF))),
-        "kana": _tabla(_kana_letra, japones),
+        "ancho": _table(_width_letter, japanese + list(_range(0xFF00, 0xFFEF))),
+        "kana": _table(_kana_letter, japanese),
     }
 
 
-_TABLAS = tablas_busqueda()
+_TABLES = search_tables()
 
 
-def normalizar_busqueda(texto: str, ancho: bool, kana: bool) -> str:
-    """El texto como lo compara la búsqueda con esas opciones (igual que el editor)."""
+def normalize_for_search(text: str, width: bool, kana: bool) -> str:
+    """Return the text as search compares it with these options (same as the editor)."""
     out = []
-    for c in texto:
-        s = _TABLAS["ancho"].get(c, c) if ancho else c
+    for char in text:
+        normalized = _TABLES["ancho"].get(char, char) if width else char
         if kana:
-            s = "".join(_TABLAS["kana"].get(x, x) for x in s)
-        out.append(s)
+            normalized = "".join(_TABLES["kana"].get(item, item) for item in normalized)
+        out.append(normalized)
     return "".join(out)

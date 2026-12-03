@@ -39,7 +39,7 @@ furiedit = "furiedit.main:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-furiedit = ["ui/editor.html", "modelo_lecturas.json"]
+furiedit = ["ui/editor.html", "model_readings.json"]
 
 # --- pytest ---------------------------------------------------------------
 
@@ -49,8 +49,8 @@ testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
     "mecab: necesita MeCab de verdad (fugashi + unidic-lite)",
-    "lento: tarda (banco de comparación, conjunto de control, rendimiento); pytest -m \"not lento\"",
-    "datos: necesita corpus o textos que no se versionan (ml/datos/, prensa, noticia)",
+    "slow: takes a while (comparison benchmark, control set, performance); pytest -m \"not slow\"",
+    "data: needs corpora or texts that are not versioned (ml/datos/, press, news)",
     "qt: abre la ventana o un QWebEngineView de verdad, oculto (pytest-qt; test_*_qt.py)",
 ]
 
@@ -102,21 +102,21 @@ strict_equality = true
 [[tool.mypy.overrides]]
 module = [
     "furiedit.conversion",
-    "furiedit.diccionario",
-    "furiedit.recientes",
-    "furiedit.pagina",
-    "furiedit.recuperacion",
+    "furiedit.dictionary",
+    "furiedit.recent_files",
+    "furiedit.page",
+    "furiedit.recovery",
     "furiedit.export",
     "furiedit.render",
-    "furiedit.gramatica",
-    "furiedit.modelo",
+    "furiedit.grammar",
+    "furiedit.model",
     "furiedit.readings",
     "furiedit.document",
     "furiedit.schemas",
     "furiedit.io_utils",
     "furiedit.html_utils",
     "furiedit.log",
-    "furiedit.textos",
+    "furiedit.texts",
     "furiedit.services.*",
     "furiedit.presenters.*",
 ]

@@ -1,4 +1,4 @@
-"""Tests unitarios para schemas Pydantic v2, escritura atómica y logging."""
+"""Unit tests for Pydantic v2 schemas, atomic writes, and logging."""
 
 from __future__ import annotations
 
@@ -7,19 +7,19 @@ import logging
 import pytest
 
 from furiedit import io_utils, log
-from furiedit.schemas import DocumentoDatos, ModeloLecturasData, RecuperacionMeta
+from furiedit.schemas import DocumentData, ReadingModelData, RecoveryMeta
 
 
-def test_documento_datos_desde_bruto_preserva_extras_y_valida():
-    datos = DocumentoDatos.desde_bruto({"furigana": 55, "futura": {"a": 1}})
-    assert datos.furigana == 55
-    dumped = datos.model_dump()
+def test_document_data_from_raw_preserves_extras_and_validates():
+    data = DocumentData.from_raw({"furigana": 55, "futura": {"a": 1}})
+    assert data.furigana == 55
+    dumped = data.model_dump()
     assert dumped["futura"] == {"a": 1}
-    assert datos.estilos[0].id == "normal"
+    assert data.estilos[0].id == "normal"
 
 
-def test_modelo_lecturas_data_valida_json():
-    m = ModeloLecturasData.model_validate({
+def test_reading_model_data_validates_json():
+    m = ReadingModelData.model_validate({
         "tipo": "svm-candidatas",
         "nota": "test",
         "umbral": 0.5,
@@ -30,36 +30,36 @@ def test_modelo_lecturas_data_valida_json():
     assert m.lexico["方"]["かた"] == 5
 
 
-def test_recuperacion_meta_valida_y_serializa():
-    meta = RecuperacionMeta(ruta="C:/docs/a.html", fecha=123.5)
-    leido = RecuperacionMeta.model_validate_json(meta.model_dump_json())
-    assert leido == meta
+def test_recovery_meta_validates_and_serializes():
+    recovery = RecoveryMeta(ruta="C:/docs/a.html", fecha=123.5)
+    loaded = RecoveryMeta.model_validate_json(recovery.model_dump_json())
+    assert loaded == recovery
 
 
-def test_atomic_write_text_escribe_y_no_deja_temporales(tmp_path):
-    destino = tmp_path / "sub" / "doc.txt"
-    io_utils.atomic_write_text(destino, "hola 日本語")
-    assert destino.read_text(encoding="utf-8") == "hola 日本語"
-    assert [p.name for p in destino.parent.iterdir()] == ["doc.txt"]
+def test_atomic_write_text_writes_and_leaves_no_temporaries(tmp_path):
+    target = tmp_path / "sub" / "doc.txt"
+    io_utils.atomic_write_text(target, "hola 日本語")
+    assert target.read_text(encoding="utf-8") == "hola 日本語"
+    assert [p.name for p in target.parent.iterdir()] == ["doc.txt"]
 
 
-def test_atomic_write_text_no_corrompe_si_falla_reemplazo(tmp_path, monkeypatch):
-    destino = tmp_path / "doc.txt"
-    destino.write_text("original", encoding="utf-8")
+def test_atomic_write_text_does_not_corrupt_if_replace_fails(tmp_path, monkeypatch):
+    target = tmp_path / "doc.txt"
+    target.write_text("original", encoding="utf-8")
 
     def boom(_src, _dst):
         raise OSError("disco lleno")
 
     monkeypatch.setattr(io_utils.os, "replace", boom)
     with pytest.raises(OSError, match="disco lleno"):
-        io_utils.atomic_write_text(destino, "nuevo")
-    assert destino.read_text(encoding="utf-8") == "original"
+        io_utils.atomic_write_text(target, "nuevo")
+    assert target.read_text(encoding="utf-8") == "original"
     assert [p.name for p in tmp_path.iterdir()] == ["doc.txt"]
 
 
-def test_configure_logging_configura_handler_una_sola_vez():
+def test_configure_logging_sets_handler_only_once():
     root = logging.getLogger(log.PACKAGE_LOGGER)
-    previos = list(root.handlers)
+    previous_handlers = list(root.handlers)
     try:
         root.handlers.clear()
         log.configure_logging(logging.DEBUG)
@@ -69,4 +69,4 @@ def test_configure_logging_configura_handler_una_sola_vez():
         assert len(root.handlers) == 1
         assert root.level == logging.WARNING
     finally:
-        root.handlers[:] = previos
+        root.handlers[:] = previous_handlers

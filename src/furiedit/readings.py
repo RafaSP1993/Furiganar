@@ -1,32 +1,26 @@
-"""Lecturas automáticas: análisis morfológico y alineado de okurigana. No importa Qt."""
+"""Automatic readings: morphological analysis and okurigana alignment. Does not import Qt."""
+
 import re
 import threading
 import unicodedata
 from dataclasses import dataclass, replace
 from typing import Any
 
-from . import modelo
+from . import model
 
-Vecinas = tuple[list["Token"], list[int], list[int]]
+Neighbors = tuple[list["Token"], list[int], list[int]]
 
-# Kanji (incluye extensión A) y los signos que se comportan como kanji.
 _KANJI = re.compile(r"[㐀-䶿一-鿿々〆ヶ]")
-_TROZOS = re.compile(r"[㐀-䶿一-鿿々〆ヶ]+|[^㐀-䶿一-鿿々〆ヶ]+")
+_CHUNKS = re.compile(r"[㐀-䶿一-鿿々〆ヶ]+|[^㐀-䶿一-鿿々〆ヶ]+")
 
-# Lecturas preferidas cuando UniDic elige una variante menos habitual.
-# Clave: palabra tal como la corta el analizador. Valor: lectura en katakana.
-# Para casos sueltos están F2 y el diccionario personal; aquí solo los muy comunes.
-LECTURAS_PREFERIDAS = {
-    "日本": "ニホン",  # UniDic da ニッポン; en el uso diario (日本語, 日本人, 日本に…) es にほん
-    "私": "ワタシ",  # UniDic da ワタクシ (formal); lo habitual es わたし
+PREFERRED_READINGS = {
+    "日本": "ニホン",
+    "私": "ワタシ",
 }
-# Compuestos en los que lo establecido es la lectura de UniDic: ahí no se aplica
-# la preferencia (日本銀行 = にっぽんぎんこう). Clave: palabra; valor: lo que la sigue.
-SIN_PREFERENCIA = {
+NO_PREFERENCE = {
     "日本": ("銀行", "放送", "郵便", "武道館"),
 }
-# Lecturas alternativas conocidas que se ofrecen en F2, antes que las del léxico del modelo.
-LECTURAS_ALTERNATIVAS = {
+ALTERNATIVE_READINGS = {
     "日本": ["にほん", "にっぽん"],
     "私": ["わたし", "わたくし"],
     "辛": ["から", "つら"],
@@ -41,168 +35,140 @@ LECTURAS_ALTERNATIVAS = {
     "行": ["い", "おこな"],
     "生": ["なま", "い", "う", "せい"],
 }
-# Contadores detrás de un número en cifras (12日, ３人): MeCab, sin contexto,
-# puede leer 12日 como 12か. Aquí la lectura del contador es fija.
-# 分 depende del número (ふん/ぷん; ぶん en 2分の1): lo resuelve lectura_contador.
-# 本, 匹, 杯, 階… también cambian de sonido y se dejan a MeCab.
-CONTADORES = {
+COUNTERS = {
     "日": "にち", "月": "がつ", "年": "ねん", "時": "じ", "分": "ふん", "人": "にん", "歳": "さい",
     "回": "かい", "円": "えん", "個": "こ", "枚": "まい", "台": "だい", "冊": "さつ", "度": "ど",
 }
-# Número + contador con lectura propia: el furigana va sobre los dos (2日 -> ふつか).
-LECTURAS_NUMERO = {
+NUMBER_READINGS = {
     "日": {2: "ふつか", 3: "みっか", 4: "よっか", 5: "いつか", 6: "むいか", 7: "なのか",
            8: "ようか", 9: "ここのか", 10: "とおか", 14: "じゅうよっか", 20: "はつか",
            24: "にじゅうよっか"},
     "人": {1: "ひとり", 2: "ふたり"},
     "歳": {20: "はたち"},
 }
-# Lo que, justo detrás, anula esas lecturas propias: 1人前 (いちにんまえ), 20歳代 (にじゅっさいだい).
-SIN_LECTURA_NUMERO = {"人": ("前",), "歳": ("代",)}
-# Sufijos que MeCab pega al contador en una sola palabra (3日間 -> 3 + 日間 «かかん»,
-# 1日中 -> 1 + 日中 «にっちゅう»). Se separan y se leen así. 中 solo tras 日 y 年
-# (1日中, 1年中: «durante todo»); en 4月中 se deja a MeCab.
-SUFIJOS_CONTADOR = {"間": "かん", "中": "じゅう", "目": "め", "前": "まえ", "後": "ご", "分": "ぶん", "代": "だい"}
-SUFIJO_SOLO_TRAS = {"中": ("日", "年")}
-# 分 de fracción (2分の1, 3分の一) frente a minutos (6分の遅れ).
-_FRACCION = re.compile(r"の[0-9０-９一二三四五六七八九十百千]")
-# Minutos que terminan en estas cifras llevan ぷん: いっぷん, さんぷん, よんぷん, ろっぷん, はっぷん, じゅっぷん.
-_CIFRAS_PUN = set("134680")
-_CIFRAS = "0-9０-９"
-_CON_CONTADOR = re.compile(
-    rf"([{_CIFRAS}]*)({'|'.join(CONTADORES)})({'|'.join(SUFIJOS_CONTADOR)})?"
+NO_NUMBER_READING = {"人": ("前",), "歳": ("代",)}
+COUNTER_SUFFIXES = {"間": "かん", "中": "じゅう", "目": "め", "前": "まえ", "後": "ご", "分": "ぶん", "代": "だい"}
+SUFFIX_ONLY_AFTER = {"中": ("日", "年")}
+_FRACTION = re.compile(r"の[0-9０-９一二三四五六七八九十百千]")
+_PUN_DIGITS = set("134680")
+_DIGITS = "0-9０-９"
+_WITH_COUNTER = re.compile(
+    rf"([{_DIGITS}]*)({'|'.join(COUNTERS)})({'|'.join(COUNTER_SUFFIXES)})?"
 )
-_CIFRAS_AL_FINAL = re.compile(rf"[{_CIFRAS}]*$")
+_TRAILING_DIGITS = re.compile(rf"[{_DIGITS}]*$")
 
 
 @dataclass
 class Segment:
     text: str
-    ruby: str | None = None  # None = sin furigana
+    ruby: str | None = None
 
 
-def tiene_kanji(texto: str) -> bool:
-    return bool(_KANJI.search(texto))
+def has_kanji(text: str) -> bool:
+    return bool(_KANJI.search(text))
 
 
-def trozos_kanji(texto: str) -> list[str]:
-    """Parte el texto en trozos alternos de kanji y de no-kanji."""
-    return _TROZOS.findall(texto)
+def kanji_chunks(text: str) -> list[str]:
+    """Split text into alternating kanji and non-kanji chunks."""
+    return _CHUNKS.findall(text)
 
 
-def kata_to_hira(s: str) -> str:
-    """Katakana -> hiragana (ァ..ヶ están a 0x60 de ぁ..ゖ). El resto no cambia.
-
-    Una de tres funciones parecidas, a propósito distintas (H-29; no se unifican porque cambiaría lecturas): esta es
-    la de las lecturas de MeCab y de los kana de las palabras; incluye ヵ y ヶ y no toca ヽヾ ni el medio ancho.
-    `furiedit.conversion.a_hiragana` (menú Tipo de carácter) pasa también el medio ancho y ヽヾ, y no toca ヵ ヶ;
-    `ml.candidatas.a_hiragana` hace lo mismo que esta y además quita los espacios.
-    """
-    return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in s)
+def kata_to_hira(text: str) -> str:
+    """Convert katakana to hiragana (ァ..ヶ are 0x60 above ぁ..ゖ); leave the rest unchanged."""
+    return "".join(chr(ord(char) - 0x60) if "ァ" <= char <= "ヶ" else char for char in text)
 
 
 def split_okurigana(surface: str, reading: str) -> list[tuple[str, str | None]]:
-    """Reparte la lectura entre los trozos de kanji de una palabra.
-
-    食べる / たべる     -> [('食', 'た'), ('べる', None)]
-    取り扱う / とりあつかう -> [('取', 'と'), ('り', None), ('扱', 'あつか'), ('う', None)]
-
-    Idea: los trozos en kana de la palabra deben aparecer tal cual en la lectura;
-    lo que queda entre ellos es la lectura de cada trozo de kanji. Si no encaja,
-    se pone la lectura entera sobre la palabra (siempre corregible a mano).
-    """
+    """Distribute a reading across the kanji chunks of a word."""
     reading = kata_to_hira(reading)
-    if not tiene_kanji(surface):
+    if not has_kanji(surface):
         return [(surface, None)]
-    trozos = trozos_kanji(surface)
-    patron = "".join(
-        "(.+?)" if tiene_kanji(t) else f"({re.escape(kata_to_hira(t))})" for t in trozos
+    chunks = kanji_chunks(surface)
+    pattern = "".join(
+        "(.+?)" if has_kanji(chunk) else f"({re.escape(kata_to_hira(chunk))})" for chunk in chunks
     )
-    m = re.fullmatch(patron, reading)
-    if not m:
+    match = re.fullmatch(pattern, reading)
+    if not match:
         return [(surface, reading)]
-    return [(t, g if tiene_kanji(t) else None) for t, g in zip(trozos, m.groups(), strict=True)]
+    return [(chunk, group if has_kanji(chunk) else None) for chunk, group in zip(chunks, match.groups(), strict=True)]
 
 
 @dataclass
 class Token:
-    """Palabra tal como la corta MeCab."""
+    """A word as MeCab splits it."""
 
-    inicio: int  # posición en el texto analizado
-    texto: str
-    lectura: str | None  # katakana, o None si UniDic no la da
-    base: str  # forma de diccionario (開い -> 開く)
-    tipo: str  # categoría gramatical (名詞, 動詞, 接尾辞…)
-    pos2: str = ""  # subcategoría (固有名詞, 数詞, 非自立可能…); la usa gramatica.py
-    pos3: str = ""  # más detalle (サ変可能, 形状詞可能…)
+    start: int
+    text: str
+    reading: str | None
+    base: str
+    type: str
+    pos2: str = ""
+    pos3: str = ""
 
 
-def _campo(palabra: Any, nombre: str) -> str | None:
-    valor = getattr(palabra.feature, nombre, None)
-    return str(valor) if valor and valor != "*" else None
+def _field(word: Any, name: str) -> str | None:
+    value = getattr(word.feature, name, None)
+    return str(value) if value and value != "*" else None
 
 
 class PersonalDictionaryService:
-    """Diccionario personal activo {palabra: lectura} con la expresión regular ya compilada.
+    """Active personal dictionary ``{word: reading}`` with its regex precompiled."""
 
-    La regex se compila una vez al actualizar, no en cada análisis. Entradas y regex se guardan juntas
-    en una tupla que se cambia de golpe: un análisis en segundo plano (Fase 2) nunca ve una regex
-    nueva con las entradas viejas.
-    """
-
-    def __init__(self, entradas: dict[str, str] | None = None) -> None:
-        self._estado: tuple[dict[str, str], re.Pattern[str] | None] = ({}, None)
-        if entradas:
-            self.actualizar(entradas)
+    def __init__(self, entries: dict[str, str] | None = None) -> None:
+        self._state: tuple[dict[str, str], re.Pattern[str] | None] = ({}, None)
+        if entries:
+            self.update(entries)
 
     @property
-    def entradas(self) -> dict[str, str]:
-        """Copia de las entradas activas (en hiragana y sin vacíos)."""
-        return dict(self._estado[0])
+    def entries(self) -> dict[str, str]:
+        """Copy of the active entries (hiragana, no empties)."""
+        return dict(self._state[0])
 
-    def actualizar(self, entradas: dict[str, str]) -> None:
-        """Cambia las entradas y compila la regex (las palabras largas primero)."""
-        limpio: dict[str, str] = {}
-        for palabra, lectura in entradas.items():
-            p, lect = palabra.strip(), kata_to_hira(lectura.strip())
-            if p and lect:
-                limpio[p] = lect
-        patron = (
-            re.compile("|".join(re.escape(p) for p in sorted(limpio, key=len, reverse=True))) if limpio else None
+    def update(self, entries: dict[str, str]) -> None:
+        """Replace entries and compile the regex (longest words first)."""
+        cleaned: dict[str, str] = {}
+        for word, reading in entries.items():
+            word, reading = word.strip(), kata_to_hira(reading.strip())
+            if word and reading:
+                cleaned[word] = reading
+        pattern = (
+            re.compile("|".join(re.escape(word) for word in sorted(cleaned, key=len, reverse=True)))
+            if cleaned
+            else None
         )
-        self._estado = (limpio, patron)
+        self._state = (cleaned, pattern)
 
-    def obtener(self, palabra: str, defecto: str = "") -> str:
-        """Lectura personal de `palabra`, o `defecto` si no está."""
-        return self._estado[0].get(palabra, defecto)
+    def get(self, word: str, default: str = "") -> str:
+        """Return the personal reading of ``word``, or ``default`` when absent."""
+        return self._state[0].get(word, default)
 
-    def partir(self, text: str) -> list[tuple[int, int, str | None]]:
-        """Trozos (inicio, fin, lectura): los del diccionario personal llevan su lectura."""
-        entradas, patron = self._estado
-        if not patron:
+    def split(self, text: str) -> list[tuple[int, int, str | None]]:
+        """Return ``(start, end, reading)`` chunks; personal-dictionary chunks carry their reading."""
+        entries, pattern = self._state
+        if not pattern:
             return [(0, len(text), None)]
         out: list[tuple[int, int, str | None]] = []
         pos = 0
-        for m in patron.finditer(text):
-            if m.start() > pos:
-                out.append((pos, m.start(), None))
-            out.append((m.start(), m.end(), entradas[m.group()]))
-            pos = m.end()
+        for match in pattern.finditer(text):
+            if match.start() > pos:
+                out.append((pos, match.start(), None))
+            out.append((match.start(), match.end(), entries[match.group()]))
+            pos = match.end()
         if pos < len(text):
             out.append((pos, len(text), None))
         return out
 
 
 class ReadingAnalyzer:
-    """Servicio inyectable de análisis morfológico (MeCab) y asignación de furigana."""
+    """Injectable morphological analysis (MeCab) and furigana assignment service."""
 
     def __init__(
         self,
-        model_provider: modelo.ReadingModelProvider | None = None,
+        model_provider: model.ReadingModelProvider | None = None,
         dictionary: PersonalDictionaryService | None = None,
         tagger: Any = None,
     ) -> None:
-        self._model_provider = model_provider or modelo._default_provider
+        self._model_provider = model_provider or model._default_provider
         self._dictionary = dictionary or _default_dictionary
         self._tagger = tagger
         self._tagger_lock = threading.Lock()
@@ -212,27 +178,27 @@ class ReadingAnalyzer:
         return self._dictionary
 
     @property
-    def model_provider(self) -> modelo.ReadingModelProvider:
+    def model_provider(self) -> model.ReadingModelProvider:
         return self._model_provider
 
     def tokens(self, text: str) -> list[Token]:
-        """Analiza text con MeCab (fugashi + unidic-lite) de forma segura entre hilos."""
+        """Analyze ``text`` with MeCab (fugashi + unidic-lite), thread-safely."""
         with self._tagger_lock:
             if self._tagger is None:
-                import fugashi  # importado aquí para que el resto del módulo no dependa de él
+                import fugashi
 
                 self._tagger = fugashi.Tagger()
-            palabras = list(self._tagger(text))
+            words = list(self._tagger(text))
         out: list[Token] = []
         pos = 0
-        for palabra in palabras:
-            surface = palabra.surface
-            inicio = text.find(surface, pos)
-            pos = inicio + len(surface)
-            base = _campo(palabra, "orthBase") or (_campo(palabra, "lemma") or surface).split("-")[0]
+        for word in words:
+            surface = word.surface
+            start = text.find(surface, pos)
+            pos = start + len(surface)
+            base = _field(word, "orthBase") or (_field(word, "lemma") or surface).split("-")[0]
             out.append(Token(
-                inicio, surface, _campo(palabra, "kana"), base, _campo(palabra, "pos1") or "",
-                _campo(palabra, "pos2") or "", _campo(palabra, "pos3") or "",
+                start, surface, _field(word, "kana"), base, _field(word, "pos1") or "",
+                _field(word, "pos2") or "", _field(word, "pos3") or "",
             ))
         return out
 
@@ -241,233 +207,217 @@ class ReadingAnalyzer:
             return tokens(text)
         return self.tokens(text)
 
-    def add_furigana(self, text: str, usar_modelo: bool = True) -> list[Segment]:
-        """Analiza text y devuelve segmentos con la lectura sobre los kanjis."""
-        segmentos: list[Segment] = []
-        for ini, fin, fija in self._dictionary.partir(text):
-            if fija is not None:
-                segmentos += [Segment(t, r) for t, r in split_okurigana(text[ini:fin], fija)]
+    def add_furigana(self, text: str, use_model: bool = True) -> list[Segment]:
+        """Analyze ``text`` and return segments with readings over kanji."""
+        segments: list[Segment] = []
+        for start, end, fixed in self._dictionary.split(text):
+            if fixed is not None:
+                segments += [Segment(t, r) for t, r in split_okurigana(text[start:end], fixed)]
             else:
-                segmentos += self._analizar(text, ini, fin, usar_modelo)
-        return _unir(segmentos)
+                segments += self._analyze(text, start, end, use_model)
+        return _join(segments)
 
-    def _analizar(
-        self, text: str, ini: int, fin: int, usar_modelo: bool, vecinas: Vecinas | None = None
+    def _analyze(
+        self, text: str, start: int, end: int, use_model: bool, neighbors: Neighbors | None = None
     ) -> list[Segment]:
-        trozo = text[ini:fin]
-        lista = self._tokenize(trozo)
-        if usar_modelo and vecinas is None:
-            vecinas = _vecinas(lista, ini)
-        segmentos: list[Segment] = []
+        chunk = text[start:end]
+        tokens_list = self._tokenize(chunk)
+        if use_model and neighbors is None:
+            neighbors = _neighbors(tokens_list, start)
+        segments: list[Segment] = []
         pos = 0
-        contador_previo = ""
-        for k, tok in enumerate(lista):
-            if tok.inicio > pos:
-                segmentos.append(Segment(trozo[pos:tok.inicio]))
-                contador_previo = ""
-            pos = tok.inicio + len(tok.texto)
-            hecho = _contador(tok, trozo, segmentos)
-            if hecho == "reanalizar":
-                return segmentos + self._analizar(text, ini + pos, fin, usar_modelo, vecinas)
-            if hecho:
-                contador_previo = hecho
+        previous_counter = ""
+        for index, token in enumerate(tokens_list):
+            if token.start > pos:
+                segments.append(Segment(chunk[pos:token.start]))
+                previous_counter = ""
+            pos = token.start + len(token.text)
+            handled = _counter(token, chunk, segments)
+            if handled == "reanalyze":
+                return segments + self._analyze(text, start + pos, end, use_model, neighbors)
+            if handled:
+                previous_counter = handled
                 continue
-            if contador_previo and _es_sufijo(tok.texto, contador_previo):
-                segmentos.append(Segment(tok.texto, SUFIJOS_CONTADOR[tok.texto]))
-                contador_previo = ""
+            if previous_counter and _is_suffix(token.text, previous_counter):
+                segments.append(Segment(token.text, COUNTER_SUFFIXES[token.text]))
+                previous_counter = ""
                 continue
-            contador_previo = ""
-            siguiente = lista[k + 1].texto if k + 1 < len(lista) else ""
-            lectura = _preferida(tok.texto, siguiente) or tok.lectura
-            if lectura and tiene_kanji(tok.texto):
-                partes = split_okurigana(tok.texto, lectura)
-                if usar_modelo and vecinas is not None:
-                    partes = self._con_modelo(tok, partes, text, ini + tok.inicio, vecinas)
-                segmentos += [Segment(t, r) for t, r in partes]
+            previous_counter = ""
+            following = tokens_list[index + 1].text if index + 1 < len(tokens_list) else ""
+            reading = _preferred(token.text, following) or token.reading
+            if reading and has_kanji(token.text):
+                parts = split_okurigana(token.text, reading)
+                if use_model and neighbors is not None:
+                    parts = self._with_model(token, parts, text, start + token.start, neighbors)
+                segments += [Segment(t, r) for t, r in parts]
             else:
-                segmentos.append(Segment(tok.texto))
-        if pos < len(trozo):
-            segmentos.append(Segment(trozo[pos:]))
-        return segmentos
+                segments.append(Segment(token.text))
+        if pos < len(chunk):
+            segments.append(Segment(chunk[pos:]))
+        return segments
 
-    def _con_modelo(
+    def _with_model(
         self,
-        tok: Token,
-        partes: list[tuple[str, str | None]],
+        token: Token,
+        parts: list[tuple[str, str | None]],
         text: str,
-        inicio: int,
-        vecinas: Vecinas,
+        start: int,
+        neighbors: Neighbors,
     ) -> list[tuple[str, str | None]]:
-        m = self._model_provider.get()
-        if m is None:
-            return partes
-        toks, inicios, finales = vecinas
+        reading_model = self._model_provider.get()
+        if reading_model is None:
+            return parts
+        tokens_list, starts, ends = neighbors
         out: list[tuple[str, str | None]] = []
-        pos = inicio
-        for t, r in partes:
-            if r and not modelo.frenado(tok.tipo, t, LECTURAS_PREFERIDAS):
-                trozo = modelo.canonico(t)
-                if trozo in m.lexico:
-                    r = m.decidir(trozo, r, modelo.contexto_mecab(toks, text, pos, pos + len(t), inicios, finales))
-            out.append((t, r))
-            pos += len(t)
+        pos = start
+        for surface, reading in parts:
+            if reading and not model.is_blocked(token.type, surface, PREFERRED_READINGS):
+                chunk = model.canonical(surface)
+                if chunk in reading_model.lexicon:
+                    reading = reading_model.decide(
+                        chunk, reading, model.mecab_context(tokens_list, text, pos, pos + len(surface), starts, ends)
+                    )
+            out.append((surface, reading))
+            pos += len(surface)
         return out
 
-    def lecturas_candidatas(self, base: str, actual: str = "") -> list[str]:
-        """Lecturas para ofrecer en F2: la actual, la personal, las conocidas y las del léxico del modelo (RF-12)."""
-        m = self._model_provider.get()
-        candidatas = [actual, self._dictionary.obtener(base)]
-        candidatas += LECTURAS_ALTERNATIVAS.get(base, []) + (m.lecturas(base) if m else [])
-        vistos: set[str] = set()
+    def candidate_readings(self, base: str, current: str = "") -> list[str]:
+        """Readings to offer in F2: current, personal, known, and model lexicon."""
+        reading_model = self._model_provider.get()
+        candidates = [current, self._dictionary.get(base)]
+        candidates += ALTERNATIVE_READINGS.get(base, []) + (reading_model.readings(base) if reading_model else [])
+        seen: set[str] = set()
         out: list[str] = []
-        for x in candidatas:
-            if x and x not in vistos:
-                vistos.add(x)
-                out.append(x)
+        for candidate in candidates:
+            if candidate and candidate not in seen:
+                seen.add(candidate)
+                out.append(candidate)
         return out
 
 
 _default_dictionary = PersonalDictionaryService()
-_default_analyzer = ReadingAnalyzer(modelo._default_provider, _default_dictionary)
+_default_analyzer = ReadingAnalyzer(model._default_provider, _default_dictionary)
 
 
-def analizador() -> ReadingAnalyzer:
-    """El analizador de la app (el que usan las funciones de este módulo)."""
+def analyzer() -> ReadingAnalyzer:
+    """Return the app analyzer (used by this module's functions)."""
     return _default_analyzer
 
 
-def diccionario_personal() -> PersonalDictionaryService:
-    """El diccionario personal activo de la app. En los tests se cambia con
-    monkeypatch.setattr(readings._default_analyzer, "_dictionary", PersonalDictionaryService({...}))."""
+def personal_dictionary() -> PersonalDictionaryService:
+    """Return the app's active personal dictionary."""
     return _default_analyzer.dictionary
 
 
 def tokens(text: str) -> list[Token]:
-    """Analiza text con MeCab (fugashi + unidic-lite)."""
+    """Analyze ``text`` with MeCab (fugashi + unidic-lite)."""
     return _default_analyzer.tokens(text)
 
 
-def lectura_contador(numero: str, contador: str, antes: str, despues: str) -> tuple[str, bool]:
-    """Lectura de un contador detrás de un número en cifras.
-
-    Devuelve (lectura, sobre_el_numero): si sobre_el_numero es True, la lectura
-    es de número + contador juntos (2日 -> ふつか); si no, solo del contador
-    (12日 -> にち; la cifra se lee sola). antes/después: texto que rodea a número + contador.
-    """
-    if contador == "分":  # depende de la última cifra, no de lo que va delante
-        if _FRACCION.match(despues):
+def counter_reading(number: str, counter: str, before: str, after: str) -> tuple[str, bool]:
+    """Return the reading of a counter after a number in digits."""
+    if counter == "分":
+        if _FRACTION.match(after):
             return "ぶん", False
-        cifra = unicodedata.normalize("NFKC", numero)[-1]
-        return ("ぷん" if cifra in _CIFRAS_PUN else "ふん"), False
-    general = (CONTADORES[contador], False)
-    if antes[-1:] in (".", "．", ",", "，") or despues.startswith(SIN_LECTURA_NUMERO.get(contador, ())):
-        return general  # 3.5日, 1,000人, 1人前, 20歳代
-    n = int(unicodedata.normalize("NFKC", numero))
-    if contador == "日" and n == 1:
-        # Fecha (10月1日, 毎月1日) o duración (1日中, 1日に3回, 1日目).
-        return ("ついたち" if antes.endswith("月") else "いちにち"), True
-    especial = LECTURAS_NUMERO.get(contador, {}).get(n)
-    return (especial, True) if especial else general
+        digit = unicodedata.normalize("NFKC", number)[-1]
+        return ("ぷん" if digit in _PUN_DIGITS else "ふん"), False
+    general = (COUNTERS[counter], False)
+    if before[-1:] in (".", "．", ",", "，") or after.startswith(NO_NUMBER_READING.get(counter, ())):
+        return general
+    value = int(unicodedata.normalize("NFKC", number))
+    if counter == "日" and value == 1:
+        return ("ついたち" if before.endswith("月") else "いちにち"), True
+    special = NUMBER_READINGS.get(counter, {}).get(value)
+    return (special, True) if special else general
 
 
-def add_furigana(text: str, usar_modelo: bool = True) -> list[Segment]:
-    """Analiza text y devuelve segmentos con la lectura sobre los kanjis.
-
-    Orden (RF-09): diccionario personal > contadores > tabla de preferencias > modelo > UniDic.
-    """
-    return _default_analyzer.add_furigana(text, usar_modelo=usar_modelo)
+def add_furigana(text: str, use_model: bool = True) -> list[Segment]:
+    """Analyze ``text`` and return segments with readings over kanji."""
+    return _default_analyzer.add_furigana(text, use_model=use_model)
 
 
-def _partir_por_diccionario(text: str) -> list[tuple[int, int, str | None]]:
-    """Trozos (inicio, fin, lectura): los del diccionario personal llevan su lectura."""
-    return diccionario_personal().partir(text)
+def _split_by_dictionary(text: str) -> list[tuple[int, int, str | None]]:
+    """Return ``(start, end, reading)`` chunks; personal-dictionary chunks carry their reading."""
+    return personal_dictionary().split(text)
 
 
-def _vecinas(lista: list[Token], ini: int) -> Vecinas:
-    """(tokens con su posición en el texto entero, inicios, finales): el contexto de MeCab para el modelo."""
-    toks = lista if ini == 0 else [replace(tk, inicio=tk.inicio + ini) for tk in lista]
-    return toks, [tk.inicio for tk in toks], [tk.inicio + len(tk.texto) for tk in toks]
+def _neighbors(tokens_list: list[Token], start: int) -> Neighbors:
+    """Return tokens positioned in the full text plus their starts and ends, for the model."""
+    positioned = tokens_list if start == 0 else [replace(token, start=token.start + start) for token in tokens_list]
+    return positioned, [token.start for token in positioned], [token.start + len(token.text) for token in positioned]
 
 
-def _es_sufijo(texto: str, contador: str) -> bool:
-    """texto es un sufijo de contador que puede ir detrás de contador (中 solo tras 日 y 年)."""
-    return texto in SUFIJOS_CONTADOR and contador in SUFIJO_SOLO_TRAS.get(texto, (contador,))
+def _is_suffix(text: str, counter: str) -> bool:
+    """Return whether ``text`` is a counter suffix that may follow ``counter`` (中 only after 日 and 年)."""
+    return text in COUNTER_SUFFIXES and counter in SUFFIX_ONLY_AFTER.get(text, (counter,))
 
 
-def _contador(tok: Token, trozo: str, segmentos: list[Segment]) -> str:
-    """Si tok es un contador detrás de cifras, añade sus segmentos y devuelve el
-    contador ("reanalizar" si venía pegado a un sufijo y hay que analizar de nuevo
-    lo que sigue); si no, devuelve "".
-
-    Las cifras pueden venir en el mismo token (１日) o en los anteriores (12 + 日,
-    1 + 2日): se miran en el texto, no en cómo lo haya cortado MeCab.
-    """
-    m = _CON_CONTADOR.fullmatch(tok.texto)
-    if not m:
+def _counter(token: Token, chunk: str, segments: list[Segment]) -> str:
+    """If ``token`` is a counter after digits, append its segments and return the counter."""
+    match = _WITH_COUNTER.fullmatch(token.text)
+    if not match:
         return ""
-    cifras_en_token, contador, sufijo = m.group(1), m.group(2), m.group(3) or ""
-    if sufijo and not _es_sufijo(sufijo, contador):
-        return ""  # 4月中: lo decide MeCab
-    m_cifras = _CIFRAS_AL_FINAL.search(trozo, 0, tok.inicio)
-    cifras_previas = m_cifras.group() if m_cifras else ""
-    numero = cifras_previas + cifras_en_token
-    if not numero:
+    digits_in_token, counter, suffix = match.group(1), match.group(2), match.group(3) or ""
+    if suffix and not _is_suffix(suffix, counter):
         return ""
-    inicio_numero = tok.inicio - len(cifras_previas)
-    despues = sufijo + trozo[tok.inicio + len(tok.texto):]
-    lectura, sobre_el_numero = lectura_contador(numero, contador, trozo[:inicio_numero], despues)
-    hecho = "reanalizar" if sufijo else contador
-    if sobre_el_numero:
-        # Las cifras previas ya están al final de los segmentos (sin furigana): se recogen.
-        recortados = _sin_final(segmentos, cifras_previas)
-        if recortados is not None:
-            segmentos[:] = [*recortados, Segment(cifras_previas + cifras_en_token + contador, lectura)]
-            if sufijo:
-                segmentos.append(Segment(sufijo, SUFIJOS_CONTADOR[sufijo]))
-            return hecho
-        lectura = CONTADORES[contador]  # cifras dentro de otra palabra (第１…): solo el contador
-    if cifras_en_token:
-        segmentos.append(Segment(cifras_en_token))
-    segmentos.append(Segment(contador, lectura))
-    if sufijo:
-        segmentos.append(Segment(sufijo, SUFIJOS_CONTADOR[sufijo]))
-    return hecho
+    digits_match = _TRAILING_DIGITS.search(chunk, 0, token.start)
+    previous_digits = digits_match.group() if digits_match else ""
+    number = previous_digits + digits_in_token
+    if not number:
+        return ""
+    number_start = token.start - len(previous_digits)
+    after = suffix + chunk[token.start + len(token.text):]
+    reading, over_number = counter_reading(number, counter, chunk[:number_start], after)
+    result = "reanalyze" if suffix else counter
+    if over_number:
+        trimmed = _without_tail(segments, previous_digits)
+        if trimmed is not None:
+            segments[:] = [*trimmed, Segment(previous_digits + digits_in_token + counter, reading)]
+            if suffix:
+                segments.append(Segment(suffix, COUNTER_SUFFIXES[suffix]))
+            return result
+        reading = COUNTERS[counter]
+    if digits_in_token:
+        segments.append(Segment(digits_in_token))
+    segments.append(Segment(counter, reading))
+    if suffix:
+        segments.append(Segment(suffix, COUNTER_SUFFIXES[suffix]))
+    return result
 
 
-def _sin_final(segmentos: list[Segment], texto: str) -> list[Segment] | None:
-    """Los segmentos sin texto al final (puede estar repartido entre varios sin
-    furigana), o None si el final no es ese texto."""
-    out = list(segmentos)
-    while texto:
+def _without_tail(segments: list[Segment], text: str) -> list[Segment] | None:
+    """Return segments with ``text`` removed from the end, or None if it does not end that way."""
+    out = list(segments)
+    while text:
         if not out or out[-1].ruby:
             return None
-        ultimo = out.pop().text
-        comun = min(len(texto), len(ultimo))
-        if not comun or ultimo[len(ultimo) - comun:] != texto[len(texto) - comun:]:
+        last = out.pop().text
+        common = min(len(text), len(last))
+        if not common or last[len(last) - common:] != text[len(text) - common:]:
             return None
-        if comun < len(ultimo):
-            out.append(Segment(ultimo[:-comun]))
-        texto = texto[:-comun]
+        if common < len(last):
+            out.append(Segment(last[:-common]))
+        text = text[:-common]
     return out
 
 
-def _preferida(palabra: str, siguiente: str) -> str | None:
-    if siguiente.startswith(SIN_PREFERENCIA.get(palabra, ())):
+def _preferred(word: str, following: str) -> str | None:
+    if following.startswith(NO_PREFERENCE.get(word, ())):
         return None
-    return LECTURAS_PREFERIDAS.get(palabra)
+    return PREFERRED_READINGS.get(word)
 
 
-def lecturas_candidatas(base: str, actual: str = "") -> list[str]:
-    """Lecturas para ofrecer en F2: la actual, la personal, las conocidas y las del léxico del modelo (RF-12)."""
-    return _default_analyzer.lecturas_candidatas(base, actual)
+def candidate_readings(base: str, current: str = "") -> list[str]:
+    """Readings to offer in F2: current, personal, known, and model lexicon."""
+    return _default_analyzer.candidate_readings(base, current)
 
 
-def _unir(segmentos: list[Segment]) -> list[Segment]:
-    """Junta segmentos contiguos sin furigana (HTML más limpio)."""
+def _join(segments: list[Segment]) -> list[Segment]:
+    """Join adjacent segments without furigana (cleaner HTML)."""
     out: list[Segment] = []
-    for s in segmentos:
-        if out and s.ruby is None and out[-1].ruby is None:
-            out[-1] = Segment(out[-1].text + s.text)
+    for segment in segments:
+        if out and segment.ruby is None and out[-1].ruby is None:
+            out[-1] = Segment(out[-1].text + segment.text)
         else:
-            out.append(s)
+            out.append(segment)
     return out

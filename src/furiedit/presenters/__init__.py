@@ -1,35 +1,23 @@
-"""Presentadores de la interfaz (MVP, ADR-20): deciden qué hacer; no importan Qt (RNF-03).
+"""UI presenters: they decide what to do and do not import Qt."""
 
-Cada presentador habla con su vista y con el editor por `Protocol` (`puertos.py`), de modo que se prueban con
-una vista y un editor falsos, sin `QWebEngineView`:
-
-- `MainPresenter`: avisos del editor, título y recuento, vista y página, furigana y diccionario personal.
-- `StylePresenter`: formato, estilos, resaltados, colores, tamaño del furigana y numeración de páginas.
-- `AnalysisPresenter`: análisis gramatical y esquema de navegación.
-- `FilePresenter` (F3.3): Nuevo, Abrir, Abrir reciente, Guardar, Importar, Exportar, cambios sin guardar y
-  autorrecuperación, con los servicios de `services/` (recientes y copias).
-
-El estado que comparten (ruta, cambios sin guardar, datos del documento…) está en `EstadoDocumento`.
-"""
-
-from .analisis import LIMITE_PANELES, AnalysisPresenter
-from .archivo import FilePresenter, filtro, filtro_texto
-from .estado import EstadoDocumento
-from .estilo import EstadoFormato, StylePresenter
-from .principal import LIMITE_ESPERA, ZOOM_MAX, ZOOM_MIN, ZOOM_PASO, MainPresenter
+from .analysis import PANEL_LIMIT, AnalysisPresenter
+from .file import FilePresenter, document_filter, text_filter
+from .main import WAIT_LIMIT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, MainPresenter
+from .state import DocumentState
+from .style import FormatState, StylePresenter
 
 __all__ = [
-    "LIMITE_ESPERA",
-    "LIMITE_PANELES",
+    "PANEL_LIMIT",
+    "WAIT_LIMIT",
     "ZOOM_MAX",
     "ZOOM_MIN",
-    "ZOOM_PASO",
+    "ZOOM_STEP",
     "AnalysisPresenter",
-    "EstadoDocumento",
-    "EstadoFormato",
+    "DocumentState",
     "FilePresenter",
+    "FormatState",
     "MainPresenter",
     "StylePresenter",
-    "filtro",
-    "filtro_texto",
+    "document_filter",
+    "text_filter",
 ]
