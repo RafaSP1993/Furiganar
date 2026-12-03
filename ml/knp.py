@@ -1,174 +1,139 @@
-"""Lector del formato KNP de KWDLC y del corpus anotado de Wikipedia (fase 6i, tarea 6; RF-11, ADR-15).
+"""Reader for KWDLC's KNP format and the annotated Wikipedia corpus."""
 
-Solo biblioteca estándar (sin rhoknp ni otra dependencia); la app no cambia. Lee los corpus
-directamente de los zips que prepara el usuario en ml/datos/ (no se versionan):
-
-    kwdlc.zip       id/, knp/ y org/ de ku-nlp/KWDLC
-    wikipedia.zip   id/, knp/ y org/ de ku-nlp/WikipediaAnnotatedCorpus
-
-(Compress-Archive de Windows escribe los nombres con «\\»: se aceptan las dos barras.)
-
-Formato KNP: una frase por bloque, que empieza con «# S-ID:…» y acaba en «EOS». Las líneas que
-empiezan por «*» (bunsetsu) y «+» (etiquetas) se saltan; cada línea de morfema es
-
-    forma lectura lema categoría id subcategoría id conjugación id forma id rasgos…
-
-con la lectura de JUMAN en hiragana (en Wikipedia, a veces dos lecturas válidas: にっぽん/にほん). La
-frase es la unión de las formas.
-
-Trozos de kanji: los mismos que en ml/candidatas.py (trozos_tanaka sobre cada morfema: núcleo sin kana
-al principio ni al final y tramos de kanji alineados con la lectura) y con los números en kanji
-(ADR-14). Un morfema de tipo 数詞 (３, 二十) no es un trozo: su lectura en kana no sigue la convención
-del léxico (en Aozora, la cifra); si va justo delante de otro morfema con kanji (un contador: ３ + 回),
-se apunta como «número» para que candidatas.construir lo una o no, como en Aozora.
-
-Partición oficial por documento (ADR-15):
-- KWDLC: id/split_for_pas/train.id → train, id/split_for_pas/dev.id → dev (los dos juntos son
-  id/train.id) e id/test.id → test.
-- Wikipedia: id/train.id, id/dev.id e id/test.id (id/inappropriate.id no está en el corpus).
-"""
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TypeAlias
 
-from ml.candidatas import ES_KANJI, Tramo, Trozo, a_hiragana, canonico, trozos_tanaka
+from ml.candidates import ES_KANJI, Chunk, Span, canonico, tanaka_chunks, to_hiragana
 
 ML = Path(__file__).resolve().parent
 
-DATOS = ML / "datos"
-ZIPS = {"kwdlc": DATOS / "kwdlc.zip", "wikipedia": DATOS / "wikipedia.zip"}
-PARTES = {
+DATA = ML / "datos"
+ZIPS = {"kwdlc": DATA / "kwdlc.zip", "wikipedia": DATA / "wikipedia.zip"}
+SPLITS = {
     "kwdlc": {"train": "id/split_for_pas/train.id", "dev": "id/split_for_pas/dev.id", "test": "id/test.id"},
     "wikipedia": {"train": "id/train.id", "dev": "id/dev.id", "test": "id/test.id"},
 }
-_NUMERICOS = set("0123456789０１２３４５６７８９〇一二三四五六七八九十百千万億兆.．,，")
-Morfema: TypeAlias = tuple[str, str, str, str]  # (forma, lectura, categoría, subcategoría); solo anotación (T7b)
+_NUMERIC = set("0123456789０１２３４５６７８９〇一二三四五六七八九十百千万億兆.．,，")
+Morpheme: TypeAlias = tuple[str, str, str, str]
 
 
-def morfemas(linea: str) -> Morfema | None:
-    """(forma, lectura, categoría, subcategoría) de una línea de morfema; None si no lo es."""
-    if not linea or linea[0] in "#*+" or linea.startswith("EOS"):
+def morphemes(line: str) -> Morpheme | None:
+    """Return ``(form, reading, category, subcategory)`` for a morpheme line, or None if it is not one."""
+    if not line or line[0] in "#*+" or line.startswith("EOS"):
         return None
-    # Un espacio de medio ancho se escribe «\ » (en la forma, la lectura y el lema).
-    partes = [x.replace("\0", " ") for x in linea.replace("\\ ", "\0").split(" ")]
-    if len(partes) < 6:
+    parts = [part.replace("\0", " ") for part in line.replace("\\ ", "\0").split(" ")]
+    if len(parts) < 6:
         return None
-    return partes[0], partes[1], partes[3], partes[5]
+    return parts[0], parts[1], parts[3], parts[5]
 
 
-def frases(texto: str) -> Iterator[tuple[str, list[Morfema]]]:
-    """(sid, [morfemas]) de cada frase de un archivo .knp."""
-    ms: list[Morfema]
-    sid, ms = None, []
-    for linea in texto.splitlines():
-        if linea.startswith("# S-ID:"):
-            sid, ms = linea[7:].split(" ")[0], []
-        elif linea.startswith("EOS"):
+def sentences(text: str) -> Iterator[tuple[str, list[Morpheme]]]:
+    """Yield ``(sid, [morphemes])`` for each sentence of a .knp file."""
+    current: list[Morpheme]
+    sid, current = None, []
+    for line in text.splitlines():
+        if line.startswith("# S-ID:"):
+            sid, current = line[7:].split(" ")[0], []
+        elif line.startswith("EOS"):
             if sid is not None:
-                yield sid, ms
-            sid, ms = None, []
+                yield sid, current
+            sid, current = None, []
         else:
-            m = morfemas(linea)
-            if m:
-                ms.append(m)
+            morpheme = morphemes(line)
+            if morpheme:
+                current.append(morpheme)
 
 
-def es_numero(forma: str, sub: str) -> bool:
-    """Un número (cifras o kanji numéricos) que JUMAN marca como 数詞; 何, 数, 幾 no lo son aquí."""
-    return sub == "数詞" and all(c in _NUMERICOS for c in forma)
+def is_number(form: str, subcategory: str) -> bool:
+    """Return whether this is a number (digits or kanji numerals) JUMAN marks as 数詞; 何, 数, 幾 are not."""
+    return subcategory == "数詞" and all(char in _NUMERIC for char in form)
 
 
-def alinear(forma: str, lectura: str, frase: str, i: int, j: int) -> list[Tramo] | None:
-    """Trozos de kanji de un morfema con su lectura (trozos_tanaka); None si no se pueden alinear.
-
-    Los anotadores de Wikipedia dejan a veces dos lecturas válidas (日本 にっぽん/にほん, 他 た/ほか): se
-    alinea cada una y el trozo lleva las dos, separadas por «/» (como 《a|b》 en los textos de control).
-    """
-    lecturas = [a_hiragana(x) for x in lectura.split("/") if x]
-    alineadas = [trozos_tanaka(forma, x, frase, i, j) for x in lecturas]
-    if not alineadas or any(a is None for a in alineadas):
+def align(form: str, reading: str, sentence: str, start: int, end: int) -> list[Span] | None:
+    """Return the kanji chunks of a morpheme with their readings (``tanaka_chunks``); None if unalignable."""
+    readings = [to_hiragana(item) for item in reading.split("/") if item]
+    aligned = [tanaka_chunks(form, item, sentence, start, end) for item in readings]
+    if not aligned or any(item is None for item in aligned):
         return None
-    if any([t[:3] for t in a] != [t[:3] for t in alineadas[0]]  # type: ignore[union-attr]  # ninguna es None (arriba)
-           for a in alineadas):
+    if any([chunk[:3] for chunk in item] != [chunk[:3] for chunk in aligned[0]]  # type: ignore[union-attr]
+           for item in aligned):
         return None
     out = []
-    for k, (x, y, c, _) in enumerate(alineadas[0]):  # type: ignore[arg-type]  # ídem
-        lecs = list(dict.fromkeys(a[k][3] for a in alineadas))  # type: ignore[index]  # ídem
-        out.append((x, y, c, "/".join(lecs)))
+    for index, (chunk_start, chunk_end, category, _reading) in enumerate(aligned[0]):  # type: ignore[arg-type]
+        readings_here = list(dict.fromkeys(item[index][3] for item in aligned))  # type: ignore[index]
+        out.append((chunk_start, chunk_end, category, "/".join(readings_here)))
     return out
 
 
-def trozos(ms: list[Morfema]) -> tuple[str, list[Trozo], int]:
-    """(frase, [(inicio, fin, trozo canónico, lectura, número)]) como los lectores de candidatas.py.
-
-    Devuelve también cuántos morfemas con kanji no se pudieron alinear (forma y lectura no encajan).
-    """
-    frase = "".join(f for f, _, _, _ in ms)
-    out, pos, numero, sin_alinear = [], 0, None, 0  # numero: (inicio, fin, forma) del 数詞 de justo antes
-    for forma, lectura, cat, sub in ms:
-        i, j = pos, pos + len(forma)
-        pos = j
-        if es_numero(forma, sub):
-            numero = (i, j, forma)
+def chunks(morphemes_: list[Morpheme]) -> tuple[str, list[Chunk], int]:
+    """Return ``(sentence, [(start, end, canonical chunk, reading, number)])`` like the candidates readers."""
+    sentence = "".join(form for form, _, _, _ in morphemes_)
+    out, position, number, unaligned = [], 0, None, 0
+    for form, reading, _category, subcategory in morphemes_:
+        start, end = position, position + len(form)
+        position = end
+        if is_number(form, subcategory):
+            number = (start, end, form)
             continue
-        if ES_KANJI.search(forma):
-            t = alinear(forma, lectura, frase, i, j)
-            if t is None:
-                sin_alinear += 1
+        if ES_KANJI.search(form):
+            aligned = align(form, reading, sentence, start, end)
+            if aligned is None:
+                unaligned += 1
             else:
-                for x, y, c, lec in t:
-                    num = canonico(numero[2]) if numero and numero[1] == i and x == i else ""
-                    out.append((x, y, canonico(c), lec, num))
-        numero = None
-    return frase, out, sin_alinear
+                for chunk_start, chunk_end, chunk, chunk_reading in aligned:
+                    numeric = canonico(number[2]) if number and number[1] == start and chunk_start == start else ""
+                    out.append((chunk_start, chunk_end, canonico(chunk), chunk_reading, numeric))
+        number = None
+    return sentence, out, unaligned
 
 
-def _nombre(n: str) -> str:
-    return n.replace("\\", "/")
+def _name(name: str) -> str:
+    return name.replace("\\", "/")
 
 
-def particion(corpus: str, ruta: Path | None = None) -> dict[str, str]:
-    """{documento: parte} con la partición oficial del corpus."""
-    ruta = ruta or ZIPS[corpus]
+def partition(corpus: str, path: Path | None = None) -> dict[str, str]:
+    """Return ``{document: split}`` using the corpus's official partition."""
+    path = path or ZIPS[corpus]
     out = {}
-    with zipfile.ZipFile(ruta) as z:
-        nombres = {_nombre(n): n for n in z.namelist()}
-        for parte, archivo in PARTES[corpus].items():
-            for doc in z.read(nombres[archivo]).decode("utf-8").split():
-                out[doc] = parte
+    with zipfile.ZipFile(path) as archive:
+        names = {_name(name): name for name in archive.namelist()}
+        for split, filename in SPLITS[corpus].items():
+            for document in archive.read(names[filename]).decode("utf-8").split():
+                out[document] = split
     return out
 
 
-def leer(corpus: str, ruta: Path | None = None, partes: tuple[str, ...] = ("train", "dev", "test")
-         ) -> Iterator[tuple[str, str, str, str, list[Trozo], int]]:
-    """(parte, documento, sid, frase, trozos, morfemas sin alinear) de cada frase del corpus."""
-    ruta = ruta or ZIPS[corpus]
-    docs = particion(corpus, ruta)
-    with zipfile.ZipFile(ruta) as z:
-        for n in sorted(z.namelist(), key=_nombre):
-            nombre = _nombre(n)
-            if not (nombre.startswith("knp/") and nombre.endswith(".knp")):
+def read(corpus: str, path: Path | None = None, splits: tuple[str, ...] = ("train", "dev", "test")
+         ) -> Iterator[tuple[str, str, str, str, list[Chunk], int]]:
+    """Yield ``(split, document, sid, sentence, chunks, unaligned morphemes)`` for each corpus sentence."""
+    path = path or ZIPS[corpus]
+    documents = partition(corpus, path)
+    with zipfile.ZipFile(path) as archive:
+        for name in sorted(archive.namelist(), key=_name):
+            normalized = _name(name)
+            if not (normalized.startswith("knp/") and normalized.endswith(".knp")):
                 continue
-            doc = Path(nombre).stem
-            parte = docs.get(doc)
-            if parte not in partes:
+            document = Path(normalized).stem
+            split = documents.get(document)
+            if split not in splits:
                 continue
-            for sid, ms in frases(z.read(n).decode("utf-8")):
-                frase, ts, mal = trozos(ms)
-                yield parte, doc, sid, frase, ts, mal
+            for sid, morphemes_ in sentences(archive.read(name).decode("utf-8")):
+                sentence, chunk_list, bad = chunks(morphemes_)
+                yield split, document, sid, sentence, chunk_list, bad
 
 
-def leer_org(corpus: str, ruta: Path | None = None) -> Iterator[tuple[str | None, str, str]]:
-    """(parte, documento, frase) del texto original (org/: en Wikipedia, con lo que había entre paréntesis)."""
-    ruta = ruta or ZIPS[corpus]
-    docs = particion(corpus, ruta)
-    with zipfile.ZipFile(ruta) as z:
-        for n in sorted(z.namelist(), key=_nombre):
-            nombre = _nombre(n)
-            if not (nombre.startswith("org/") and nombre.endswith(".org")):
+def read_org(corpus: str, path: Path | None = None) -> Iterator[tuple[str | None, str, str]]:
+    """Yield ``(split, document, sentence)`` from the original text (org/: in Wikipedia, including parentheses)."""
+    path = path or ZIPS[corpus]
+    documents = partition(corpus, path)
+    with zipfile.ZipFile(path) as archive:
+        for name in sorted(archive.namelist(), key=_name):
+            normalized = _name(name)
+            if not (normalized.startswith("org/") and normalized.endswith(".org")):
                 continue
-            doc = Path(nombre).stem
-            for linea in z.read(n).decode("utf-8").splitlines():
-                if linea and not linea.startswith("#"):
-                    yield docs.get(doc), doc, linea
+            document = Path(normalized).stem
+            for line in archive.read(name).decode("utf-8").splitlines():
+                if line and not line.startswith("#"):
+                    yield documents.get(document), document, line

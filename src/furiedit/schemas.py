@@ -1,8 +1,4 @@
-"""Esquemas Pydantic v2 para validación y normalización de datos (ADR-18).
-
-Centraliza las estructuras de datos del documento, metadatos de recuperación y
-modelo de lecturas, reemplazando la validación imperativa manual.
-"""
+"""Pydantic v2 schemas for data validation and normalization."""
 
 from __future__ import annotations
 
@@ -13,47 +9,45 @@ from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, field_validator, model_validator
 
-# Límites de estilo y furigana.
-INTERLINEADO_MIN, INTERLINEADO_MAX = 1.8, 4.0
-ESPACIADO_MIN, ESPACIADO_MAX = -0.2, 1.0
+LINE_HEIGHT_MIN, LINE_HEIGHT_MAX = 1.8, 4.0
+SPACING_MIN, SPACING_MAX = -0.2, 1.0
 FURIGANA_MIN, FURIGANA_MAX, FURIGANA_NORMAL = 40, 60, 50
 
-POSICIONES_NUMERO = ("abajo-centro", "abajo-derecha", "abajo-izquierda", "arriba-centro", "arriba-derecha")
-FORMATOS_NUMERO = ("arabe", "ancho", "kanji")
-NUMERO_INICIO_MAX = 9999
-NUMERO_TEXTO_MAX = 10
+NUMBER_POSITIONS = ("abajo-centro", "abajo-derecha", "abajo-izquierda", "arriba-centro", "arriba-derecha")
+NUMBER_FORMATS = ("arabe", "ancho", "kanji")
+NUMBER_START_MAX = 9999
+NUMBER_TEXT_MAX = 10
 
-ALINEACIONES = {
+ALIGNMENTS = {
     "izquierda": "start",
     "centro": "center",
     "derecha": "end",
     "justificado": "justify",
 }
 
-# \Z y no $: $ acepta también un salto de línea al final («a\n» valdría como id o como color).
-ID_VALIDO = re.compile(r"^[A-Za-z0-9_-]{1,32}\Z")
-COLOR_VALIDO = re.compile(r"^#[0-9A-Fa-f]{3,8}\Z")
-_FUENTE_PROHIBIDA = re.compile(r'["\'\\{};<>]')
+VALID_ID = re.compile(r"^[A-Za-z0-9_-]{1,32}\Z")
+VALID_COLOR = re.compile(r"^#[0-9A-Fa-f]{3,8}\Z")
+_FORBIDDEN_FONT = re.compile(r'["\'\\{};<>]')
 
-PosicionNumero = Literal["abajo-centro", "abajo-derecha", "abajo-izquierda", "arriba-centro", "arriba-derecha"]
-FormatoNumero = Literal["arabe", "ancho", "kanji"]
-Alineacion = Literal["izquierda", "centro", "derecha", "justificado"]
+NumberPosition = Literal["abajo-centro", "abajo-derecha", "abajo-izquierda", "arriba-centro", "arriba-derecha"]
+NumberFormat = Literal["arabe", "ancho", "kanji"]
+Alignment = Literal["izquierda", "centro", "derecha", "justificado"]
 
-RESALTADOS_POR_DEFECTO: list[dict[str, Any]] = [
+DEFAULT_HIGHLIGHTS: list[dict[str, Any]] = [
     {"id": "r1", "nombre": "Amarillo", "color": "#ffe9a8"},
     {"id": "r2", "nombre": "Verde", "color": "#cdebc5"},
     {"id": "r3", "nombre": "Azul", "color": "#cfe2f7"},
     {"id": "r4", "nombre": "Rosa", "color": "#f8d4e0"},
 ]
 
-COLORES_POR_DEFECTO: list[dict[str, Any]] = [
+DEFAULT_COLORS: list[dict[str, Any]] = [
     {"id": "c1", "nombre": "Rojo", "claro": "#c62828", "oscuro": "#ff8a80"},
     {"id": "c2", "nombre": "Azul", "claro": "#1565c0", "oscuro": "#82b1ff"},
     {"id": "c3", "nombre": "Verde", "claro": "#2e7d32", "oscuro": "#a5d6a7"},
     {"id": "c4", "nombre": "Gris", "claro": "#6d6d6d", "oscuro": "#b5b5b5"},
 ]
 
-ESTILOS_POR_DEFECTO: list[dict[str, Any]] = [
+DEFAULT_STYLES: list[dict[str, Any]] = [
     {"id": "normal", "nombre": "Normal", "tamano": 15},
     {"id": "titulo1", "nombre": "Título 1", "tamano": 26, "negrita": True, "antes": 1.2, "despues": 0.5},
     {"id": "titulo2", "nombre": "Título 2", "tamano": 20, "negrita": True, "antes": 1.0, "despues": 0.4},
@@ -64,7 +58,7 @@ ESTILOS_POR_DEFECTO: list[dict[str, Any]] = [
     {"id": "nota", "nombre": "Nota", "tamano": 12, "antes": 0.4, "despues": 0.4},
 ]
 
-ESTILO_VACIO: dict[str, Any] = {
+EMPTY_STYLE: dict[str, Any] = {
     "fuente": "",
     "tamano": 0,
     "negrita": False,
@@ -80,7 +74,7 @@ ESTILO_VACIO: dict[str, Any] = {
     "despues": 0,
 }
 
-NUMERACION_POR_DEFECTO: dict[str, Any] = {
+DEFAULT_NUMBERING: dict[str, Any] = {
     "activa": False,
     "posicion": "abajo-centro",
     "formato": "arabe",
@@ -92,37 +86,37 @@ NUMERACION_POR_DEFECTO: dict[str, Any] = {
 }
 
 
-def _numero_no_negativo(valor: Any, maximo: float) -> float:
-    if isinstance(valor, bool):
+def _non_negative_number(value: Any, maximum: float) -> float:
+    if isinstance(value, bool):
         return 0
     try:
-        n = float(valor)
+        number = float(value)
     except (TypeError, ValueError):
         return 0
-    if not math.isfinite(n) or n < 0:
+    if not math.isfinite(number) or number < 0:
         return 0
-    return round(min(n, maximo), 2)
+    return round(min(number, maximum), 2)
 
 
-def _numero_acotado(valor: Any, minimo: float, maximo: float) -> float:
-    if isinstance(valor, bool):
+def _bounded_number(value: Any, minimum: float, maximum: float) -> float:
+    if isinstance(value, bool):
         return 0
     try:
-        n = float(valor)
+        number = float(value)
     except (TypeError, ValueError):
         return 0
-    if not math.isfinite(n):
+    if not math.isfinite(number):
         return 0
-    return round(max(minimo, min(n, maximo)), 2)
+    return round(max(minimum, min(number, maximum)), 2)
 
 
-def _limpiar_texto_nombre(valor: Any, fallback: str) -> str:
-    texto = str(valor if valor is not None else "").strip()
-    return texto or fallback
+def _clean_name_text(value: Any, fallback: str) -> str:
+    text = str(value if value is not None else "").strip()
+    return text or fallback
 
 
-class Resaltado(BaseModel):
-    """Definición de un resaltado con nombre del documento."""
+class Highlight(BaseModel):
+    """Named highlight definition for the document."""
 
     id: str
     nombre: str = ""
@@ -130,28 +124,28 @@ class Resaltado(BaseModel):
 
     @field_validator("id", mode="before")
     @classmethod
-    def _validar_id(cls, v: Any) -> str:
-        ident = str(v if v is not None else "")
-        if not ID_VALIDO.match(ident):
-            raise ValueError(f"ID de resaltado inválido: {ident!r}")
+    def _validate_id(cls, value: Any) -> str:
+        ident = str(value if value is not None else "")
+        if not VALID_ID.match(ident):
+            raise ValueError(f"Invalid highlight ID: {ident!r}")
         return ident
 
     @field_validator("color", mode="before")
     @classmethod
-    def _validar_color(cls, v: Any) -> str:
-        color = str(v if v is not None else "")
-        if not COLOR_VALIDO.match(color):
-            raise ValueError(f"Color de resaltado inválido: {color!r}")
+    def _validate_color(cls, value: Any) -> str:
+        color = str(value if value is not None else "")
+        if not VALID_COLOR.match(color):
+            raise ValueError(f"Invalid highlight color: {color!r}")
         return color
 
     @model_validator(mode="after")
-    def _normalizar_nombre(self) -> Resaltado:
-        self.nombre = _limpiar_texto_nombre(self.nombre, self.id)
+    def _normalize_name(self) -> Highlight:
+        self.nombre = _clean_name_text(self.nombre, self.id)
         return self
 
 
-class ColorTexto(BaseModel):
-    """Definición de un color de texto con variante clara y oscura."""
+class TextColor(BaseModel):
+    """Named text color with light and dark variants."""
 
     id: str
     nombre: str = ""
@@ -160,30 +154,30 @@ class ColorTexto(BaseModel):
 
     @field_validator("id", mode="before")
     @classmethod
-    def _validar_id(cls, v: Any) -> str:
-        ident = str(v if v is not None else "")
-        if not ID_VALIDO.match(ident):
-            raise ValueError(f"ID de color inválido: {ident!r}")
+    def _validate_id(cls, value: Any) -> str:
+        ident = str(value if value is not None else "")
+        if not VALID_ID.match(ident):
+            raise ValueError(f"Invalid color ID: {ident!r}")
         return ident
 
     @field_validator("claro", mode="before")
     @classmethod
-    def _validar_claro(cls, v: Any) -> str:
-        color = str(v if v is not None else "")
-        if not COLOR_VALIDO.match(color):
-            raise ValueError(f"Color claro inválido: {color!r}")
+    def _validate_light(cls, value: Any) -> str:
+        color = str(value if value is not None else "")
+        if not VALID_COLOR.match(color):
+            raise ValueError(f"Invalid light color: {color!r}")
         return color
 
     @model_validator(mode="after")
-    def _normalizar_campos(self) -> ColorTexto:
-        self.nombre = _limpiar_texto_nombre(self.nombre, self.id)
-        if not COLOR_VALIDO.match(self.oscuro):
+    def _normalize_fields(self) -> TextColor:
+        self.nombre = _clean_name_text(self.nombre, self.id)
+        if not VALID_COLOR.match(self.oscuro):
             self.oscuro = self.claro
         return self
 
 
-class EstiloParrafo(BaseModel):
-    """Estilo de párrafo del documento."""
+class ParagraphStyle(BaseModel):
+    """Document paragraph style."""
 
     id: str
     nombre: str = ""
@@ -193,7 +187,7 @@ class EstiloParrafo(BaseModel):
     subrayado: bool = False
     bouten: bool = False
     color: str = ""
-    alineacion: Alineacion = "izquierda"
+    alineacion: Alignment = "izquierda"
     sangria: float = 0
     primera: float = 0
     interlineado: float = 0
@@ -203,77 +197,76 @@ class EstiloParrafo(BaseModel):
 
     @field_validator("id", mode="before")
     @classmethod
-    def _validar_id(cls, v: Any) -> str:
-        ident = str(v if v is not None else "")
-        if not ID_VALIDO.match(ident):
-            raise ValueError(f"ID de estilo inválido: {ident!r}")
+    def _validate_id(cls, value: Any) -> str:
+        ident = str(value if value is not None else "")
+        if not VALID_ID.match(ident):
+            raise ValueError(f"Invalid style ID: {ident!r}")
         return ident
 
     @field_validator("nombre", mode="before")
     @classmethod
-    def _coercer_nombre(cls, v: Any) -> str:
-        return str(v if v is not None else "").strip()
+    def _coerce_name(cls, value: Any) -> str:
+        return str(value if value is not None else "").strip()
 
     @field_validator("fuente", mode="before")
     @classmethod
-    def _limpiar_fuente(cls, v: Any) -> str:
-        limpia = _FUENTE_PROHIBIDA.sub("", str(v if v is not None else ""))
-        # El último strip(): al cortar en 64 puede quedar un espacio al final y normalizar dejaría de ser idempotente.
-        return re.sub(r"\s+", " ", limpia).strip()[:64].strip()
+    def _clean_font(cls, value: Any) -> str:
+        cleaned = _FORBIDDEN_FONT.sub("", str(value if value is not None else ""))
+        return re.sub(r"\s+", " ", cleaned).strip()[:64].strip()
 
     @field_validator("negrita", "subrayado", "bouten", mode="before")
     @classmethod
-    def _coercer_bool(cls, v: Any) -> bool:
-        return bool(v)
+    def _coerce_bool(cls, value: Any) -> bool:
+        return bool(value)
 
     @field_validator("tamano", mode="before")
     @classmethod
-    def _validar_tamano(cls, v: Any) -> float:
-        return _numero_no_negativo(v, 200)
+    def _validate_size(cls, value: Any) -> float:
+        return _non_negative_number(value, 200)
 
     @field_validator("sangria", "primera", "antes", "despues", mode="before")
     @classmethod
-    def _validar_medida(cls, v: Any) -> float:
-        return _numero_no_negativo(v, 20)
+    def _validate_measure(cls, value: Any) -> float:
+        return _non_negative_number(value, 20)
 
     @field_validator("interlineado", mode="before")
     @classmethod
-    def _validar_interlineado(cls, v: Any) -> float:
-        val = _numero_no_negativo(v, INTERLINEADO_MAX)
-        return max(val, INTERLINEADO_MIN) if val else 0
+    def _validate_line_height(cls, value: Any) -> float:
+        result = _non_negative_number(value, LINE_HEIGHT_MAX)
+        return max(result, LINE_HEIGHT_MIN) if result else 0
 
     @field_validator("espaciado", mode="before")
     @classmethod
-    def _validar_espaciado(cls, v: Any) -> float:
-        return _numero_acotado(v, ESPACIADO_MIN, ESPACIADO_MAX)
+    def _validate_spacing(cls, value: Any) -> float:
+        return _bounded_number(value, SPACING_MIN, SPACING_MAX)
 
     @field_validator("color", mode="before")
     @classmethod
-    def _validar_color(cls, v: Any) -> str:
-        color = str(v if v is not None else "")
-        return color if COLOR_VALIDO.match(color) else ""
+    def _validate_color(cls, value: Any) -> str:
+        color = str(value if value is not None else "")
+        return color if VALID_COLOR.match(color) else ""
 
     @field_validator("alineacion", mode="before")
     @classmethod
-    def _validar_alineacion(cls, v: Any) -> Alineacion:
-        alin = str(v if v is not None else "")
-        if alin in ALINEACIONES:
-            return alin  # type: ignore[return-value]
+    def _validate_alignment(cls, value: Any) -> Alignment:
+        alignment = str(value if value is not None else "")
+        if alignment in ALIGNMENTS:
+            return alignment  # type: ignore[return-value]
         return "izquierda"
 
     @model_validator(mode="after")
-    def _nombre_por_defecto(self) -> EstiloParrafo:
+    def _default_name(self) -> ParagraphStyle:
         if not self.nombre:
             self.nombre = self.id
         return self
 
 
-class NumeracionPaginas(BaseModel):
-    """Opciones de numeración de páginas en modo página y PDF."""
+class PageNumbering(BaseModel):
+    """Page numbering options for page mode and PDF."""
 
     activa: bool = False
-    posicion: PosicionNumero = "abajo-centro"
-    formato: FormatoNumero = "arabe"
+    posicion: NumberPosition = "abajo-centro"
+    formato: NumberFormat = "arabe"
     inicio: int = 1
     primera: bool = True
     prefijo: str = ""
@@ -281,134 +274,134 @@ class NumeracionPaginas(BaseModel):
     total: bool = False
 
     @classmethod
-    def desde_bruto(cls, valor: Any) -> NumeracionPaginas:
-        """Normaliza tolerando tipos inválidos campo a campo (retrocompatible)."""
-        if not isinstance(valor, dict):
+    def from_raw(cls, value: Any) -> PageNumbering:
+        """Normalize field by field, tolerating invalid types (backward compatible)."""
+        if not isinstance(value, dict):
             return cls()
-        limpio: dict[str, Any] = {}
-        for clave in ("activa", "primera", "total"):
-            if isinstance(valor.get(clave), bool):
-                limpio[clave] = valor[clave]
-        if valor.get("posicion") in POSICIONES_NUMERO:
-            limpio["posicion"] = valor["posicion"]
-        if valor.get("formato") in FORMATOS_NUMERO:
-            limpio["formato"] = valor["formato"]
-        inicio = valor.get("inicio")
-        if isinstance(inicio, (int, float)) and not isinstance(inicio, bool) and math.isfinite(inicio):
-            limpio["inicio"] = round(max(1, min(inicio, NUMERO_INICIO_MAX)))
-        for clave in ("prefijo", "sufijo"):
-            crudo = valor.get(clave)
-            if isinstance(crudo, str):
-                sin_control = "".join(c for c in crudo if not unicodedata.category(c).startswith("C"))
-                limpio[clave] = sin_control[:NUMERO_TEXTO_MAX]
-        return cls(**limpio)
+        cleaned: dict[str, Any] = {}
+        for key in ("activa", "primera", "total"):
+            if isinstance(value.get(key), bool):
+                cleaned[key] = value[key]
+        if value.get("posicion") in NUMBER_POSITIONS:
+            cleaned["posicion"] = value["posicion"]
+        if value.get("formato") in NUMBER_FORMATS:
+            cleaned["formato"] = value["formato"]
+        start = value.get("inicio")
+        if isinstance(start, (int, float)) and not isinstance(start, bool) and math.isfinite(start):
+            cleaned["inicio"] = round(max(1, min(start, NUMBER_START_MAX)))
+        for key in ("prefijo", "sufijo"):
+            raw = value.get(key)
+            if isinstance(raw, str):
+                without_control = "".join(char for char in raw if not unicodedata.category(char).startswith("C"))
+                cleaned[key] = without_control[:NUMBER_TEXT_MAX]
+        return cls(**cleaned)
 
 
-class DocumentoDatos(BaseModel):
-    """Datos estructurados embebidos en el ``<head>`` del HTML de FuriEdit."""
+class DocumentData(BaseModel):
+    """Structured data embedded in the ``<head>`` of FuriEdit HTML."""
 
     model_config = ConfigDict(extra="allow")
 
-    resaltados: list[Resaltado] = Field(
-        default_factory=lambda: [Resaltado.model_validate(r) for r in RESALTADOS_POR_DEFECTO]
+    resaltados: list[Highlight] = Field(
+        default_factory=lambda: [Highlight.model_validate(item) for item in DEFAULT_HIGHLIGHTS]
     )
-    estilos: list[EstiloParrafo] = Field(
-        default_factory=lambda: [EstiloParrafo.model_validate(e) for e in ESTILOS_POR_DEFECTO]
+    estilos: list[ParagraphStyle] = Field(
+        default_factory=lambda: [ParagraphStyle.model_validate(item) for item in DEFAULT_STYLES]
     )
-    colores: list[ColorTexto] = Field(
-        default_factory=lambda: [ColorTexto.model_validate(c) for c in COLORES_POR_DEFECTO]
+    colores: list[TextColor] = Field(
+        default_factory=lambda: [TextColor.model_validate(item) for item in DEFAULT_COLORS]
     )
     furigana: int = FURIGANA_NORMAL
-    numeracion: NumeracionPaginas = Field(default_factory=NumeracionPaginas)
+    numeracion: PageNumbering = Field(default_factory=PageNumbering)
 
     @field_validator("resaltados", mode="before")
     @classmethod
-    def _filtrar_resaltados(cls, v: Any) -> list[Resaltado]:
-        buenos: list[Resaltado] = []
-        vistos: set[str] = set()
-        if isinstance(v, list):
-            for item in v:
+    def _filter_highlights(cls, value: Any) -> list[Highlight]:
+        valid: list[Highlight] = []
+        seen: set[str] = set()
+        if isinstance(value, list):
+            for item in value:
                 if not isinstance(item, dict):
                     continue
                 try:
-                    modelo = Resaltado.model_validate(item)
+                    model = Highlight.model_validate(item)
                 except ValidationError:
                     continue
-                if modelo.id not in vistos:
-                    vistos.add(modelo.id)
-                    buenos.append(modelo)
-        return buenos or [Resaltado.model_validate(r) for r in RESALTADOS_POR_DEFECTO]
+                if model.id not in seen:
+                    seen.add(model.id)
+                    valid.append(model)
+        return valid or [Highlight.model_validate(item) for item in DEFAULT_HIGHLIGHTS]
 
     @field_validator("colores", mode="before")
     @classmethod
-    def _filtrar_colores(cls, v: Any) -> list[ColorTexto]:
-        buenos: list[ColorTexto] = []
-        vistos: set[str] = set()
-        if isinstance(v, list):
-            for item in v:
+    def _filter_colors(cls, value: Any) -> list[TextColor]:
+        valid: list[TextColor] = []
+        seen: set[str] = set()
+        if isinstance(value, list):
+            for item in value:
                 if not isinstance(item, dict):
                     continue
                 try:
-                    modelo = ColorTexto.model_validate(item)
+                    model = TextColor.model_validate(item)
                 except ValidationError:
                     continue
-                if modelo.id not in vistos:
-                    vistos.add(modelo.id)
-                    buenos.append(modelo)
-        return buenos or [ColorTexto.model_validate(c) for c in COLORES_POR_DEFECTO]
+                if model.id not in seen:
+                    seen.add(model.id)
+                    valid.append(model)
+        return valid or [TextColor.model_validate(item) for item in DEFAULT_COLORS]
 
     @field_validator("estilos", mode="before")
     @classmethod
-    def _filtrar_estilos(cls, v: Any) -> list[EstiloParrafo]:
-        buenos: list[EstiloParrafo] = []
-        vistos: set[str] = set()
-        if isinstance(v, list):
-            for item in v:
+    def _filter_styles(cls, value: Any) -> list[ParagraphStyle]:
+        valid: list[ParagraphStyle] = []
+        seen: set[str] = set()
+        if isinstance(value, list):
+            for item in value:
                 if not isinstance(item, dict):
                     continue
                 try:
-                    modelo = EstiloParrafo.model_validate(item)
+                    model = ParagraphStyle.model_validate(item)
                 except ValidationError:
                     continue
-                if modelo.id not in vistos:
-                    vistos.add(modelo.id)
-                    buenos.append(modelo)
-        if not buenos:
-            return [EstiloParrafo.model_validate(e) for e in ESTILOS_POR_DEFECTO]
-        if "normal" not in vistos:
-            buenos.insert(0, EstiloParrafo.model_validate(ESTILOS_POR_DEFECTO[0]))
+                if model.id not in seen:
+                    seen.add(model.id)
+                    valid.append(model)
+        if not valid:
+            return [ParagraphStyle.model_validate(item) for item in DEFAULT_STYLES]
+        if "normal" not in seen:
+            valid.insert(0, ParagraphStyle.model_validate(DEFAULT_STYLES[0]))
         else:
-            buenos.sort(key=lambda e: e.id != "normal")
-        return buenos
+            valid.sort(key=lambda style: style.id != "normal")
+        return valid
 
     @field_validator("furigana", mode="before")
     @classmethod
-    def _validar_furigana(cls, v: Any) -> int:
-        if isinstance(v, bool):
+    def _validate_furigana(cls, value: Any) -> int:
+        if isinstance(value, bool):
             return FURIGANA_NORMAL
         try:
-            n = float(v)
+            number = float(value)
         except (TypeError, ValueError):
             return FURIGANA_NORMAL
-        if not math.isfinite(n):
+        if not math.isfinite(number):
             return FURIGANA_NORMAL
-        return round(max(FURIGANA_MIN, min(n, FURIGANA_MAX)))
+        return round(max(FURIGANA_MIN, min(number, FURIGANA_MAX)))
 
     @field_validator("numeracion", mode="before")
     @classmethod
-    def _validar_numeracion(cls, v: Any) -> NumeracionPaginas:
-        return NumeracionPaginas.desde_bruto(v)
+    def _validate_numbering(cls, value: Any) -> PageNumbering:
+        return PageNumbering.from_raw(value)
 
     @classmethod
-    def desde_bruto(cls, datos: Any) -> DocumentoDatos:
-        """Crea un ``DocumentoDatos`` validado y normalizado a partir de cualquier entrada."""
-        if not isinstance(datos, dict):
+    def from_raw(cls, data: Any) -> DocumentData:
+        """Create a validated, normalized ``DocumentData`` from any input."""
+        if not isinstance(data, dict):
             return cls()
-        return cls.model_validate(datos)
+        return cls.model_validate(data)
 
 
-class ModeloLecturasData(BaseModel):
-    """Esquema del JSON ``modelo_lecturas.json``."""
+class ReadingModelData(BaseModel):
+    """Schema of ``model_readings.json``."""
 
     tipo: str = ""
     nota: str = ""
@@ -417,65 +410,51 @@ class ModeloLecturasData(BaseModel):
     pesos: dict[str, float]
 
 
-class RecuperacionMeta(BaseModel):
-    """Metadatos de una copia de autorrecuperación (``<id>.json``)."""
+class RecoveryMeta(BaseModel):
+    """Metadata for an auto-recovery copy (``<id>.json``)."""
 
     ruta: str = ""
     fecha: float = 0.0
 
     @field_validator("ruta", mode="before")
     @classmethod
-    def _coercer_ruta(cls, v: Any) -> str:
-        return str(v or "")
+    def _coerce_path(cls, value: Any) -> str:
+        return str(value or "")
 
 
-# ---------------------------------------------------------------------------
-# El puente con el editor (6i.3, ADR-22): lo que cruza el QWebChannel
-# ---------------------------------------------------------------------------
-
-# Las funciones del editor (`editor.html`) que Python puede llamar. La misma lista está en `COMANDOS_PUENTE` del
-# editor (`tests/test_puente_editor.py` comprueba que coinciden y que cada una existe).
-ComandoEditor = Literal[
-    # furigana
+EditorCommand = Literal[
     "activarAutoFurigana", "pedirSeleccionFurigana", "terminarPedidoFurigana", "textoPendiente", "aplicarPendiente",
     "infoRuby", "reemplazarRuby", "textoSeleccion", "reemplazarSeleccion", "quitarFurigana", "mostrarFurigana",
     "estadoMenu",
-    # el documento entero
     "htmlDocumento", "htmlActual", "ponerContenido", "quitarFoco", "darFoco", "deshacer", "rehacer",
-    # vista y página
     "aplicarTema", "aplicarVista", "mostrarMarcas", "ponerZoomVista", "avisoTemporal", "configurarPagina",
     "modoPagina", "infoPaginas", "irAPagina", "datosEstadisticas", "estadisticasConPaginas", "tablasBusqueda",
-    # idioma de la interfaz (6j, RF-43): los textos propios del editor
     "ponerTextos",
-    # formato
     "formatear", "quitarFormato", "resaltar", "colorear", "aplicarEstilo", "formatoSeleccion", "estadoYUsos",
     "usosDatos", "formatoParaEstilo", "cifrasEnHorizontal", "textosParaConvertir", "aplicarConversion",
     "insertarSimbolo", "insertarSalto",
-    # datos del documento
     "aplicarCSSDatos", "configurarNumeracion", "olvidarDatos",
-    # búsqueda
     "buscar", "reemplazar", "reemplazarTodo",
-    # análisis y navegación
     "analisisDisponible", "aplicarCSSAnalisis", "modoAnalisis", "mostrarCategorias", "datosAnalisis",
     "pintarAnalisis", "borrarAnalisis", "esquema", "irATitulo",
 ]
-COMANDOS_EDITOR: tuple[str, ...] = get_args(ComandoEditor)
+EDITOR_COMMANDS: tuple[str, ...] = get_args(EditorCommand)
 
 
-class LlamadaAlEditor(BaseModel):
-    """Python → editor: llamar a `funcion(*args)`. `id` 0: no se espera respuesta."""
+class EditorCall(BaseModel):
+    """Python → editor: call ``funcion(*args)``. ``id`` 0 means no response is expected."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     id: int = Field(ge=0)
-    funcion: ComandoEditor
+    function: EditorCommand = Field(alias="funcion")
     args: list[JsonValue] = Field(default_factory=list)
 
 
-class RespuestaDelEditor(BaseModel):
-    """Editor → Python: lo que devolvió la llamada `id` (None si la función no existe, falla o no devuelve nada)."""
+class EditorResponse(BaseModel):
+    """Editor → Python: whatever call ``id`` returned (None if missing, failed, or returned nothing)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     id: int = Field(ge=1)
-    valor: JsonValue = None
+    value: JsonValue = Field(default=None, alias="valor")

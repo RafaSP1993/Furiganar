@@ -1,7 +1,9 @@
 ; Inno Setup 6 (Fase 7, ADR-11): FuriEdit-Setup.exe a partir de la carpeta que deja PyInstaller (dist\FuriEdit\).
 ;
 ; Antes:  python -m PyInstaller packaging\furiedit.spec
-; Luego:  "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\installer.iss
+; Luego:  "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" packaging\installer.iss
+;         (o "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" si se instaló para todos los usuarios; el 2026-12-02 se
+;         instaló con winget en modo usuario, sin administrador: Inno Setup 6.7.3)
 ;
 ; Deja el instalador en packaging\salida\FuriEdit-Setup.exe (esa carpeta está en .gitignore). Se instala por usuario
 ; (sin administrador) en %LOCALAPPDATA%\Programs\FuriEdit y lleva el icono de la app.
@@ -18,7 +20,7 @@ DefaultGroupName={#MiApp}
 DisableProgramGroupPage=yes
 OutputDir=salida
 OutputBaseFilename=FuriEdit-Setup
-SetupIconFile=..\src\furiedit\ui\icono.ico
+SetupIconFile=..\src\furiedit\ui\icon.ico
 UninstallDisplayIcon={app}\FuriEdit.exe
 Compression=lzma2
 SolidCompression=yes

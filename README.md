@@ -36,4 +36,4 @@ instalador se instala por usuario (sin administrador) en `%LOCALAPPDATA%\Program
 su PC» y no dejar abrirlo. Es lo normal en un programa sin firmar: *Más información* → *Ejecutar de todos modos*. Si
 algún día se firma, este aviso desaparece.
 
-El icono se genera con `python packaging\hacer_icono.py` (solo hace falta Pillow; no es dependencia de la app).
+El icono se genera con `python packaging\make_icon.py` (solo hace falta Pillow; no es dependencia de la app).

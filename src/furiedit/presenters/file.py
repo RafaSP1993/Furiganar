@@ -1,0 +1,315 @@
+"""File presenter: New, Open, Save, Import, Export, and recovery; saving is atomic and never loses data."""
+
+from __future__ import annotations
+
+import copy
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from .. import document, export
+from ..log import get_logger
+from ..services.autorecovery import AutoRecoveryService
+from ..services.recent_files import RecentFilesService
+from ..texts import t
+from .ports import EditorDocument, FileView, Scheduler
+from .state import DocumentState
+
+logger = get_logger(__name__)
+
+
+def document_filter() -> str:
+    return t("archivo.filtro_documentos")
+
+
+def text_filter() -> str:
+    return t("archivo.filtro_texto")
+
+
+def _export_html_target() -> tuple[str, str, str]:
+    """Return ``(dialog title, filter, suffix)`` for HTML export."""
+    return (t("archivo.exportar_html"), t("archivo.filtro_html"), ".html")
+
+
+def _export_text_target() -> tuple[str, str, str]:
+    return (t("archivo.exportar_texto"), t("archivo.filtro_txt"), ".txt")
+
+
+def _export_pdf_target() -> tuple[str, str, str]:
+    return (t("archivo.exportar_pdf"), t("archivo.filtro_pdf"), ".pdf")
+
+
+AfterSave = Callable[[], None] | None
+
+
+def _nothing() -> None:
+    pass
+
+
+class FilePresenter:
+    def __init__(
+        self,
+        editor: EditorDocument,
+        view: FileView,
+        state: DocumentState,
+        recent: RecentFilesService,
+        copies: AutoRecoveryService,
+        schedule: Scheduler,
+        *,
+        apply_data: Callable[[], None] = _nothing,
+        on_document_change: Callable[[], None] = _nothing,
+        after_load: Callable[[], None] = _nothing,
+        update_title: Callable[[], None] = _nothing,
+        mark_modified: Callable[[], None] = _nothing,
+    ) -> None:
+        """Keyword callables belong to the other presenters (the window wires them):"""
+        self.editor, self.view, self.state = editor, view, state
+        self.recent, self.copies, self.schedule = recent, copies, schedule
+        self._apply_data = apply_data
+        self._on_document_change = on_document_change
+        self._after_load = after_load
+        self._update_title = update_title
+        self._mark_modified = mark_modified
+        self._recovery_offered = False
+
+
+    def set_content(self, html: str, path: Path | None, data: dict[str, Any] | None = None) -> None:
+        """Put ``html`` into the editor and leave the document clean."""
+        self.state.data = copy.deepcopy(data) if data else document.new_data()
+        self._apply_data()
+        self._on_document_change()
+        self.editor.set_content(html, lambda _response: self._after_load())
+        self.state.path = path
+        self.state.dirty = False
+        self._update_title()
+        self.delete_copy()
+
+
+    def confirm_discard(self, after: Callable[[], None]) -> None:
+        """Run ``after()`` when there are no changes, or after saving/discarding them (Cancel: nothing)."""
+        if not self.state.dirty:
+            after()
+            return
+        response = self.view.ask_save_changes()
+        if response == "guardar":
+            self.save(after)
+        elif response == "descartar":
+            after()
+
+    def on_close(self) -> None:
+        """Clean close (no changes or already discarded): the copy is unnecessary and the lock is released."""
+        self.delete_copy()
+        self.copies.release_lock()
+
+
+    def new(self) -> None:
+        self.confirm_discard(lambda: self.set_content("", None))
+
+    def open(self) -> None:
+        self.confirm_discard(self._open_with_dialog)
+
+    def _open_with_dialog(self) -> None:
+        name = self.view.ask_open_path(t("archivo.abrir"), document_filter())
+        if name:
+            self.open_path(Path(name))
+
+    def open_path(self, path: Path) -> bool:
+        """Open a document without asking (the caller has already done so)."""
+        try:
+            html, data = document.load(str(path))
+        except (OSError, ValueError) as err:
+            self.view.show_error(t("error.abrir"), err)
+            return False
+        self.set_content(html, path, data)
+        self.recent.add(path)
+        return True
+
+    def open_recent(self, path: str) -> None:
+        """Open a document from the list; if it no longer exists, remove it (with a warning)."""
+
+        def open_it() -> None:
+            if not Path(path).is_file():
+                self.recent.remove(path)
+                self.view.show_warning(
+                    t("archivo.no_encontrado"), t("archivo.no_encontrado_texto", ruta=path)
+                )
+                return
+            self.open_path(Path(path))
+
+        self.confirm_discard(open_it)
+
+    def recent_items(self) -> list[str]:
+        return self.recent.items()
+
+    def import_text(self) -> None:
+        """File → Import text…: a .txt (UTF-8 or Shift-JIS) as a new document."""
+        self.confirm_discard(self._import_with_dialog)
+
+    def _import_with_dialog(self) -> None:
+        name = self.view.ask_open_path(t("archivo.importar"), text_filter())
+        if name:
+            self.import_path(Path(name))
+
+    def import_path(self, path: Path) -> None:
+        """Without a dialog. It is a new, unnamed, unsaved document: the .txt is untouched and not recent."""
+        try:
+            html, encoding = document.import_text(str(path))
+        except OSError as err:
+            self.view.show_error(t("error.importar"), err)
+            return
+        self.set_content(html, None, None)
+        self._mark_modified()
+        self.view.show_notice(
+            t("aviso.importado", nombre=path.name, codificacion=encoding),
+            10000,
+        )
+
+
+    def save(self, after: AfterSave = None) -> None:
+        if self.state.path is None:
+            self.save_as(after)
+        else:
+            self.write(self.state.path, after)
+
+    def save_as(self, after: AfterSave = None) -> None:
+        name = self.view.ask_save_path(t("archivo.guardar_como"), "", document_filter())
+        if not name:
+            return
+        path = Path(name)
+        if not path.suffix:
+            path = path.with_suffix(".html")
+        self.write(path, after)
+
+    def write(self, path: Path, after: AfterSave) -> None:
+        """Ask the editor for the document (async) and save it to ``path``; continue only on success."""
+
+        def on_content(html: Any) -> None:
+            try:
+                document.save(str(path), html or "", self.state.data)
+            except OSError as err:
+                self.view.show_error(t("error.guardar"), err)
+                return
+            self.state.path = path
+            self.state.dirty = False
+            self._update_title()
+            self.delete_copy()
+            self.recent.add(path)
+            if after:
+                after()
+
+        self.editor.document_html(on_content)
+
+
+    def _export_path(self, title: str, filter_text: str, suffix: str) -> Path | None:
+        """Ask where to export, proposing the current document's name."""
+        path = self.state.path
+        base = path.with_suffix(suffix) if path else Path(t("archivo.nombre_propuesto") + suffix)
+        name = self.view.ask_save_path(title, str(base), filter_text)
+        if not name:
+            return None
+        export_path = Path(name)
+        return export_path if export_path.suffix else export_path.with_suffix(suffix)
+
+    def _export_with(self, path: Path, write: Callable[[str, str, dict[str, Any]], None]) -> None:
+        def on_content(html: Any) -> None:
+            try:
+                write(str(path), html or "", self.state.data)
+            except OSError as err:
+                self.view.show_error(t("error.exportar"), err)
+                return
+            self.view.show_notice(t("aviso.exportado", ruta=path))
+
+        self.editor.document_html(on_content)
+
+    def export_html(self) -> None:
+        if path := self._export_path(*_export_html_target()):
+            self._export_with(path, export.export_html)
+
+    def export_text(self) -> None:
+        if path := self._export_path(*_export_text_target()):
+            self._export_with(path, export.export_text)
+
+    def export_pdf(self) -> None:
+        """Export A4 PDF exactly as the editor looks (furigana, font, vertical, page breaks…)."""
+        if path := self._export_path(*_export_pdf_target()):
+            self.export_pdf_to(path)
+
+    def export_pdf_to(self, path: Path) -> None:
+        """Write the PDF to ``path`` without a dialog: light theme, 100%, no cursor; the view reports completion."""
+        self.view.show_notice(t("aviso.generando_pdf"))
+        self.view.prepare_pdf()
+        self.editor.remove_focus(lambda _response: self.view.print_pdf(str(path)))
+
+    def pdf_finished(self, path: str, ok: bool) -> None:
+        self.view.restore_after_pdf()
+        self.editor.focus()
+        if ok:
+            self.view.show_notice(t("aviso.exportado", ruta=path))
+        else:
+            self.view.show_warning(t("error.exportar"), t("error.crear", ruta=path))
+
+
+    def autosave(self) -> None:
+        """Every 60 s (counted by the view): if there are changes since the last copy, write another."""
+        if not self.view.editor_loaded() or not self.state.dirty or self.state.changes == self.state.copy_changes:
+            return
+        changes = self.state.changes
+        path = str(self.state.path) if self.state.path else None
+
+        def on_content(html: Any) -> None:
+            try:
+                self.copies.save(html or "", self.state.data, path)
+            except OSError as err:
+                logger.warning("Could not write the auto-recovery copy: %s", err)
+                return
+            self.state.copy_changes = changes
+
+        self.editor.current_html(on_content)
+
+    def delete_copy(self) -> None:
+        self.copies.delete()
+        self.state.copy_changes = self.state.changes
+
+    def is_window_open(self, ident: str) -> bool:
+        return self.copies.is_window_open(ident)
+
+    def on_editor_loaded(self) -> None:
+        """Were copies left by a crash? Offer them once, outside the load signal."""
+        if not self._recovery_offered:
+            self._recovery_offered = True
+            self.schedule(0, self.offer_recovery)
+
+    def offer_recovery(self) -> None:
+        """If crash copies exist, offer to recover them (newest first; one fits in this window)."""
+        for copy_data in self.copies.pending():
+            name = Path(copy_data["ruta"]).name if copy_data["ruta"] else t("titulo.sin_titulo")
+            date = time.strftime(t("formato.fecha_copia"), time.localtime(copy_data["fecha"]))
+            response = self.view.ask_recovery(name, date)
+            if response == "recuperar":
+                self.recover(copy_data)
+                return
+            if response != "descartar":
+                return
+            self.copies.discard(copy_data["id"])
+
+    def recover(self, copy_data: dict[str, Any]) -> None:
+        """Put the copy in the editor, unsaved and with the original name (untouched until Save)."""
+        try:
+            html, data = self.copies.load(copy_data["id"])
+        except (OSError, ValueError) as err:
+            self.view.show_error(t("error.recuperar"), err)
+            return
+        path = Path(copy_data["ruta"]) if copy_data["ruta"] else None
+        self.set_content(html, path, data)
+        self._mark_modified()
+        try:
+            self.copies.save(html, data, copy_data["ruta"])
+            self.state.copy_changes = self.state.changes
+            self.copies.discard(copy_data["id"])
+        except OSError as err:
+            logger.warning("Could not reassign the auto-recovery copy: %s", err)
+        self.view.show_notice(t("aviso.recuperado"), 10000)
+
+
+__all__ = ["FilePresenter", "document_filter", "text_filter"]

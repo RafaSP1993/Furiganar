@@ -1,10 +1,5 @@
-"""La vista del editor: `editor.html` en un `QWebEngineView`, con su puente `QWebChannel` (6i.3, ADR-22).
+"""Editor view: ``editor.html`` in a ``QWebEngineView`` with its ``QWebChannel`` bridge."""
 
-Sale de `main_window.py` en F3.4. `EDITOR_HTML` es el único sitio con la ruta del editor (H-33). Desde la 6i.3,
-Python habla con el editor solo por el puente (`ui/puente.py`): ya no hay `runJavaScript()` ni avisos por el
-título. La vista está **cargada** (`cargado`, señal `editor_listo`) cuando la página ha terminado de cargar
-(`loadFinished`) y el editor ha conectado con el canal: entonces la ventana le aplica la vista, el tema y los datos.
-"""
 from pathlib import Path
 
 from PySide6.QtCore import QFile, QIODevice, QPoint, QTimer, QUrl, Signal
@@ -13,27 +8,23 @@ from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from ..log import get_logger
-from .puente import EditorBridge
+from .bridge import EditorBridge
 
 logger = get_logger(__name__)
 
-# El build del editor (frontend/, `npm run build`; ADR-24): un solo HTML con todo dentro.
-EDITOR_HTML = Path(__file__).parent / "editor.html"
-QWEBCHANNEL_JS = "qrc:///qtwebchannel/qwebchannel.js"  # viene con Qt (módulo QtWebChannel)
-# Si el editor no conecta con el canal en este tiempo tras cargar, algo falla: se apunta en el registro.
-VIGIA_MS = 5000
+EDITOR_HTML_PATH_PATH = Path(__file__).parent / "editor.html"
+QWEBCHANNEL_JS_URL = "qrc:///qtwebchannel/qwebchannel.js"
+WATCHDOG_MS = 5000
 
 
 class _EditorPage(QWebEnginePage):
-    """Página web que reenvía los mensajes de consola JS al logger de Python."""
+    """Web page that forwards JS console messages to the Python logger."""
 
     def triggerAction(self, action, checked=False) -> None:
-        # Editar → Deshacer y Rehacer: el historial es el del editor (ProseMirror, 6i.4), no el de Chromium, así que
-        # van por el puente; el resto de las acciones (cortar, copiar, pegar…), como siempre.
-        vista = self.parent()
-        W = QWebEnginePage.WebAction
-        if action in (W.Undo, W.Redo) and isinstance(vista, EditorView):
-            vista.puente.llamar("deshacer" if action == W.Undo else "rehacer")
+        view = self.parent()
+        web_action = QWebEnginePage.WebAction
+        if action in (web_action.Undo, web_action.Redo) and isinstance(view, EditorView):
+            view.bridge.call("deshacer" if action == web_action.Undo else "rehacer")
             return
         super().triggerAction(action, checked)
 
@@ -47,21 +38,17 @@ class _EditorPage(QWebEnginePage):
             logger.debug(msg)
 
 
-def _script_qwebchannel() -> QWebEngineScript:
-    """`qwebchannel.js`, inyectado al crear el documento (antes del script del editor).
-
-    Se inyecta desde Python y no con un `<script src="qrc:…">` en `editor.html`: así la página, que es un `file://`,
-    no pide un recurso `qrc:`, y en Chrome (las pruebas, sin Qt) no hay un script que falle al cargar.
-    """
+def _qwebchannel_script() -> QWebEngineScript:
+    """Return ``qwebchannel.js``, injected at document creation (before the editor script)."""
     script = QWebEngineScript()
     script.setName("qwebchannel.js")
-    archivo = QFile(":/qtwebchannel/qwebchannel.js")
-    if archivo.open(QIODevice.OpenModeFlag.ReadOnly):
-        script.setSourceCode(bytes(archivo.readAll().data()).decode("utf-8"))
-        archivo.close()
-    else:  # sin el recurso a mano, que lo lea QtWebEngine (admite qrc:)
-        logger.warning("No se pudo leer qwebchannel.js de los recursos de Qt; se pasa su dirección.")
-        script.setSourceUrl(QUrl(QWEBCHANNEL_JS))
+    file = QFile(":/qtwebchannel/qwebchannel.js")
+    if file.open(QIODevice.OpenModeFlag.ReadOnly):
+        script.setSourceCode(bytes(file.readAll().data()).decode("utf-8"))
+        file.close()
+    else:
+        logger.warning("Could not read qwebchannel.js from Qt resources; passing its URL instead.")
+        script.setSourceUrl(QUrl(QWEBCHANNEL_JS_URL))
     script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
     script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
     script.setRunsOnSubFrames(False)
@@ -69,59 +56,52 @@ def _script_qwebchannel() -> QWebEngineScript:
 
 
 class EditorView(QWebEngineView):
-    """Vista web con el puente del editor, que avisa del clic derecho en lugar de mostrar el menú de Chromium.
+    """Web view with the editor bridge, reporting right-clicks instead of showing Chromium's menu."""
 
-    contextMenuEvent llega después de que la página haya procesado el clic
-    (el JS ya sabe sobre qué palabra se pulsó), a diferencia del modo
-    CustomContextMenu de Qt, que lo intercepta antes.
-    """
-
-    menu_pedido = Signal(QPoint)
-    editor_listo = Signal()  # la página ha cargado y el editor ha conectado con el puente
+    menu_requested = Signal(QPoint)
+    editor_ready = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.cargado = False  # hasta que carga editor.html y conecta el puente no hay a quién llamar
-        self._pagina_cargada = False
+        self.loaded = False
+        self._page_loaded = False
         self.setPage(_EditorPage(self))
-        # El puente (ADR-22): el objeto `puente` del canal, en el mundo principal de la página.
-        self.puente = EditorBridge(self)
-        self._canal = QWebChannel(self)
-        self._canal.registerObject("puente", self.puente)
-        self.page().setWebChannel(self._canal)
-        self.page().scripts().insert(_script_qwebchannel())
-        self.puente.conectado.connect(self._comprobar_listo)
-        self.loadStarted.connect(self._al_empezar_carga)
-        self.loadFinished.connect(self._al_terminar_carga)
-        # Un temporizador hijo de la vista (no un singleShot suelto): muere con ella.
-        self._vigia = QTimer(self)
-        self._vigia.setSingleShot(True)
-        self._vigia.setInterval(VIGIA_MS)
-        self._vigia.timeout.connect(self._avisar_si_no_conecta)
+        self.bridge = EditorBridge(self)
+        self._channel = QWebChannel(self)
+        self._channel.registerObject("puente", self.bridge)
+        self.page().setWebChannel(self._channel)
+        self.page().scripts().insert(_qwebchannel_script())
+        self.bridge.connected.connect(self._check_ready)
+        self.loadStarted.connect(self._on_load_started)
+        self.loadFinished.connect(self._on_load_finished)
+        self._watchdog = QTimer(self)
+        self._watchdog.setSingleShot(True)
+        self._watchdog.setInterval(WATCHDOG_MS)
+        self._watchdog.timeout.connect(self._warn_if_not_connected)
 
-    def cargar_editor(self) -> None:
-        self.load(QUrl.fromLocalFile(str(EDITOR_HTML)))
+    def load_editor(self) -> None:
+        self.load(QUrl.fromLocalFile(str(EDITOR_HTML_PATH_PATH)))
 
     def contextMenuEvent(self, event) -> None:
-        self.menu_pedido.emit(event.pos())
+        self.menu_requested.emit(event.pos())
 
-    def _al_empezar_carga(self) -> None:
-        self.cargado = False
-        self._pagina_cargada = False
-        self.puente.desconectar()
+    def _on_load_started(self) -> None:
+        self.loaded = False
+        self._page_loaded = False
+        self.bridge.disconnect()
 
-    def _al_terminar_carga(self, _ok: bool) -> None:
-        self._pagina_cargada = True
-        self._vigia.start()
-        self._comprobar_listo()
+    def _on_load_finished(self, _ok: bool) -> None:
+        self._page_loaded = True
+        self._watchdog.start()
+        self._check_ready()
 
-    def _comprobar_listo(self) -> None:
-        if self.cargado or not (self._pagina_cargada and self.puente.esta_listo):
+    def _check_ready(self) -> None:
+        if self.loaded or not (self._page_loaded and self.bridge.is_ready):
             return
-        self._vigia.stop()
-        self.cargado = True
-        self.editor_listo.emit()
+        self._watchdog.stop()
+        self.loaded = True
+        self.editor_ready.emit()
 
-    def _avisar_si_no_conecta(self) -> None:
-        if not self.puente.esta_listo:
-            logger.error("El editor no ha conectado con Python por el QWebChannel en %d ms.", VIGIA_MS)
+    def _warn_if_not_connected(self) -> None:
+        if not self.bridge.is_ready:
+            logger.error("The editor did not connect to Python over QWebChannel within %d ms.", WATCHDOG_MS)

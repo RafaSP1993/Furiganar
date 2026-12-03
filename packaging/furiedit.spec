@@ -1,48 +1,36 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller (Fase 7, ADR-11): FuriEdit en modo carpeta, en `dist/FuriEdit/`.
+"""PyInstaller: FuriEdit in folder mode, under ``dist/FuriEdit/``."""
 
-    python -m PyInstaller packaging/furiedit.spec
-
-Deja `dist/FuriEdit/FuriEdit.exe` con: el editor (`editor.html`, el build de `frontend/`, ADR-24), el modelo de
-lecturas (`modelo_lecturas.json`), el icono, unidic-lite con su diccionario, fugashi, pydantic, lxml, Jinja2,
-qasync, QtWebChannel y las traducciones de Qt en español y japonés (`qtbase_es`, `qtbase_ja`: sin ellas, los
-diálogos estándar de Qt salen en inglés; ADR-12). Lo de QtWebEngine (recursos, `QtWebEngineProcess.exe` y las
-locales del navegador) lo recoge el hook de PyInstaller.
-"""
 from pathlib import Path
 
 import PySide6
 from PyInstaller.utils.hooks import collect_all
 
-RAIZ = Path(SPECPATH).parent  # noqa: F821  (SPECPATH lo pone PyInstaller: la carpeta del .spec)
-FUENTE = RAIZ / "src"
-UI = FUENTE / "furiedit" / "ui"
+ROOT = Path(SPECPATH).parent  # noqa: F821
+SOURCE = ROOT / "src"
+UI = SOURCE / "furiedit" / "ui"
 
 datas = [
-    # Los recursos con ruta relativa a `__file__` (H-33): en el .exe caen junto a su módulo y la ruta no cambia.
-    (str(UI / "editor.html"), "furiedit/ui"),  # la única ruta del editor; ui/editor_view.py
-    (str(UI / "icono.ico"), "furiedit/ui"),  # la ventana (ui/iconos.py) y el propio .exe
-    (str(UI / "icono.png"), "furiedit/ui"),  # el instalador y el README
-    (str(FUENTE / "furiedit" / "modelo_lecturas.json"), "furiedit"),  # el SVM (RF-11); modelo.py
+    (str(UI / "editor.html"), "furiedit/ui"),
+    (str(UI / "icon.ico"), "furiedit/ui"),
+    (str(UI / "icon.png"), "furiedit/ui"),
+    (str(SOURCE / "furiedit" / "model_readings.json"), "furiedit"),
 ]
 binaries = []
-hiddenimports = ["qasync"]  # se importa dentro de main() (ADR-22)
+hiddenimports = ["qasync"]
 
-for paquete in ("unidic_lite", "fugashi"):  # el diccionario de MeCab y su extensión
-    datos, binarios, ocultos = collect_all(paquete)
-    datas += datos
-    binaries += binarios
-    hiddenimports += ocultos
+for package in ("unidic_lite", "fugashi"):
+    package_data, package_binaries, package_hidden = collect_all(package)
+    datas += package_data
+    binaries += package_binaries
+    hiddenimports += package_hidden
 
-# Las traducciones de Qt de la interfaz (H-32, ADR-12): en el .exe, QLibraryInfo.path(TranslationsPath) es esta
-# carpeta. La app las instala desde ui/traduccion.py.
 QT = Path(PySide6.__file__).parent
-for idioma in ("es", "ja"):
-    qm = QT / "translations" / f"qtbase_{idioma}.qm"
+for language in ("es", "ja"):
+    qm = QT / "translations" / f"qtbase_{language}.qm"
     if qm.exists():
         datas.append((str(qm), "PySide6/translations"))
 
-# Fuera los módulos de Qt que la app no usa (RNF-10). QtQuick y QtQml se quedan: QtWebEngine los necesita.
 excludes = [
     "PySide6.Qt3DAnimation", "PySide6.Qt3DCore", "PySide6.Qt3DExtras", "PySide6.Qt3DInput",
     "PySide6.Qt3DLogic", "PySide6.Qt3DRender", "PySide6.QtBluetooth", "PySide6.QtCharts",
@@ -55,8 +43,8 @@ excludes = [
 ]
 
 a = Analysis(
-    [str(RAIZ / "packaging" / "entrada.py")],
-    pathex=[str(FUENTE)],
+    [str(ROOT / "packaging" / "entry.py")],
+    pathex=[str(SOURCE)],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
@@ -75,10 +63,10 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
-    console=False,  # es una app de ventana: sin consola
-    icon=str(UI / "icono.ico"),
+    console=False,
+    icon=str(UI / "icon.ico"),
 )
-carpeta = COLLECT(
+folder = COLLECT(
     exe,
     a.binaries,
     a.datas,
