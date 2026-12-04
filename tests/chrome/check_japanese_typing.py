@@ -109,7 +109,7 @@ def check_kinsoku(page, res):
         page.evaluate("() => editor.blur()")
         lines = pdf_lines(page)
         if lines is None:
-            res.check(f"PDF {name}: pdftotext no está; se mira solo la impresión", True)
+            res.omit(f"PDF {name}: ninguna línea empieza por kana pequeña, ー o puntuación (pdftotext no está)")
             continue
         if vertical:
             res.check("PDF vertical: se genera y lleva el texto", sum(len(x) for x in lines) > 300,

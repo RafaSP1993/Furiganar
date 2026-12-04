@@ -1,4 +1,4 @@
-"""Check the editor outline in Chrome."""
+"""Check the editor HTML roundtrip and the <rt> in Chrome."""
 import sys
 
 from common import Results, html, open_chrome, prepare, visible

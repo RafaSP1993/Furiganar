@@ -1,4 +1,4 @@
-"""Dialogs: readings, dictionary, highlights, styles, and page numbering."""
+"""Dialogs: readings, highlights, styles, and page numbering."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
@@ -48,7 +48,6 @@ class ReadingDialog(QDialog):
         self.reading_combo.setEditable(True)
         self.reading_combo.addItems(candidates)
         self.reading_combo.setMinimumWidth(300)
-        self.remember = QCheckBox(t("dialogo.lectura.recordar"))
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
@@ -68,74 +67,12 @@ class ReadingDialog(QDialog):
             help_label = QLabel("\n".join(hints))
             help_label.setEnabled(False)
             layout.addWidget(help_label)
-        layout.addWidget(self.remember)
         layout.addWidget(buttons)
         self.reading_combo.lineEdit().selectAll()
         self.reading_combo.setFocus()
 
     def reading(self) -> str:
         return self.reading_combo.currentText().strip()
-
-
-class DictionaryDialog(QDialog):
-    """View, add, and remove entries in the personal dictionary."""
-
-    def __init__(self, parent, entries: dict[str, str]):
-        super().__init__(parent)
-        self.setWindowTitle(t("dialogo.diccionario.titulo"))
-        self.resize(460, 420)
-        self.table = QTableWidget(0, 2)
-        self.table.setHorizontalHeaderLabels([t("dialogo.diccionario.palabra"), t("dialogo.diccionario.lectura")])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        for word, reading in sorted(entries.items()):
-            self._row(word, reading)
-
-        add_button = QPushButton(t("boton.anadir"))
-        add_button.clicked.connect(self._new)
-        remove_button = QPushButton(t("boton.quitar"))
-        remove_button.clicked.connect(self._remove)
-        button_row = QHBoxLayout()
-        button_row.addWidget(add_button)
-        button_row.addWidget(remove_button)
-        button_row.addStretch()
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-
-        layout = QVBoxLayout(self)
-        layout.addWidget(
-            QLabel(t("dialogo.diccionario.ayuda"))
-        )
-        layout.addWidget(self.table)
-        layout.addLayout(button_row)
-        layout.addWidget(buttons)
-
-    def _row(self, word: str = "", reading: str = "") -> int:
-        n = self.table.rowCount()
-        self.table.insertRow(n)
-        self.table.setItem(n, 0, QTableWidgetItem(word))
-        self.table.setItem(n, 1, QTableWidgetItem(reading))
-        return n
-
-    def _new(self) -> None:
-        n = self._row()
-        self.table.setCurrentCell(n, 0)
-        self.table.editItem(self.table.item(n, 0))
-
-    def _remove(self) -> None:
-        for n in sorted({i.row() for i in self.table.selectedIndexes()}, reverse=True):
-            self.table.removeRow(n)
-
-    def entradas(self) -> dict[str, str]:
-        out = {}
-        for n in range(self.table.rowCount()):
-            word_item, reading_item = self.table.item(n, 0), self.table.item(n, 1)
-            if word_item and reading_item and word_item.text().strip() and reading_item.text().strip():
-                out[word_item.text().strip()] = reading_item.text().strip()
-        return out
 
 
 class ColorsDialog(QDialog):
@@ -328,8 +265,8 @@ class StylesDialog(QDialog):
         self.emphasis_check = QCheckBox(t("dialogo.estilos.bouten"))
         self.color_button = QPushButton()
         self.color_button.clicked.connect(self._choose_color)
-        self.no_color_button = QPushButton(t("dialogo.estilos.quitar_color"))
-        self.no_color_button.setToolTip(t("pista.estilos.quitar_color"))
+        self.no_color_button = QPushButton(t("dialogo.estilos.remove_color"))
+        self.no_color_button.setToolTip(t("pista.estilos.remove_color"))
         self.no_color_button.clicked.connect(lambda: self._set_color(""))
         self.alignment_combo = QComboBox()
         for key, text in ALINEACIONES:

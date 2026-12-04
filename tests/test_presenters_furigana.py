@@ -62,14 +62,14 @@ def test_add_furigana_that_fails_clears_wait_and_shows_error():
     m = Setup(request_furigana_selection=_request("日" * (WAIT_LIMIT + 1)))
 
     def broken(_html):
-        raise RuntimeError("falta el diccionario")
+        raise RuntimeError("falló el análisis")
 
     m.main._furiganize = broken
     m.main.add_furigana()
     m.jobs.finish("furigana")
     assert m.view.arguments("end_wait") == [(True,)]
     title, error = m.view.arguments("show_error")[0]
-    assert title == "No se pudo añadir el furigana" and "falta el diccionario" in str(error)
+    assert title == "No se pudo añadir el furigana" and "falló el análisis" in str(error)
 
 
 def test_opening_another_document_discards_running_furigana_and_clears_wait():
@@ -119,11 +119,10 @@ def test_f2_without_word_with_furigana_warns():
 
 def test_f2_offers_known_readings_and_applies_chosen_one_to_word():
     m = Setup(word_reading={"base": "辛", "lectura": "から"})
-    m.view.reading = ("つら", False)
+    m.view.reading = "つら"
     m.main.edit_reading()
     assert m.view.dialogs == [("lectura", ("Editar lectura", "辛", ["から", "つら"], True))]
     assert m.editor.arguments("set_reading") == [("辛", "つら")]
-    assert m.dictionary.saved == []
 
 
 def test_f2_cancelled_changes_nothing():
@@ -131,15 +130,6 @@ def test_f2_cancelled_changes_nothing():
     m.view.reading = None
     m.main.edit_reading()
     assert "set_reading" not in m.editor.names()
-
-
-def test_f2_when_remembering_reading_saves_it_to_personal_dictionary():
-    m = Setup(word_reading={"base": "辛", "lectura": "から"})
-    m.view.reading = ("ツラ", True)
-    m.main.edit_reading()
-    assert m.dictionary.saved == [{"辛": "つら"}]
-    assert m.view.notices() == ["Diccionario personal guardado."]
-    assert m.view.arguments("show_notice")[0][1] == 3000
 
 
 def test_manual_furigana_without_selection_warns():
@@ -156,7 +146,7 @@ def test_manual_furigana_with_multiple_lines_warns():
 
 def test_manual_furigana_applies_reading_to_selection_without_trimming_text():
     m = Setup(selected_text={"texto": " 日本 ", "multilinea": False})
-    m.view.reading = ("にほん", False)
+    m.view.reading = "にほん"
     m.main.manual_furigana()
     assert m.view.dialogs[0] == ("lectura", ("Furigana manual", "日本", ["から", "つら"], False))
     assert m.editor.arguments("set_selection_reading") == [(" 日本 ", "にほん")]
@@ -164,10 +154,9 @@ def test_manual_furigana_applies_reading_to_selection_without_trimming_text():
 
 def test_manual_furigana_with_empty_reading_does_nothing():
     m = Setup(selected_text={"texto": "日本", "multilinea": False})
-    m.view.reading = ("", True)
+    m.view.reading = ""
     m.main.manual_furigana()
     assert "set_selection_reading" not in m.editor.names()
-    assert m.dictionary.saved == []
 
 
 def test_remove_furigana_warns_if_nothing_to_remove():
@@ -179,43 +168,4 @@ def test_remove_furigana_warns_if_nothing_to_remove():
 def test_remove_furigana_does_not_warn_if_something_removed():
     m = Setup(remove_furigana=True)
     m.main.remove_furigana()
-    assert m.view.notices() == []
-
-
-def test_remember_with_empty_reading_removes_entry():
-    m = Setup()
-    m.dictionary._entries = {"辛": "つら", "日": "ひ"}
-    m.main.remember("辛", "  ")
-    assert m.dictionary.saved == [{"日": "ひ"}]
-
-
-def test_remember_does_not_modify_entries_returned_by_service():
-    m = Setup()
-    m.dictionary._entries = {"日": "ひ"}
-    m.main.remember("辛", "つら")
-    assert m.dictionary.entries() == {"日": "ひ", "辛": "つら"}
-
-
-def test_edit_dictionary_saves_what_dialog_returns():
-    m = Setup()
-    m.dictionary._entries = {"日": "ひ"}
-    m.view.dictionary = {"月": "つき"}
-    m.main.edit_dictionary()
-    assert m.view.dialogs == [("diccionario", ({"日": "ひ"},))]
-    assert m.dictionary.saved == [{"月": "つき"}]
-
-
-def test_edit_dictionary_cancelled_does_not_save():
-    m = Setup()
-    m.view.dictionary = None
-    m.main.edit_dictionary()
-    assert m.dictionary.saved == []
-
-
-def test_dictionary_save_failure_shows_error_and_does_not_claim_saved():
-    m = Setup()
-    m.dictionary.fails = True
-    m.main.save_dictionary({"日": "ひ"})
-    title, error = m.view.arguments("show_error")[0]
-    assert title == "No se pudo guardar el diccionario personal" and isinstance(error, OSError)
     assert m.view.notices() == []

@@ -1,6 +1,8 @@
 """UI texts: three languages, placeholders, and language switching."""
 
+import ast
 from collections.abc import Iterator
+from pathlib import Path
 from string import Formatter
 
 import pytest
@@ -37,6 +39,34 @@ def test_placeholders_are_identical_in_all_three_languages():
 
 def test_unknown_key_returns_the_key():
     assert texts.t("no.existe") == "no.existe"
+
+
+def _used_keys(folder: Path) -> set[str]:
+    """Text keys the views ask for: ``t("key")`` and ``labels.text/tooltip(widget, "key")``."""
+    keys: set[str] = set()
+    for path in folder.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            function = node.func
+            name = function.id if isinstance(function, ast.Name) else getattr(function, "attr", "")
+            arguments = node.args
+            if name == "t" and arguments and isinstance(arguments[0], ast.Constant):
+                if isinstance(arguments[0].value, str):
+                    keys.add(arguments[0].value)
+            elif name in {"text", "tooltip"} and len(arguments) >= 2:
+                if isinstance(arguments[1], ast.Constant) and isinstance(arguments[1].value, str):
+                    keys.add(arguments[1].value)
+    return keys
+
+
+def test_every_key_used_by_the_views_exists():
+    """A-03: a key that is not in TEXTS is shown raw; scan the views instead of trusting the tests."""
+    source = Path(texts.__file__).parent
+    used = _used_keys(source / "ui") | _used_keys(source / "presenters")
+    assert used, "no keys found: the scan is broken"
+    assert sorted(used - set(texts.TEXTS)) == []
 
 
 def test_changing_language_changes_what_t_returns():

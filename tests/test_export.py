@@ -24,7 +24,7 @@ def test_empty():
 def test_export_text(tmp_path):
     f = tmp_path / "doc.txt"
     export_text(str(f), "<ruby>本<rt>ほん</rt></ruby><div>二</div>")
-    assert f.read_text(encoding="utf-8").splitlines() == ["本", "二"]
+    assert f.read_bytes() == "本\r\n二\r\n".encode("utf-8")
 
 
 def test_export_html(tmp_path):

@@ -24,7 +24,7 @@ TANAKA = DATA / "examples.utf.gz"
 LEXICON_PATH = DATA / "candidatas_lexico.json.gz"
 EXAMPLES_PATH = DATA / "candidatas_ejemplos.tsv.gz"
 REPORT_PATH = DATA / "candidatas_informe.md"
-SAMPLE_PATH = DATA / "candidatas_sample.md"
+SAMPLE_PATH = DATA / "candidatas_muestra.md"
 TEXTS = ROOT / "tests" / "datos"
 
 CORPUS = ("tanaka", "aozora")
@@ -487,7 +487,7 @@ def report(lexicon: Lexicon, sentences: Counter[str], discards: Counter[str], ra
     L += ["", "## Cobertura en textos reales", "",
           "En cuántas palabras con kanji podría decidir el modelo: las que tienen dos o más lecturas en el léxico "
           "con ese mínimo de ejemplos por lectura. Textos anotados: cada palabra anotada; «referencia entre las "
-          "candidatas» = su lectura correcta está en el léxico. `texto_length.txt` no está anotado: se cuentan los "
+          "candidatas» = su lectura correcta está en el léxico. `texto_largo.txt` no está anotado: se cuentan los "
           "tramos de kanji seguidos, que pueden ser más largos que una palabra (cobertura por lo bajo); además, "
           "salvo el primer párrafo, es texto de relleno con kanji sueltos (月, 人, 木…), que casi siempre tienen "
           "varias lecturas: su cobertura no es la de un texto real.", ""]
@@ -496,7 +496,7 @@ def report(lexicon: Lexicon, sentences: Counter[str], discards: Counter[str], ra
     for name, cov in coverage_texts.items():
         n = cov["palabras"] or 1
         cells = [_format(cov["palabras"])] + [
-            f"{_format(cov[c])} ({cov[c] / n:.0%})" if c != "referencia entre las candidatas" or name != "texto_length.txt"
+            f"{_format(cov[c])} ({cov[c] / n:.0%})" if c != "referencia entre las candidatas" or name != "texto_largo.txt"
             else "—" for c in columns[1:]]
         L.append(f"| {name} | " + " | ".join(cells) + " |")
     return "\n".join(L) + "\n"
@@ -547,9 +547,9 @@ def main() -> None:
 
     print("3/3 informe y sample…", flush=True)
     cov = {n: coverage(lexicon, annotated_words(t)) for n, t in texts.items()}
-    long_text = TEXTS / "texto_length.txt"
+    long_text = TEXTS / "texto_largo.txt"
     if long_text.exists():
-        cov["texto_length.txt"] = coverage(lexicon, unannotated_words(long_text.read_text(encoding="utf-8")))
+        cov["texto_largo.txt"] = coverage(lexicon, unannotated_words(long_text.read_text(encoding="utf-8")))
     REPORT_PATH.write_text(report(lexicon, sentences, discards, raw, chunk_map, rows, leaks, tanaka_40_words(), cov),
                            encoding="utf-8")
     SAMPLE_PATH.write_text(sample_md(lexicon, reserves, selected), encoding="utf-8")

@@ -6,7 +6,7 @@ from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMainWindow, QMessageBox
 
-from .. import dictionary, recovery, texts
+from .. import recovery, texts
 from ..presenters import (
     PANEL_LIMIT,  # noqa: F401
     WAIT_LIMIT,  # noqa: F401
@@ -24,10 +24,9 @@ from ..services.autorecovery import AutoRecoveryService
 from ..services.recent_files import RecentFilesService
 from . import actions, message_boxes, panels, translations
 from .actions import FORMATS
-from .adapters import DiskDictionary, EditorAdapter, QtSettings
+from .adapters import EditorAdapter, QtSettings
 from .delegates import Delegates
 from .dialogs import (
-    DictionaryDialog,
     HighlightsDialog,
     NumberingDialog,
     ReadingDialog,
@@ -71,11 +70,9 @@ class MainWindow(QMainWindow, Delegates):
         geometry = self.settings.value("ventana/geometria")
         if geometry is None or not self.restoreGeometry(geometry):
             self.resize(900, 650)
-        self._previous_geometry = None
+        self._previous_geometry: bytes | None = None
 
         folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
-        self.dictionary_path = Path(folder) / "diccionario.json"
-        dictionary.activate(dictionary.load(self.dictionary_path))
 
         copies_folder = Path(recovery_folder or Path(folder) / recovery.RECOVERY_DIR)
         self._copies = AutoRecoveryService(copies_folder, QtLock)
@@ -89,7 +86,7 @@ class MainWindow(QMainWindow, Delegates):
         schedule = QTimer.singleShot
         self._analysis = AnalysisPresenter(editor, self, self._state, settings, self._jobs, schedule)
         self._main = MainPresenter(
-            editor, self, self._state, settings, self._jobs, DiskDictionary(self.dictionary_path),
+            editor, self, self._state, settings, self._jobs,
             schedule, zoom=initial_zoom,
             request_format=lambda: self._style.request_format(),
             panels_up_to_date=lambda: self._analysis.panels_up_to_date(),
@@ -240,13 +237,9 @@ class MainWindow(QMainWindow, Delegates):
 
     def ask_reading(
         self, title: str, word: str, candidates: list[str], empty_removes: bool
-    ) -> tuple[str, bool] | None:
+    ) -> str | None:
         dialog = ReadingDialog(self, title, word, candidates, empty_removes)
-        return (dialog.reading(), dialog.remember.isChecked()) if dialog.exec() else None
-
-    def ask_dictionary(self, entries: dict[str, str]) -> dict[str, str] | None:
-        dialog = DictionaryDialog(self, entries)
-        return dialog.entries() if dialog.exec() else None
+        return dialog.reading() if dialog.exec() else None
 
     def fill_highlight_menu(self) -> None:
         actions.fill_highlight_menu(self)

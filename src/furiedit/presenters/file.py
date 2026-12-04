@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import document, export
+from ..html_utils import HtmlError
 from ..log import get_logger
 from ..services.autorecovery import AutoRecoveryService
 from ..services.recent_files import RecentFilesService
@@ -45,6 +46,12 @@ AfterSave = Callable[[], None] | None
 
 def _nothing() -> None:
     pass
+
+
+def _error_text(err: Exception) -> str:
+    """Translated message for a typed error; an ``OSError`` gets a generic text (detail already logged)."""
+    key = getattr(err, "key", None)
+    return t(key) if isinstance(key, str) else t("error.detalle_archivo")
 
 
 class FilePresenter:
@@ -118,8 +125,9 @@ class FilePresenter:
         """Open a document without asking (the caller has already done so)."""
         try:
             html, data = document.load(str(path))
-        except (OSError, ValueError) as err:
-            self.view.show_error(t("error.abrir"), err)
+        except (OSError, document.DocumentError, HtmlError) as err:
+            logger.warning("Could not open %s: %s", path, err)
+            self.view.show_error(t("error.abrir"), _error_text(err))
             return False
         self.set_content(html, path, data)
         self.recent.add(path)
@@ -155,13 +163,14 @@ class FilePresenter:
         """Without a dialog. It is a new, unnamed, unsaved document: the .txt is untouched and not recent."""
         try:
             html, encoding = document.import_text(str(path))
-        except OSError as err:
-            self.view.show_error(t("error.importar"), err)
+        except (OSError, HtmlError) as err:
+            logger.warning("Could not import %s: %s", path, err)
+            self.view.show_error(t("error.importar"), _error_text(err))
             return
         self.set_content(html, None, None)
         self._mark_modified()
         self.view.show_notice(
-            t("aviso.importado", nombre=path.name, codificacion=encoding),
+            t("aviso.importado", nombre=path.name, codificacion=t(f"codificacion.{encoding}")),
             10000,
         )
 
@@ -188,7 +197,8 @@ class FilePresenter:
             try:
                 document.save(str(path), html or "", self.state.data)
             except OSError as err:
-                self.view.show_error(t("error.guardar"), err)
+                logger.warning("Could not save %s: %s", path, err)
+                self.view.show_error(t("error.guardar"), t("error.detalle_archivo"))
                 return
             self.state.path = path
             self.state.dirty = False
@@ -216,7 +226,8 @@ class FilePresenter:
             try:
                 write(str(path), html or "", self.state.data)
             except OSError as err:
-                self.view.show_error(t("error.exportar"), err)
+                logger.warning("Could not export %s: %s", path, err)
+                self.view.show_error(t("error.exportar"), t("error.detalle_archivo"))
                 return
             self.view.show_notice(t("aviso.exportado", ruta=path))
 
@@ -298,7 +309,8 @@ class FilePresenter:
         try:
             html, data = self.copies.load(copy_data["id"])
         except (OSError, ValueError) as err:
-            self.view.show_error(t("error.recuperar"), err)
+            logger.warning("Could not recover the copy %s: %s", copy_data["id"], err)
+            self.view.show_error(t("error.recuperar"), _error_text(err))
             return
         path = Path(copy_data["ruta"]) if copy_data["ruta"] else None
         self.set_content(html, path, data)

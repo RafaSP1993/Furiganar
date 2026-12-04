@@ -1,3 +1,4 @@
+import codecs
 import json
 
 import pytest
@@ -126,6 +127,24 @@ def test_normalize_keeps_unknown_keys():
     """Whatever a later version writes is not lost when saving again."""
     data = normalize({"resaltados": DEFAULT_DATA["resaltados"], "plantillas": {"x": 1}})
     assert data["plantillas"] == {"x": 1}
+
+
+def test_normalize_keeps_unknown_keys_inside_blocks(tmp_path):
+    """C-01: an unknown key inside a style, highlight, color or numbering survives save and load."""
+    data = normalize({
+        "resaltados": [{"id": "r1", "nombre": "r1", "color": "#aabbcc", "futuro": 1}],
+        "colores": [{"id": "c1", "nombre": "c1", "claro": "#111111", "oscuro": "#222222", "futuro": 2}],
+        "estilos": [{"id": "normal", "nombre": "Normal", "futuro": 3}],
+        "numeracion": {"activa": True, "posicion": "basura", "futuro": 4},
+    })
+    assert data["resaltados"][0]["futuro"] == 1
+    assert data["colores"][0]["futuro"] == 2
+    assert data["estilos"][0]["futuro"] == 3
+    assert data["numeracion"]["futuro"] == 4
+    assert data["numeracion"]["posicion"] == "abajo-centro"
+    f = tmp_path / "doc.html"
+    save(str(f), "", data)
+    assert load(str(f))[1] == data
 
 
 def test_normalize_does_not_mutate_the_original():
@@ -378,7 +397,9 @@ def test_furigana_default_and_clamped():
     assert normalize({"furigana": 45})["furigana"] == 45
     assert normalize({"furigana": 30})["furigana"] == 40
     assert normalize({"furigana": 90})["furigana"] == 60
-    assert normalize({"furigana": 52.6})["furigana"] == 53
+    assert normalize({"furigana": 41})["furigana"] == 40
+    assert normalize({"furigana": 52.6})["furigana"] == 55
+    assert normalize({"furigana": 53})["furigana"] == 55
     for bad in ("grande", None, True, [], float("nan")):
         assert normalize({"furigana": bad})["furigana"] == 50
 
@@ -443,38 +464,48 @@ JAPANESE = "日本語のテキスト。①と髙橋さん"
 def test_import_utf8(tmp_path):
     f = tmp_path / "a.txt"
     f.write_bytes((JAPANESE + "\n二行目\n").encode("utf-8"))
-    assert import_text(str(f)) == (f"<div>{JAPANESE}</div><div>二行目</div>", "UTF-8")
+    assert import_text(str(f)) == (f"<div>{JAPANESE}</div><div>二行目</div>", "utf-8")
 
 
 def test_import_utf8_with_bom(tmp_path):
     f = tmp_path / "a.txt"
     f.write_bytes(("\ufeff" + JAPANESE).encode("utf-8"))
-    assert import_text(str(f)) == (f"<div>{JAPANESE}</div>", "UTF-8 (con BOM)")
+    assert import_text(str(f)) == (f"<div>{JAPANESE}</div>", "utf-8-bom")
 
 
 def test_import_shift_jis(tmp_path):
     f = tmp_path / "a.txt"
     f.write_bytes((JAPANESE + "\r\n\r\n終わり\r\n").encode("cp932"))
     html, encoding = import_text(str(f))
-    assert encoding == "Shift-JIS"
+    assert encoding == "shift-jis"
     assert html == f"<div>{JAPANESE}</div><div><br></div><div>終わり</div>"
 
 
 def test_import_utf16_with_bom(tmp_path):
     f = tmp_path / "a.txt"
     f.write_bytes(JAPANESE.encode("utf-16"))
-    assert import_text(str(f)) == (f"<div>{JAPANESE}</div>", "UTF-16")
+    assert import_text(str(f)) == (f"<div>{JAPANESE}</div>", "utf-16")
 
 
 def test_utf8_first():
-    assert decode("アイウ".encode("utf-8")) == ("アイウ", "UTF-8")
-    assert decode(b"abc") == ("abc", "UTF-8")
+    assert decode("アイウ".encode("utf-8")) == ("アイウ", "utf-8")
+    assert decode(b"abc") == ("abc", "utf-8")
 
 
 def test_neither_utf8_nor_shift_jis():
     text, encoding = decode("あ".encode("cp932") + b"\x81")
     assert text.startswith("あ") and "\ufffd" in text
-    assert encoding.startswith("Shift-JIS") and "no se pudieron leer" in encoding
+    assert encoding == "shift-jis-replace"
+
+
+def test_utf8_bom_with_unreadable_bytes_warns():
+    text, encoding = decode(codecs.BOM_UTF8 + b"\xff")
+    assert "\ufffd" in text and encoding == "utf-8-bom-replace"
+
+
+def test_utf16_bom_with_unreadable_bytes_warns():
+    text, encoding = decode(codecs.BOM_UTF16_LE + b"\x00\xd8")
+    assert "\ufffd" in text and encoding == "utf-16-replace"
 
 
 def test_text_to_html_escapes_and_keeps_spaces():

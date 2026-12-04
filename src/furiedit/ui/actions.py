@@ -166,7 +166,6 @@ def _furigana_menu(window: "MainWindow") -> None:
         ("accion.editar_lectura", "F2", window.edit_reading),
         ("accion.furigana_manual", "Ctrl+Shift+M", window.manual_furigana),
         ("accion.remove_furigana", "Ctrl+Shift+Q", window.remove_furigana),
-        ("accion.diccionario", "", window.edit_dictionary),
     ]:
         action = _action(window, key)
         action.setShortcut(QKeySequence(shortcut))
@@ -414,7 +413,7 @@ def build_toolbar(window: "MainWindow") -> None:
     window.font_combo.setWritingSystem(QFontDatabase.WritingSystem.Japanese)
     window.font_combo.setEditable(False)
     window.font_combo.setMaximumWidth(220)
-    window.labels.tooltip(window.font_combo, "pista.font_combo")
+    window.labels.tooltip(window.font_combo, "pista.combo_fuente")
     for index in range(window.font_combo.count() - 1, -1, -1):
         if window.font_combo.itemText(index).startswith("@"):
             window.font_combo.removeItem(index)
@@ -426,7 +425,7 @@ def build_toolbar(window: "MainWindow") -> None:
     window.size_combo.addItems([str(size) for size in FONT_SIZES])
     window.size_combo.setValidator(QIntValidator(MIN_FONT_SIZE_PT, MAX_FONT_SIZE_PT, window))
     window.size_combo.setFixedWidth(64)
-    window.labels.tooltip(window.size_combo, "pista.size_combo")
+    window.labels.tooltip(window.size_combo, "pista.combo_tamano")
     window.size_combo.activated.connect(lambda _index: window.set_size_selection())
     window.size_combo.lineEdit().returnPressed.connect(window.set_size_selection)
     toolbar.addWidget(window.size_combo)

@@ -54,7 +54,7 @@ function avisarSeleccion(): void {
   temporizadorSel = window.setTimeout(() => pedir("sel"), 100);
 }
 
-// --- Funciones del puente (las que ya tiene el editor nuevo; el resto, en las tareas siguientes) ---
+// --- Funciones del puente ---
 
 function ponerContenido(html: string): void {
   // Un documento nuevo: sin historial ni aviso «mod», como el innerHTML de antes.
@@ -131,15 +131,9 @@ const comandos: Comandos = {
 } as Comandos;
 
 // Las funciones del puente van también en window: las pruebas las llaman directamente, como antes.
-// Las que aún no existen contestan null y lo dicen en la consola.
 const ventana = window as unknown as Record<string, unknown>;
 for (const nombre of COMANDOS_PUENTE) {
-  ventana[nombre] =
-    comandos[nombre] ??
-    (() => {
-      console.warn("Editor nuevo: " + nombre + " aún no está hecha");
-      return null;
-    });
+  ventana[nombre] = comandos[nombre]!;
 }
 paginas.iniciarPaginas();
 ctx.puente = iniciarPuente((nombre) => ventana[nombre] as Funcion | undefined);

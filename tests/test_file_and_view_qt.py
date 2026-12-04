@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("PySide6.QtWebEngineWidgets")
 
 import qt_common as qt  # noqa: E402
-from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtCore import QStandardPaths, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWebEngineCore import QWebEnginePage  # noqa: E402
 from qt_common import html, js, menu, menu_texts, pause, respond, wait_for  # noqa: E402
@@ -217,7 +217,8 @@ def test_autorecovery(window):
     set_html(v, "")
     ok &= check("Nuevo (o Abrir) descarta también la copia del documento de antes",
                 not (CARPETA_REC / f"{v.recovery_id}.html").exists())
-    REPORT_PATH.append(f"  - Carpeta de verdad (no se ha tocado): {pathlib.Path(v.dictionary_path).parent / 'recuperacion'}")
+    real_folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
+    REPORT_PATH.append(f"  - Carpeta de verdad (no se ha tocado): {pathlib.Path(real_folder) / recovery.RECOVERY_DIR}")
     assert ok, f"ver {OUTPUT}"
 
 

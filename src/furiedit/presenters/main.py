@@ -7,11 +7,10 @@ from typing import Any
 
 from .. import conversion, export, page
 from ..log import get_logger
-from ..readings import candidate_readings, kata_to_hira
+from ..readings import candidate_readings
 from ..render import furiganize_html, ime_furigana
 from ..texts import t
 from .ports import (
-    DictionaryPort,
     EditorMain,
     JobsPort,
     MainView,
@@ -35,7 +34,6 @@ class MainPresenter:
         state: DocumentState,
         settings: Settings,
         jobs: JobsPort,
-        dictionary: DictionaryPort,
         schedule: Scheduler,
         *,
         zoom: float = 1.0,
@@ -47,7 +45,7 @@ class MainPresenter:
     ) -> None:
         """Wire the other presenters' callables and the reading services."""
         self.editor, self.view, self.state = editor, view, state
-        self.settings, self.jobs, self.dictionary = settings, jobs, dictionary
+        self.settings, self.jobs = settings, jobs
         self.schedule = schedule
         self.zoom = zoom
         self._request_format = request_format
@@ -247,15 +245,12 @@ class MainPresenter:
                 self.view.show_notice(t("aviso.cursor_junto_a_furigana"))
                 return
             base = info["base"]
-            chosen = self.view.ask_reading(
+            reading = self.view.ask_reading(
                 t("dialogo.lectura.titulo_editar"), base, self._candidate_readings(base, info["lectura"]), True
             )
-            if chosen is None:
+            if reading is None:
                 return
-            reading, remember = chosen
             self.editor.set_reading(base, reading)
-            if remember:
-                self.remember(base, reading)
 
         self.editor.word_reading(on_info)
 
@@ -271,13 +266,10 @@ class MainPresenter:
                 return
             text = info["texto"].strip()
             title = t("dialogo.lectura.titulo_manual")
-            chosen = self.view.ask_reading(title, text, self._candidate_readings(text), False)
-            if chosen is None or not chosen[0]:
+            reading = self.view.ask_reading(title, text, self._candidate_readings(text), False)
+            if not reading:
                 return
-            reading, remember = chosen
             self.editor.set_selection_reading(info["texto"], reading)
-            if remember:
-                self.remember(text, reading)
 
         self.editor.selected_text(on_info)
 
@@ -289,26 +281,3 @@ class MainPresenter:
                 self.view.show_notice(t("aviso.nada_que_quitar"))
 
         self.editor.remove_furigana(on_removed)
-
-
-    def remember(self, word: str, reading: str) -> None:
-        """Save (or, with an empty reading, remove) a personal-dictionary reading."""
-        entries = self.dictionary.entries()
-        if reading.strip():
-            entries[word] = kata_to_hira(reading.strip())
-        else:
-            entries.pop(word, None)
-        self.save_dictionary(entries)
-
-    def edit_dictionary(self) -> None:
-        new_entries = self.view.ask_dictionary(self.dictionary.entries())
-        if new_entries is not None:
-            self.save_dictionary(new_entries)
-
-    def save_dictionary(self, entries: dict[str, str]) -> None:
-        try:
-            self.dictionary.save(entries)
-        except OSError as err:
-            self.view.show_error(t("error.guardar_diccionario"), err)
-            return
-        self.view.show_notice(t("aviso.diccionario_guardado"), 3000)

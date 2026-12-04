@@ -35,7 +35,7 @@ def concentration_mode(window: "MainWindow", active: bool) -> None:
     """Full screen without menus or bars: only the text (F11 / Esc)."""
     window.action_exit_focus.setEnabled(active)
     if active:
-        window._geometria_previa = window.saveGeometry()
+        window._previous_geometry = window.saveGeometry()
         window._estaba_maximizada = window.isMaximized()
         window.menuBar().hide()
         window.format_toolbar.hide()
@@ -55,5 +55,5 @@ def concentration_mode(window: "MainWindow", active: bool) -> None:
             window.showMaximized()
         else:
             window.showNormal()
-        window._geometria_previa = None
+        window._previous_geometry = None
     window.view.setFocus()

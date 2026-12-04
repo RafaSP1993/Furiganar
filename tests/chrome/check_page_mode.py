@@ -2,7 +2,7 @@
 import random
 import sys
 
-from common import Results, open_chrome, prepare, undo, url_editor
+from common import Results, has_pypdf, open_chrome, prepare, undo, url_editor
 from common import html as html_doc
 
 # isort: split
@@ -125,11 +125,15 @@ def check_calculation(page, res, url):
         res.check(f"{name}: las mismas páginas que el script de referencia",
                   app["paginas"] == ref["paginas"], f"{len(app['paginas'])} y {len(ref['paginas'])}")
         page.evaluate("() => mostrarFurigana(false)")
-        texts = pp.pdf_texts(pp.pdf_of(page, 210, 297, 15))
-        page.evaluate("() => mostrarFurigana(true)")
-        r = pc.compare(app, texts)
-        res.check(f"{name}: las mismas páginas que el PDF de Chrome (con el modo página puesto)",
-                  r["coincide"] and r["integro"], f"{r['paginas_calc']}/{r['paginas_pdf']}, desvío {r['desvio_max']}")
+        if has_pypdf():
+            texts = pp.pdf_texts(pp.pdf_of(page, 210, 297, 15))
+            page.evaluate("() => mostrarFurigana(true)")
+            r = pc.compare(app, texts)
+            res.check(f"{name}: las mismas páginas que el PDF de Chrome (con el modo página puesto)",
+                      r["coincide"] and r["integro"], f"{r['paginas_calc']}/{r['paginas_pdf']}, desvío {r['desvio_max']}")
+        else:
+            page.evaluate("() => mostrarFurigana(true)")
+            res.omit(f"{name}: las mismas páginas que el PDF de Chrome (pypdf no está)")
         view_ok(page, res, name)
 
 
@@ -140,16 +144,19 @@ def check_document(page, res):
     before = page.evaluate("""() => ({html: editor.innerHTML, doc: htmlDocumento(),
         caja: JSON.stringify(editor.getBoundingClientRect()),
         ultima: editor.lastElementChild.getBoundingClientRect().top})""")
-    continuous_pdf = pp.pdf_texts(pp.pdf_of(page, 210, 297, 15))
+    continuous_pdf = pp.pdf_texts(pp.pdf_of(page, 210, 297, 15)) if has_pypdf() else None
     page.evaluate("() => modoPagina(true)")
     in_page_mode = page.evaluate("() => ({html: editor.innerHTML, doc: htmlDocumento()})")
     res.check("con el modo página el HTML del editor y el que se guarda son los mismos",
               in_page_mode["html"] == before["html"] and in_page_mode["doc"] == before["doc"])
     res.check("el HTML guardado no lleva nada de las páginas",
               not any(x in in_page_mode["doc"] for x in ("hoja", "franja", "modo-pagina", "padding")))
-    page_pdf = pp.pdf_texts(pp.pdf_of(page, 210, 297, 15))
-    res.check("el PDF sale igual con el modo página que sin él (las reglas son solo de pantalla)",
-              page_pdf == continuous_pdf, f"{len(page_pdf)} y {len(continuous_pdf)} páginas")
+    if continuous_pdf is None:
+        res.omit("el PDF sale igual con el modo página que sin él (pypdf no está)")
+    else:
+        page_pdf = pp.pdf_texts(pp.pdf_of(page, 210, 297, 15))
+        res.check("el PDF sale igual con el modo página que sin él (las reglas son solo de pantalla)",
+                  page_pdf == continuous_pdf, f"{len(page_pdf)} y {len(continuous_pdf)} páginas")
     rule_count = page.evaluate("() => pruebas.paginas.reglas().length")
     res.check("hay reglas de franjas y relleno mientras se ve en modo página", rule_count > 0,
               f"{rule_count} reglas")
@@ -489,6 +496,9 @@ def check_numbers_in_pdf(page, res):
     from furiedit.document import NUMBER_FONT, NUMBER_SIZE_PX, normalize
 
     print("\n== 10. Números en el PDF: los mismos que en pantalla ==")
+    if not has_pypdf():
+        res.omit("los números del PDF son los de la pantalla (pypdf no está)")
+        return
     cases = [
         ("con títulos", {"activa": True}),
         ("con títulos", {"activa": True, "posicion": "abajo-derecha", "formato": "kanji", "inicio": 9, "total": True}),
@@ -715,7 +725,7 @@ def check_zoom(page, res):
     prepare_page(page, pc.texts()["largo (informativo)"])
     base = layout(page)["paginas"]
     initial_html = html_doc(page)
-    initial_pdf = pp.pdf_texts(pp.pdf_of(page, 210, 297, 15))
+    initial_pdf = pp.pdf_texts(pp.pdf_of(page, 210, 297, 15)) if has_pypdf() else None
     for zoom in (0.5, 0.9, 1.3, 2.0):
         applied = page.evaluate("(z) => ponerZoomVista(z)", zoom)
         page.evaluate("() => { pruebas.paginas.invalidarPaginas(); pruebas.paginas.paginar(); }")
@@ -749,8 +759,11 @@ def check_zoom(page, res):
     res.check("zoom 130 %: cada ¶ junto a la última letra de su párrafo", marks["mal"] == 0, repr(marks))
     page.evaluate("() => mostrarMarcas(false)")
     wait_for_pause(page)
-    res.check("zoom 130 %: el documento no cambia y el PDF sale igual (al 100 %)",
-              html_doc(page) == initial_html and pp.pdf_texts(pp.pdf_of(page, 210, 297, 15)) == initial_pdf)
+    if initial_pdf is None:
+        res.omit("zoom 130 %: el documento no cambia y el PDF sale igual (pypdf no está)")
+    else:
+        res.check("zoom 130 %: el documento no cambia y el PDF sale igual (al 100 %)",
+                  html_doc(page) == initial_html and pp.pdf_texts(pp.pdf_of(page, 210, 297, 15)) == initial_pdf)
     view = page.evaluate("() => { ponerZoomVista(1.3); modoPagina(false); const r = {z: zoomEfectivo(), clase: "
                          "document.documentElement.classList.contains('con-zoom')}; return r; }")
     res.check("al volver a continuo el zoom del editor se quita (lo vuelve a hacer Qt)",

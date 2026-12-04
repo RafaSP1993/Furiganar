@@ -1,7 +1,7 @@
 """Regression tests for HTML parsing with lxml."""
 import pytest
 
-from furiedit import document, export, readings
+from furiedit import document, export
 from furiedit.html_utils import tags_well_formed
 from furiedit.readings import Segment, has_kanji
 from furiedit.render import furiganize_html
@@ -72,11 +72,3 @@ def test_open_keeps_leading_newline(tmp_path):
     path = tmp_path / "doc.html"
     document.save(str(path), "\n<div>二</div>")
     assert document.load(str(path))[0] == "\n<div>二</div>"
-
-
-def test_personal_dictionary_swaps_entries_and_regex_atomically():
-    d = readings.PersonalDictionaryService({"田中": "たなか"})
-    d.update({"美咲": "みさき"})
-    assert d.split("美咲と田中") == [(0, 2, "みさき"), (2, 5, None)]
-    d.update({})
-    assert d.split("美咲") == [(0, 2, None)]

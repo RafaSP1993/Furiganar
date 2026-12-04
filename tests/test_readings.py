@@ -132,20 +132,6 @@ def test_model_does_not_touch_unknown_readings(monkeypatch):
     assert pairs(add_furigana("猫")) == [("猫", "ねこ")]
 
 
-def test_personal_dictionary_wins(monkeypatch):
-    with_tokens(monkeypatch, ("美", "ビ", "美", "名詞"), ("咲", "サキ", "咲", "名詞"), ("さん", "サン", "さん", "接尾辞"))
-    monkeypatch.setattr(readings, "_default_dictionary", readings.PersonalDictionaryService({"美咲": "みさき"}))
-    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings._default_dictionary)
-    assert pairs(add_furigana("美咲さん")) == [("美咲", "みさき"), ("さん", None)]
-
-
-def test_personal_dictionary_with_okurigana(monkeypatch):
-    with_tokens(monkeypatch, ("と", "ト", "と", "助詞"))
-    monkeypatch.setattr(readings, "_default_dictionary", readings.PersonalDictionaryService({"辛い": "つらい"}))
-    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings._default_dictionary)
-    assert pairs(add_furigana("辛いと")) == [("辛", "つら"), ("いと", None)]
-
-
 def test_predict_with_real_model():
     m = model.load()
 
@@ -168,10 +154,8 @@ def test_core():
     assert model.core("１日", 0, 2) == (0, 2)
 
 
-def test_candidate_readings(monkeypatch):
-    monkeypatch.setattr(readings, "_default_dictionary", readings.PersonalDictionaryService({"辛": "からい"}))
-    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings._default_dictionary)
-    assert candidate_readings("辛", "つら") == ["つら", "からい", "から"]
+def test_candidate_readings():
+    assert candidate_readings("辛", "つら")[:2] == ["つら", "から"]
     assert candidate_readings("開", "ひら") == ["ひら", "あ"]
     assert candidate_readings("猫", "ねこ") == ["ねこ"]
     assert candidate_readings("１日") == ["いちにち", "ついたち"]

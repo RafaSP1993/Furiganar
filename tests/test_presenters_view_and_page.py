@@ -63,7 +63,7 @@ def test_initial_zoom_comes_from_saved_setting():
     from furiedit.presenters import MainPresenter
 
     m = Setup()
-    p = MainPresenter(m.editor, m.view, m.state, m.settings, m.jobs, m.dictionary, m.scheduler, zoom=1.5)
+    p = MainPresenter(m.editor, m.view, m.state, m.settings, m.jobs, m.scheduler, zoom=1.5)
     p.apply_zoom()
     assert m.view.arguments("set_qt_zoom") == [(1.5,)]
 

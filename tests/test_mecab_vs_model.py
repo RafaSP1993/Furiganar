@@ -335,7 +335,7 @@ def _feature_rows(lexicon):
                 if num:
                     matches = [x for x in lexicon.get(num + t, {}) if x.endswith(reading) and len(x) > len(reading)]
                     k = i
-                    while k > 0 and sentence[k - 1] in knp._NUMERICS:
+                    while k > 0 and sentence[k - 1] in knp._NUMERIC:
                         k -= 1
                     if len(matches) == 1 and k < i:
                         t, reading, i = num + t, matches[0], k
@@ -483,8 +483,7 @@ def report(layers, not_comparable, problems, warnings, others, failures, extra, 
          f"Generado por `tests/test_mecab_vs_model.py` el {date.today().isoformat()} ({extra['segundos']:.0f} s "
          "hasta el informe). No se versiona (lleva frases de los corpus y de la prensa). **MeCab solo** = "
          "`add_furigana(use_model=False)`; **MeCab + modelo** = la app: SVM lineal de candidatas (umbral "
-         f"{extra['umbral']}, {extra['trozos']} trozos en su léxico); los dos por `render.furiganize_html`, con el "
-         "diccionario personal vacío. «Con "
+         f"{extra['umbral']}, {extra['trozos']} trozos en su léxico); los dos por `render.furiganize_html`. «Con "
          f"candidatas»: el trozo tiene dos o más lecturas con ≥ {benchmark.MINIMUM} ejemplos cada una en el léxico de "
          "candidatas. McNemar exacto, dos colas, sobre gana/pierde.", ""]
     L += ["## Formato y textos de la capa 4", ""]
@@ -583,12 +582,11 @@ def report(layers, not_comparable, problems, warnings, others, failures, extra, 
 @pytest.mark.slow
 @pytest.mark.data
 @pytest.mark.skipif(not cand.LEXICON_PATH.exists(), reason="falta ml/datos/candidatas_lexico.json.gz")
-def test_comparison_report(monkeypatch):
+def test_comparison_report():
     """Both systems on layers 3 and 4, the control set and the KWDLC and Wikipedia test parts."""
     pytest.importorskip("fugashi")
-    from furiedit import model, readings
+    from furiedit import model
 
-    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings.PersonalDictionaryService())
     t0 = time.time()
     lexicon = cand.load_lexicon(cand.LEXICON_PATH)
     ambiguous = _ambiguous(lexicon)

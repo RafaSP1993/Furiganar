@@ -71,8 +71,7 @@ class FakeView:
         self.mode = "fondo"
         self.categories = ["a", "b"]
         self.with_endings = True
-        self.reading: tuple[str, bool] | None = None
-        self.dictionary: dict[str, str] | None = None
+        self.reading: str | None = None
         self.page: int | None = None
         self.styles: list[dict[str, Any]] | None = None
         self.highlights: list[dict[str, Any]] | None = None
@@ -105,7 +104,7 @@ class FakeView:
     def show_notice(self, text: str, ms: int = 4000) -> None:
         self._record("show_notice", text, ms)
 
-    def show_error(self, title: str, error: Exception) -> None:
+    def show_error(self, title: str, error: Exception | str) -> None:
         self._record("show_error", title, error)
 
     def is_vertical(self) -> bool:
@@ -161,13 +160,9 @@ class FakeView:
 
     def ask_reading(
         self, title: str, word: str, candidates: list[str], empty_removes: bool
-    ) -> tuple[str, bool] | None:
+    ) -> str | None:
         self.dialogs.append(("lectura", (title, word, candidates, empty_removes)))
         return self.reading
-
-    def ask_dictionary(self, entries: dict[str, str]) -> dict[str, str] | None:
-        self.dialogs.append(("diccionario", (dict(entries),)))
-        return self.dictionary
 
     def fill_highlight_menu(self) -> None:
         self._record("fill_highlight_menu")
@@ -304,22 +299,6 @@ class FakeJobs:
             on_finish(result)
 
 
-class FakeDictionary:
-    def __init__(self, entries: dict[str, str] | None = None, fails: bool = False) -> None:
-        self._entries = dict(entries or {})
-        self.fails = fails
-        self.saved: list[dict[str, str]] = []
-
-    def entries(self) -> dict[str, str]:
-        return dict(self._entries)
-
-    def save(self, entries: dict[str, str]) -> None:
-        if self.fails:
-            raise OSError("disco lleno")
-        self._entries = dict(entries)
-        self.saved.append(dict(entries))
-
-
 class FakeLocks:
     """Stands in for `QLockFile` (`services.autorecovery.Lock`): `busy` are the paths of open windows (from another FuriEdit). Records every lock that is taken or released."""
 
@@ -358,7 +337,6 @@ class Setup:
         self.state = DocumentState()
         self.settings = FakeSettings()
         self.jobs = FakeJobs()
-        self.dictionary = FakeDictionary()
         self.scheduler = FakeScheduler()
         self.analysis = AnalysisPresenter(
             self.editor, self.view, self.state, self.settings, self.jobs, self.scheduler,
@@ -367,7 +345,7 @@ class Setup:
             analysis_css=lambda: "/* css */",
         )
         self.main = MainPresenter(
-            self.editor, self.view, self.state, self.settings, self.jobs, self.dictionary, self.scheduler,
+            self.editor, self.view, self.state, self.settings, self.jobs, self.scheduler,
             request_format=lambda: self.style.request_format(),
             panels_up_to_date=lambda: self.analysis.panels_up_to_date(),
             furiganize=lambda html: html.replace("日", "<ruby>日<rt>ひ</rt></ruby>"),

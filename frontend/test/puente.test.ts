@@ -10,8 +10,8 @@ function nombresDeSchemas(): string[] {
   // Vitest se ejecuta en frontend/ (npm test).
   const ruta = resolve(process.cwd(), "../src/furiedit/schemas.py");
   const texto = readFileSync(ruta, "utf-8");
-  const bloque = /ComandoEditor = Literal\[(.*?)\]/s.exec(texto);
-  if (!bloque) throw new Error("no está ComandoEditor en schemas.py");
+  const bloque = /EditorCommand = Literal\[(.*?)\]/s.exec(texto);
+  if (!bloque) throw new Error("no está EditorCommand en schemas.py");
   return [...bloque[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
 }
 
@@ -27,7 +27,7 @@ const funciones: Record<string, Funcion> = {
 const buscar = (nombre: string) => funciones[nombre];
 
 describe("la lista blanca", () => {
-  it("tiene las 61 funciones de schemas.ComandoEditor, en el mismo orden y sin repetir", () => {
+  it("tiene las 61 funciones de schemas.EditorCommand, en el mismo orden y sin repetir", () => {
     expect(COMANDOS_PUENTE.length).toBe(61);
     expect(new Set(COMANDOS_PUENTE).size).toBe(61);
     expect([...COMANDOS_PUENTE]).toEqual(nombresDeSchemas());
