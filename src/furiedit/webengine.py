@@ -91,7 +91,7 @@ def _test_command() -> list[str]:
 
 
 def _test_in_process() -> bool | None:
-    """Run ``run_test()`` in another process; None if it could not launch (a hang counts as not starting)."""
+    """Run ``run_test()`` in another process; None if it could not launch or timed out (the sandbox is kept)."""
     try:
         result = subprocess.run(
             _test_command(),

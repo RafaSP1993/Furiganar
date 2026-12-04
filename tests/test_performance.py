@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-TEXT = Path(__file__).parent / "datos" / "texto_length.txt"
+TEXT = Path(__file__).parent / "datos" / "texto_largo.txt"
 LIMITE_S = 3.0
 
 

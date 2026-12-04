@@ -15,8 +15,8 @@ def export_html(path: str, editor_html: str, data: dict[str, Any] | None = None)
 
 
 def export_text(path: str, editor_html: str, data: dict[str, Any] | None = None) -> None:
-    """Write plain text; ``data`` is unused but keeps every exporter signature equal."""
-    atomic_write_text(path, to_text(editor_html), encoding="utf-8")
+    """Write plain text with Windows line breaks (RF-21.3); ``data`` keeps every exporter signature equal."""
+    atomic_write_text(path, to_text(editor_html), encoding="utf-8", newline="\r\n")
 
 
 def _is_page_break(element: HtmlElement) -> bool:

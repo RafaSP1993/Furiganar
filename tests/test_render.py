@@ -119,24 +119,24 @@ def fake_mecab(readings):
     return lambda text: [Segment(t, r) for t, r in readings]
 
 
-def test_ime_wins_over_dictionary():
+def test_ime_reading_wins_over_mecab():
     analyzer = fake_mecab([("辛", "から"), ("い", None)])
     assert ime_furigana("辛い", "つらい", analyzer) == "<ruby>辛<rt>つら</rt></ruby>い"
 
 
-def test_ime_equal_to_dictionary_uses_its_splits():
+def test_ime_equal_to_mecab_uses_its_splits():
     analyzer = fake_mecab([("天気", "てんき"), ("予報", "よほう")])
     assert ime_furigana("天気予報", "てんきよほう", analyzer) == (
         "<ruby>天気<rt>てんき</rt></ruby><ruby>予報<rt>よほう</rt></ruby>"
     )
 
 
-def test_ime_prediction_uses_dictionary():
+def test_ime_prediction_uses_mecab():
     analyzer = fake_mecab([("日本語", "にほんご")])
     assert ime_furigana("日本語", "にほ", analyzer) == "<ruby>日本語<rt>にほんご</rt></ruby>"
 
 
-def test_ime_without_kana_or_match_uses_dictionary():
+def test_ime_without_kana_or_match_uses_mecab():
     analyzer = fake_mecab([("食", "た"), ("べる", None)])
     expected = "<ruby>食<rt>た</rt></ruby>べる"
     assert ime_furigana("食べる", "", analyzer) == expected

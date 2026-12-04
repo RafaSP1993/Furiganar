@@ -111,71 +111,17 @@ def _field(word: Any, name: str) -> str | None:
     return str(value) if value and value != "*" else None
 
 
-class PersonalDictionaryService:
-    """Active personal dictionary ``{word: reading}`` with its regex precompiled."""
-
-    def __init__(self, entries: dict[str, str] | None = None) -> None:
-        self._state: tuple[dict[str, str], re.Pattern[str] | None] = ({}, None)
-        if entries:
-            self.update(entries)
-
-    @property
-    def entries(self) -> dict[str, str]:
-        """Copy of the active entries (hiragana, no empties)."""
-        return dict(self._state[0])
-
-    def update(self, entries: dict[str, str]) -> None:
-        """Replace entries and compile the regex (longest words first)."""
-        cleaned: dict[str, str] = {}
-        for word, reading in entries.items():
-            word, reading = word.strip(), kata_to_hira(reading.strip())
-            if word and reading:
-                cleaned[word] = reading
-        pattern = (
-            re.compile("|".join(re.escape(word) for word in sorted(cleaned, key=len, reverse=True)))
-            if cleaned
-            else None
-        )
-        self._state = (cleaned, pattern)
-
-    def get(self, word: str, default: str = "") -> str:
-        """Return the personal reading of ``word``, or ``default`` when absent."""
-        return self._state[0].get(word, default)
-
-    def split(self, text: str) -> list[tuple[int, int, str | None]]:
-        """Return ``(start, end, reading)`` chunks; personal-dictionary chunks carry their reading."""
-        entries, pattern = self._state
-        if not pattern:
-            return [(0, len(text), None)]
-        out: list[tuple[int, int, str | None]] = []
-        pos = 0
-        for match in pattern.finditer(text):
-            if match.start() > pos:
-                out.append((pos, match.start(), None))
-            out.append((match.start(), match.end(), entries[match.group()]))
-            pos = match.end()
-        if pos < len(text):
-            out.append((pos, len(text), None))
-        return out
-
-
 class ReadingAnalyzer:
     """Injectable morphological analysis (MeCab) and furigana assignment service."""
 
     def __init__(
         self,
         model_provider: model.ReadingModelProvider | None = None,
-        dictionary: PersonalDictionaryService | None = None,
         tagger: Any = None,
     ) -> None:
         self._model_provider = model_provider or model._default_provider
-        self._dictionary = dictionary or _default_dictionary
         self._tagger = tagger
         self._tagger_lock = threading.Lock()
-
-    @property
-    def dictionary(self) -> PersonalDictionaryService:
-        return self._dictionary
 
     @property
     def model_provider(self) -> model.ReadingModelProvider:
@@ -209,13 +155,7 @@ class ReadingAnalyzer:
 
     def add_furigana(self, text: str, use_model: bool = True) -> list[Segment]:
         """Analyze ``text`` and return segments with readings over kanji."""
-        segments: list[Segment] = []
-        for start, end, fixed in self._dictionary.split(text):
-            if fixed is not None:
-                segments += [Segment(t, r) for t, r in split_okurigana(text[start:end], fixed)]
-            else:
-                segments += self._analyze(text, start, end, use_model)
-        return _join(segments)
+        return _join(self._analyze(text, 0, len(text), use_model))
 
     def _analyze(
         self, text: str, start: int, end: int, use_model: bool, neighbors: Neighbors | None = None
@@ -282,9 +222,9 @@ class ReadingAnalyzer:
         return out
 
     def candidate_readings(self, base: str, current: str = "") -> list[str]:
-        """Readings to offer in F2: current, personal, known, and model lexicon."""
+        """Readings to offer in F2: current, known, and model lexicon."""
         reading_model = self._model_provider.get()
-        candidates = [current, self._dictionary.get(base)]
+        candidates = [current]
         candidates += ALTERNATIVE_READINGS.get(base, []) + (reading_model.readings(base) if reading_model else [])
         seen: set[str] = set()
         out: list[str] = []
@@ -295,18 +235,12 @@ class ReadingAnalyzer:
         return out
 
 
-_default_dictionary = PersonalDictionaryService()
-_default_analyzer = ReadingAnalyzer(model._default_provider, _default_dictionary)
+_default_analyzer = ReadingAnalyzer(model._default_provider)
 
 
 def analyzer() -> ReadingAnalyzer:
     """Return the app analyzer (used by this module's functions)."""
     return _default_analyzer
-
-
-def personal_dictionary() -> PersonalDictionaryService:
-    """Return the app's active personal dictionary."""
-    return _default_analyzer.dictionary
 
 
 def tokens(text: str) -> list[Token]:
@@ -334,11 +268,6 @@ def counter_reading(number: str, counter: str, before: str, after: str) -> tuple
 def add_furigana(text: str, use_model: bool = True) -> list[Segment]:
     """Analyze ``text`` and return segments with readings over kanji."""
     return _default_analyzer.add_furigana(text, use_model=use_model)
-
-
-def _split_by_dictionary(text: str) -> list[tuple[int, int, str | None]]:
-    """Return ``(start, end, reading)`` chunks; personal-dictionary chunks carry their reading."""
-    return personal_dictionary().split(text)
 
 
 def _neighbors(tokens_list: list[Token], start: int) -> Neighbors:
@@ -408,7 +337,7 @@ def _preferred(word: str, following: str) -> str | None:
 
 
 def candidate_readings(base: str, current: str = "") -> list[str]:
-    """Readings to offer in F2: current, personal, known, and model lexicon."""
+    """Readings to offer in F2: current, known, and model lexicon."""
     return _default_analyzer.candidate_readings(base, current)
 
 

@@ -17,7 +17,7 @@ class EditorFurigana(Protocol):
     def set_furigana_on_type(self, active: bool) -> None: ...
 
     def request_furigana_selection(self, response: Response) -> None:
-        """Reply ``{content, version}`` or None. Content is opaque to the presenter."""
+        """Reply ``{html, version}`` or None. The HTML is opaque to the presenter."""
         ...
 
     def finish_furigana_request(self, version: int, content: str | None, response: Response) -> None:
@@ -31,7 +31,7 @@ class EditorFurigana(Protocol):
     def set_pending_furigana(self, ident: int, content: str) -> None: ...
 
     def word_reading(self, response: Response) -> None:
-        """Reply ``{base, reading}`` for the furigana word next to the cursor (or under the click), or None."""
+        """Reply ``{base, lectura}`` for the furigana word next to the cursor (or under the click), or None."""
         ...
 
     def set_reading(self, word: str, reading: str) -> None:
@@ -39,7 +39,7 @@ class EditorFurigana(Protocol):
         ...
 
     def selected_text(self, response: Response) -> None:
-        """Reply ``{text, multiline}`` for the selection or None."""
+        """Reply ``{texto, multilinea}`` for the selection or None."""
         ...
 
     def set_selection_reading(self, text: str, reading: str) -> None: ...
@@ -157,7 +157,7 @@ class EditorAnalysis(Protocol):
     def analysis_available(self, response: Response) -> None: ...
 
     def analysis_data(self, response: Response) -> None:
-        """Reply ``{text, breaks, version}`` or None."""
+        """Reply ``{texto, breaks, version}`` or None."""
         ...
 
     def paint_analysis(self, version: int, spans: list[Any], response: Response) -> None:
@@ -227,16 +227,6 @@ class JobsPort(Protocol):
     def discard_job(self, key: str) -> bool: ...
 
 
-class DictionaryPort(Protocol):
-    """The personal dictionary: copy of active entries plus save + activate."""
-
-    def entries(self) -> dict[str, str]: ...
-
-    def save(self, entries: dict[str, str]) -> None:
-        """Write the file and activate the entries."""
-        ...
-
-
 class BaseView(Protocol):
     def focus_editor(self) -> None: ...
 
@@ -248,7 +238,9 @@ class BaseView(Protocol):
         """Temporary message in the status bar."""
         ...
 
-    def show_error(self, title: str, error: Exception) -> None: ...
+    def show_error(self, title: str, error: Exception | str) -> None:
+        """An error dialog: the presenter passes a translated text or an exception."""
+        ...
 
 
 class ModeView(Protocol):
@@ -302,11 +294,9 @@ class MainView(BaseView, ModeView, Protocol):
 
     def ask_reading(
         self, title: str, word: str, candidates: list[str], empty_removes: bool
-    ) -> tuple[str, bool] | None:
-        """Reading dialog. Return ``(reading, remember)``, or None when cancelled."""
+    ) -> str | None:
+        """Reading dialog. Return the reading, or None when cancelled."""
         ...
-
-    def ask_dictionary(self, entries: dict[str, str]) -> dict[str, str] | None: ...
 
 
 class StyleView(BaseView, ModeView, Protocol):
@@ -349,11 +339,11 @@ class FileView(BaseView, Protocol):
         ...
 
     def ask_save_changes(self) -> str | None:
-        """Unsaved changes: "save", "discard", or None when cancelled."""
+        """Unsaved changes: "guardar", "descartar", or None when cancelled."""
         ...
 
     def ask_recovery(self, name: str, date: str) -> str | None:
-        """A crash copy: "recover", "discard", or None ("Not now")."""
+        """A crash copy: "recuperar", "descartar", or None ("Not now")."""
         ...
 
     def show_warning(self, title: str, text: str) -> None: ...

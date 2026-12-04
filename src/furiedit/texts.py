@@ -112,7 +112,6 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
     "accion.editar_lectura": ("&Editar lectura…", "&Edit Reading…", "読みの編集(&E)…"),
     "accion.furigana_manual": ("Furigana &manual…", "&Manual Furigana…", "手動でふりがなを付ける(&M)…"),
     "accion.remove_furigana": ("&Quitar furigana", "&Remove Furigana", "ふりがなを外す(&Q)"),
-    "accion.diccionario": ("&Diccionario personal…", "Personal &Dictionary…", "ユーザー辞書(&D)…"),
     "accion.mostrar_furigana": ("Mostrar &furigana", "Show &Furigana", "ふりがなを表示(&F)"),
     "accion.furigana_auto": (
         "Furigana auto&mático al escribir",
@@ -405,11 +404,6 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
         "There is no furigana to remove here.",
         "ここには外せるふりがながありません。",
     ),
-    "aviso.diccionario_guardado": (
-        "Diccionario personal guardado.",
-        "Personal dictionary saved.",
-        "ユーザー辞書を保存しました。",
-    ),
     "aviso.selecciona_para_formato": (
         "Selecciona primero el texto al que quieres dar formato.",
         "First select the text you want to format.",
@@ -524,11 +518,6 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
         "Could not add the furigana",
         "ふりがなを付けられませんでした",
     ),
-    "error.guardar_diccionario": (
-        "No se pudo guardar el diccionario personal",
-        "Could not save the personal dictionary",
-        "ユーザー辞書を保存できませんでした",
-    ),
     "error.abrir": ("No se pudo abrir el archivo", "Could not open the file", "ファイルを開けませんでした"),
     "error.importar": (
         "No se pudo importar el archivo",
@@ -540,6 +529,36 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
     "error.crear": ("No se pudo crear {ruta}", "Could not create {ruta}", "{ruta} を作成できませんでした"),
     "error.recuperar": ("No se pudo recuperar la copia", "Could not recover the copy", "コピーを回復できませんでした"),
     "error.analizar": ("No se pudo analizar el texto", "Could not analyze the text", "本文を解析できませんでした"),
+    "error.no_documento": (
+        "El archivo no es un documento de FuriEdit.",
+        "The file is not a FuriEdit document.",
+        "FuriEdit の文書ではありません。",
+    ),
+    "error.leer_html": ("No se pudo leer el HTML.", "Could not read the HTML.", "HTML を読み取れませんでした。"),
+    "error.detalle_archivo": (
+        "No se pudo completar la operación con el archivo. El detalle está en el registro.",
+        "The file operation could not be completed. The detail is in the log.",
+        "ファイル操作を完了できませんでした。詳細はログにあります。",
+    ),
+    "codificacion.utf-8": ("UTF-8", "UTF-8", "UTF-8"),
+    "codificacion.utf-8-bom": ("UTF-8 (con BOM)", "UTF-8 (with BOM)", "UTF-8（BOM 付き）"),
+    "codificacion.utf-16": ("UTF-16", "UTF-16", "UTF-16"),
+    "codificacion.shift-jis": ("Shift-JIS", "Shift-JIS", "Shift-JIS"),
+    "codificacion.utf-8-bom-replace": (
+        "UTF-8 (con BOM; con caracteres que no se pudieron leer)",
+        "UTF-8 (with BOM; some characters could not be read)",
+        "UTF-8（BOM 付き、読めない文字あり）",
+    ),
+    "codificacion.utf-16-replace": (
+        "UTF-16 (con caracteres que no se pudieron leer)",
+        "UTF-16 (some characters could not be read)",
+        "UTF-16（読めない文字あり）",
+    ),
+    "codificacion.shift-jis-replace": (
+        "Shift-JIS (con caracteres que no se pudieron leer)",
+        "Shift-JIS (some characters could not be read)",
+        "Shift-JIS（読めない文字あり）",
+    ),
     "archivo.abrir": ("Abrir", "Open", "開く"),
     "archivo.importar": ("Importar texto", "Import text", "テキストのインポート"),
     "archivo.guardar_como": ("Guardar como", "Save as", "名前を付けて保存"),
@@ -633,11 +652,6 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
     ),
     "dialogo.lectura.titulo_editar": ("Editar lectura", "Edit reading", "読みの編集"),
     "dialogo.lectura.titulo_manual": ("Furigana manual", "Manual furigana", "手動でふりがなを付ける"),
-    "dialogo.lectura.recordar": (
-        "Usar siempre esta lectura (diccionario personal)",
-        "Always use this reading (personal dictionary)",
-        "常にこの読みを使う（ユーザー辞書）",
-    ),
     "dialogo.lectura.pista_lista": (
         "Despliega la lista para ver otras lecturas conocidas.",
         "Open the list to see other known readings.",
@@ -649,17 +663,6 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
         "空にするとふりがなを外します。",
     ),
     "dialogo.lectura.lectura": ("Lectura:", "Reading:", "読み:"),
-    "dialogo.diccionario.titulo": ("Diccionario personal", "Personal dictionary", "ユーザー辞書"),
-    "dialogo.diccionario.palabra": ("Palabra", "Word", "単語"),
-    "dialogo.diccionario.lectura": ("Lectura", "Reading", "読み"),
-    "dialogo.diccionario.ayuda": (
-        "Estas lecturas se usan siempre al poner furigana automático en textos nuevos.\n"
-        "Incluye el okurigana si quieres limitarlas a una forma (辛い → つらい).",
-        "These readings are always used when adding automatic furigana to new text.\n"
-        "Include the okurigana if you want to limit them to one form (辛い → つらい).",
-        "これらの読みは、新しく入力した文字に自動でふりがなを付けるときに常に使われます。\n"
-        "送りがなを含めると、その形だけに限定できます（辛い → つらい）。",
-    ),
     "boton.anadir": ("&Añadir", "&Add", "追加(&A)"),
     "boton.quitar": ("&Quitar", "&Remove", "削除(&R)"),
     "boton.cambiar_color": ("Cambiar &color…", "Change &Color…", "色の変更(&C)…"),

@@ -14,7 +14,7 @@ pytest.importorskip("PySide6.QtPdf")
 import pages_common as pp  # noqa: E402
 import qt_common as qt  # noqa: E402
 from PySide6 import __version__ as PYSIDE  # noqa: E402
-from PySide6.QtCore import QSettings, Qt, QTimer, qVersion  # noqa: E402
+from PySide6.QtCore import Qt, QTimer, qVersion  # noqa: E402
 from PySide6.QtPdf import QPdfDocument  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
@@ -171,7 +171,7 @@ def _diagnostics(v):
     page_mode(v, False)
 
 
-def test_menu_and_button(window):
+def test_menu_and_button(window, saved_settings):
     v = window
     view_menu = next(a.menu() for a in v.menuBar().actions() if a.text().replace("&", "") == "Ver")
     action = next((a for a in view_menu.actions() if a.text().replace("&", "") == "Modo página"), None)
@@ -187,7 +187,7 @@ def test_menu_and_button(window):
                 v.action_page.isChecked() and v.page_button.text() == "Página" and info["activo"] and info["paginas"] == 8,
                 repr(info))
     ok &= check("se recuerda en QSettings (vista/pagina)",
-                QSettings("FuriEdit", "FuriEdit").value("vista/pagina", False, type=bool) is True)
+                saved_settings.value("vista/pagina", False, type=bool) is True)
     ok &= check("cambiar de modo no marca el documento como cambiado", not v.dirty)
     before = js(v, "htmlDocumento()")
     page_mode(v, False)

@@ -25,7 +25,7 @@ check = REPORT_PATH.check
 
 
 @pytest.fixture(scope="module")
-def window(bot):
+def window(bot, saved_settings):
     v = qt.open_window()
     yield v
     v.dirty = False

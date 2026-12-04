@@ -162,9 +162,6 @@ class Delegates:
     def remove_furigana(self) -> None:
         self._main.remove_furigana()
 
-    def edit_dictionary(self) -> None:
-        self._main.edit_dictionary()
-
     def apply_format(self, key: str) -> None:
         self._style.apply_format(key)
 

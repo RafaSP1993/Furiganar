@@ -17,7 +17,7 @@ from ..grammar import CATEGORIES
 from ..texts import t
 from .icons import color_icon
 
-MODES = [("background", "analisis.modo_background"), ("subrayado", "analisis.modo_subrayado")]
+MODES = [("fondo", "analisis.modo_fondo"), ("subrayado", "analisis.modo_subrayado")]
 
 
 class AnalysisPanel(QDockWidget):

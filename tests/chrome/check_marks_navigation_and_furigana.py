@@ -321,7 +321,7 @@ def test_page_break(page, cdp, res, export):
         pages = [unicodedata.normalize("NFKC", p.extract_text().strip()) for p in reader.pages]
         res.check("PDF: cada salto empieza hoja (tres hojas: 一, 二, 三)", pages == ["一", "二", "三"], repr(pages))
     except ImportError:
-        res.check("PDF: pypdf no está; se mira solo la impresión", True)
+        res.omit("PDF: cada salto empieza hoja (pypdf no está)")
     prepare_view(page, f"<div>一</div>{S}<div>二</div>", vertical=True)
     width = page.evaluate("() => editor.querySelector('.salto').getBoundingClientRect().width")
     res.check("en vertical se ve (columna con la raya)", width > 15, f"{width:.1f} px")

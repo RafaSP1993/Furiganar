@@ -11,6 +11,7 @@ from lxml.html import HtmlElement
 
 __all__ = [
     "HtmlElement",
+    "HtmlError",
     "inner_html",
     "is_element",
     "new_element",
@@ -31,6 +32,14 @@ _WELL_FORMED = re.compile(
 )
 
 
+class HtmlError(ValueError):
+    """An HTML reading error with a text key, so the view translates it (RF-43)."""
+
+    def __init__(self, key: str) -> None:
+        super().__init__(key)
+        self.key = key
+
+
 def tags_well_formed(html: str) -> bool:
     """Return whether all tags in the fragment are well written, without lxml/libxml2."""
     end = 0
@@ -49,7 +58,7 @@ def parse_fragment(html: str) -> HtmlElement:
     doc = lxml.html.document_fromstring(f"<html><body>{html}</body></html>")
     body = doc.find("body")
     if body is None:
-        raise ValueError("Could not read the HTML.")
+        raise HtmlError("error.leer_html")
     return body
 
 
@@ -58,7 +67,7 @@ def parse_document(text: str) -> HtmlElement:
     try:
         return lxml.html.document_fromstring(text)
     except (etree.ParserError, ValueError) as err:
-        raise ValueError("Could not read the HTML.") from err
+        raise HtmlError("error.leer_html") from err
 
 
 def is_element(node: HtmlElement) -> bool:

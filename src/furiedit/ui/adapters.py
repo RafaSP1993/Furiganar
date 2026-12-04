@@ -1,12 +1,10 @@
-"""Adapters between the presenters and the JS editor, QSettings, and the personal dictionary."""
+"""Adapters between the presenters and the JS editor and QSettings."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from pathlib import Path
 from typing import Any
 
-from .. import dictionary, readings
 from ..render import ruby_html
 from ..schemas import EditorCommand
 
@@ -246,18 +244,4 @@ class QtSettings:
         self._settings.setValue(key, value)
 
 
-class DiskDictionary:
-    """``DictionaryPort`` over the ``readings`` service and the user's file."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = path
-
-    def entries(self) -> dict[str, str]:
-        return readings.personal_dictionary().entries
-
-    def save(self, entries: dict[str, str]) -> None:
-        dictionary.save(self.path, entries)
-        dictionary.activate(entries)
-
-
-__all__ = ["DiskDictionary", "EditorAdapter", "QtSettings"]
+__all__ = ["EditorAdapter", "QtSettings"]

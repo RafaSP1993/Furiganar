@@ -41,12 +41,9 @@ def test_control_texts_well_annotated():
 
 @pytest.mark.mecab
 @pytest.mark.slow
-def test_no_reading_fails_except_known_defects(monkeypatch):
+def test_no_reading_fails_except_known_defects():
     """Check that no reading fails except the known defects."""
     pytest.importorskip("fugashi")
-    from furiedit import readings
-
-    monkeypatch.setattr(readings._default_analyzer, "_dictionary", readings.PersonalDictionaryService())
     known = defects()
     seen: set = set()
     summary, new_failures, fixed, model, spaces, detail = [], [], [], [], [], []

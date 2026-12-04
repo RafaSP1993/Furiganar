@@ -1,4 +1,4 @@
-"""Check that the editor loads and exposes its bridge: the 58 commands, the fake bridge and the document."""
+"""Check that the editor loads and exposes its bridge: the 61 commands, the fake bridge and the document."""
 import sys
 
 from common import Results, html, notices, open_chrome, prepare, visible
@@ -11,7 +11,7 @@ def main() -> int:
     with open_chrome() as page:
         print("== El puente ==")
         missing = page.evaluate("(n) => n.filter((f) => typeof window[f] !== 'function')", list(EDITOR_COMMANDS))
-        res.check("las 58 funciones de EditorCommand están en window", not missing, missing)
+        res.check("las 61 funciones de EditorCommand están en window", not missing, missing)
         res.check("sin Qt, el puente falso", page.evaluate("() => Array.isArray(avisosPuente)"))
 
         print("\n== El documento ==")

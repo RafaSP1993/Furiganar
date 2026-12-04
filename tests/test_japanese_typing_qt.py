@@ -30,7 +30,7 @@ check = REPORT_PATH.check
 
 
 @pytest.fixture(scope="module")
-def window(bot):
+def window(bot, saved_settings):
     v = qt.open_window()
     vertical_before = v.action_vertical.isChecked()
     REPORT_PATH.append(f"# Japanese typing in the app ({time.strftime('%Y-%m-%d %H:%M')})\n")

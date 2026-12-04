@@ -39,7 +39,7 @@ furiedit = "furiedit.main:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-furiedit = ["ui/editor.html", "model_readings.json"]
+furiedit = ["ui/editor.html", "model_readings.json", "ui/icon.ico", "ui/icon.png"]
 
 # --- pytest ---------------------------------------------------------------
 
@@ -79,7 +79,6 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"src/furiedit/ui/*" = ["B", "SIM"]  # se limpia al migrar la UI a MVP en la Fase 3
 # ml/ es un paquete desde la Fase 2 (H-26). Los scripts de tests/ que se ejecutan sueltos (prueba_*.py)
 # aún añaden src/ a sys.path antes de importar: de ahí E402 en tests/.
 "tests/*" = ["E402", "E501", "E731", "E741", "B", "SIM", "UP", "RUF"]
@@ -102,7 +101,6 @@ strict_equality = true
 [[tool.mypy.overrides]]
 module = [
     "furiedit.conversion",
-    "furiedit.dictionary",
     "furiedit.recent_files",
     "furiedit.page",
     "furiedit.recovery",

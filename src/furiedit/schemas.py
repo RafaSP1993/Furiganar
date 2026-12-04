@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, f
 LINE_HEIGHT_MIN, LINE_HEIGHT_MAX = 1.8, 4.0
 SPACING_MIN, SPACING_MAX = -0.2, 1.0
 FURIGANA_MIN, FURIGANA_MAX, FURIGANA_NORMAL = 40, 60, 50
+FURIGANA_SIZES = (40, 45, 50, 55, 60)
 
 NUMBER_POSITIONS = ("abajo-centro", "abajo-derecha", "abajo-izquierda", "arriba-centro", "arriba-derecha")
 NUMBER_FORMATS = ("arabe", "ancho", "kanji")
@@ -118,6 +119,8 @@ def _clean_name_text(value: Any, fallback: str) -> str:
 class Highlight(BaseModel):
     """Named highlight definition for the document."""
 
+    model_config = ConfigDict(extra="allow")
+
     id: str
     nombre: str = ""
     color: str
@@ -146,6 +149,8 @@ class Highlight(BaseModel):
 
 class TextColor(BaseModel):
     """Named text color with light and dark variants."""
+
+    model_config = ConfigDict(extra="allow")
 
     id: str
     nombre: str = ""
@@ -178,6 +183,8 @@ class TextColor(BaseModel):
 
 class ParagraphStyle(BaseModel):
     """Document paragraph style."""
+
+    model_config = ConfigDict(extra="allow")
 
     id: str
     nombre: str = ""
@@ -264,6 +271,8 @@ class ParagraphStyle(BaseModel):
 class PageNumbering(BaseModel):
     """Page numbering options for page mode and PDF."""
 
+    model_config = ConfigDict(extra="allow")
+
     activa: bool = False
     posicion: NumberPosition = "abajo-centro"
     formato: NumberFormat = "arabe"
@@ -275,25 +284,35 @@ class PageNumbering(BaseModel):
 
     @classmethod
     def from_raw(cls, value: Any) -> PageNumbering:
-        """Normalize field by field, tolerating invalid types (backward compatible)."""
+        """Normalize field by field, tolerating invalid types; keep the unknown keys (RF-16.4)."""
         if not isinstance(value, dict):
             return cls()
-        cleaned: dict[str, Any] = {}
+        cleaned: dict[str, Any] = dict(value)
         for key in ("activa", "primera", "total"):
             if isinstance(value.get(key), bool):
                 cleaned[key] = value[key]
+            else:
+                cleaned.pop(key, None)
         if value.get("posicion") in NUMBER_POSITIONS:
             cleaned["posicion"] = value["posicion"]
+        else:
+            cleaned.pop("posicion", None)
         if value.get("formato") in NUMBER_FORMATS:
             cleaned["formato"] = value["formato"]
+        else:
+            cleaned.pop("formato", None)
         start = value.get("inicio")
         if isinstance(start, (int, float)) and not isinstance(start, bool) and math.isfinite(start):
             cleaned["inicio"] = round(max(1, min(start, NUMBER_START_MAX)))
+        else:
+            cleaned.pop("inicio", None)
         for key in ("prefijo", "sufijo"):
             raw = value.get(key)
             if isinstance(raw, str):
                 without_control = "".join(char for char in raw if not unicodedata.category(char).startswith("C"))
                 cleaned[key] = without_control[:NUMBER_TEXT_MAX]
+            else:
+                cleaned.pop(key, None)
         return cls(**cleaned)
 
 
@@ -385,7 +404,7 @@ class DocumentData(BaseModel):
             return FURIGANA_NORMAL
         if not math.isfinite(number):
             return FURIGANA_NORMAL
-        return round(max(FURIGANA_MIN, min(number, FURIGANA_MAX)))
+        return min(FURIGANA_SIZES, key=lambda size: (abs(size - number), size))
 
     @field_validator("numeracion", mode="before")
     @classmethod

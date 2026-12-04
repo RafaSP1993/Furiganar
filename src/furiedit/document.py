@@ -73,16 +73,13 @@ __all__ = [
     "NUMBER_START_MAX",
     "NUMBER_STYLES",
     "NUMBER_TEXT_MAX",
-    "SHIFT_JIS",
     "SPACING_MAX",
     "SPACING_MIN",
     "START",
     "TEMPLATE",
-    "UTF8",
-    "UTF8_BOM",
-    "UTF16",
     "VALID_COLOR",
     "VALID_ID",
+    "DocumentError",
     "colors",
     "data_css",
     "decode",
@@ -221,26 +218,31 @@ def save(path: str, editor_html: str, data: dict[str, Any] | None = None) -> Non
     atomic_write_text(path, content, encoding="utf-8")
 
 
+class DocumentError(ValueError):
+    """A document error with a text key, so the view translates it (RF-43)."""
+
+    def __init__(self, key: str) -> None:
+        super().__init__(key)
+        self.key = key
+
+
 def load(path: str) -> tuple[str, dict[str, Any]]:
     """Return ``(editor content, document data)``."""
     text = Path(path).read_text(encoding="utf-8")
     if not text.strip():
-        raise ValueError(_NOT_A_DOCUMENT)
+        raise DocumentError("error.no_documento")
     doc = parse_document(text)
     editor = doc.get_element_by_id("editor", None)
     if editor is None:
-        raise ValueError(_NOT_A_DOCUMENT)
+        raise DocumentError("error.no_documento")
     try:
         html = inner_html(editor)
     except ValueError:
         if START not in text or END not in text:
-            raise ValueError(_NOT_A_DOCUMENT) from None
+            raise DocumentError("error.no_documento") from None
         logger.warning("HTML with invalid tags in %s: reading the content verbatim.", path)
         html = text.split(START, 1)[1].rsplit(END, 1)[0]
     return html, normalize(_data_from(doc))
-
-
-_NOT_A_DOCUMENT = "El archivo no es un documento de FuriEdit."
 
 
 def _json_for_html(data: dict[str, Any]) -> str:
@@ -259,23 +261,27 @@ def _data_from(doc: HtmlElement) -> Any:
         return None
 
 
-UTF8, UTF8_BOM, UTF16, SHIFT_JIS = "UTF-8", "UTF-8 (con BOM)", "UTF-16", "Shift-JIS"
-
-
 def decode(data: bytes) -> tuple[str, str]:
-    """Decode bytes from a .txt into ``(text, chosen encoding)``."""
+    """Decode bytes from a .txt into ``(text, encoding code)``; the view translates the code."""
     if data.startswith(codecs.BOM_UTF8):
-        return data[len(codecs.BOM_UTF8):].decode("utf-8", errors="replace"), UTF8_BOM
+        payload = data[len(codecs.BOM_UTF8):]
+        try:
+            return payload.decode("utf-8"), "utf-8-bom"
+        except UnicodeDecodeError:
+            return payload.decode("utf-8", errors="replace"), "utf-8-bom-replace"
     if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        return data.decode("utf-16", errors="replace"), UTF16
+        try:
+            return data.decode("utf-16"), "utf-16"
+        except UnicodeDecodeError:
+            return data.decode("utf-16", errors="replace"), "utf-16-replace"
     try:
-        return data.decode("utf-8"), UTF8
+        return data.decode("utf-8"), "utf-8"
     except UnicodeDecodeError:
         pass
     try:
-        return data.decode("cp932"), SHIFT_JIS
+        return data.decode("cp932"), "shift-jis"
     except UnicodeDecodeError:
-        return data.decode("cp932", errors="replace"), SHIFT_JIS + " (con caracteres que no se pudieron leer)"
+        return data.decode("cp932", errors="replace"), "shift-jis-replace"
 
 
 def text_to_html(text: str) -> str:

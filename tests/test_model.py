@@ -34,9 +34,6 @@ def fake_tokens(text, specs):
 
 def patch_tokens(monkeypatch, specs):
     monkeypatch.setattr(readings, "tokens", lambda text: fake_tokens(text, specs))
-    dictionary = readings.PersonalDictionaryService()
-    monkeypatch.setattr(readings, "_default_dictionary", dictionary)
-    monkeypatch.setattr(readings._default_analyzer, "_dictionary", dictionary)
 
 
 def reading_of(segments, text, word):
@@ -193,9 +190,6 @@ def test_neighbours_after_reanalysis(monkeypatch):
         return fake_tokens(t, first)
 
     monkeypatch.setattr(readings, "tokens", fake)
-    dictionary = readings.PersonalDictionaryService()
-    monkeypatch.setattr(readings, "_default_dictionary", dictionary)
-    monkeypatch.setattr(readings._default_analyzer, "_dictionary", dictionary)
     segments = add_furigana(text)
     assert len(calls) == 2 and calls[1] == text[3:]
     assert reading_of(segments, text, "方") == model_only(text, "方", "ほう", first)
@@ -243,16 +237,43 @@ def test_preferences_override_the_model(monkeypatch):
     assert reading_of(add_furigana(text), text, "日本") == "にほん"
 
 
-def test_runs_after_dictionary_and_counters(monkeypatch):
-    """The personal dictionary and the counter rule run before the model."""
-    text, specs = KAIIN
-    patch_tokens(monkeypatch, specs)
-    dictionary = readings.PersonalDictionaryService({"方": "ほう"})
-    monkeypatch.setattr(readings, "_default_dictionary", dictionary)
-    monkeypatch.setattr(readings._default_analyzer, "_dictionary", dictionary)
-    assert reading_of(add_furigana(text), text, "方") == "ほう"
+def test_runs_after_counters(monkeypatch):
+    """The counter rule runs before the model."""
     patch_tokens(monkeypatch, [("１日", "ツイタチ", "１日", N), ("３", "サン", "３", N), ("回", "カイ", "回", "接尾辞")])
     assert [(s.text, s.ruby) for s in add_furigana("１日３回")][0] == ("１日", "いちにち")
+
+
+def test_full_reading_order(monkeypatch):
+    """Reading order: IME > counters > preferences > model > unidic, on one sentence with all five sources."""
+
+    class FakeModel:
+        lexicon = {"方": {"かた": 10, "ほう": 10}}
+
+        def decide(self, chunk, mecab, _features):
+            return "かた" if chunk == "方" else mecab
+
+        def readings(self, text):
+            return list(self.lexicon.get(model.canonical(text), {}))
+
+    class FakeProvider:
+        def get(self):
+            return FakeModel()
+
+    text = "私は3日、日本の方と猫を見た。"
+    specs = [("私", "ワタクシ", "私", N, "代名詞"), ("は", "ハ", "は", J, "係助詞"),
+             ("3", "", "3", N, "数詞"), ("日", "ニチ", "日", "接尾辞"),
+             ("、", "", "、", "補助記号", "読点"), ("日本", "ニッポン", "日本", N, "固有名詞"),
+             ("の", "ノ", "の", J, K), ("方", "ホウ", "方", N, P), ("と", "ト", "と", J, K),
+             ("猫", "ネコ", "猫", N, P), ("を", "ヲ", "を", J, K), ("見", "ミ", "見る", "動詞", "一般"),
+             ("た", "タ", "た", "助動詞"), FIN]
+    patch_tokens(monkeypatch, specs)
+    monkeypatch.setattr(readings._default_analyzer, "_model_provider", FakeProvider())
+    segments = add_furigana(text)
+    assert reading_of(segments, text, "私") == "わたし"
+    assert reading_of(segments, text, "3日") == "みっか"
+    assert reading_of(segments, text, "日本") == "にほん"
+    assert reading_of(segments, text, "方") == "かた"
+    assert reading_of(segments, text, "猫") == "ねこ"
 
 
 def test_without_file_reads_like_mecab(monkeypatch, tmp_path):
@@ -267,11 +288,18 @@ def test_without_file_reads_like_mecab(monkeypatch, tmp_path):
     assert readings.candidate_readings("開", "ひら") == ["ひら"]
 
 
+def test_corrupt_model_file_degrades_to_mecab(tmp_path):
+    """A truncated JSON or an invalid schema is the same as no model: the app keeps reading with MeCab."""
+    truncated = tmp_path / "truncado.json"
+    truncated.write_text('{"tipo": "svm-candidatas", "lexico": {', encoding="utf-8")
+    assert model.ReadingModelProvider(truncated).get() is None
+    invalid = tmp_path / "invalido.json"
+    invalid.write_text('{"tipo": 1, "umbral": "x", "lexico": [], "pesos": {}}', encoding="utf-8")
+    assert model.ReadingModelProvider(invalid).get() is None
+
+
 def test_f2_offers_the_lexicon_readings(monkeypatch):
     """F2 offers the model lexicon readings (most to least frequent, hiragana only), including the kanji numeral."""
-    dictionary = readings.PersonalDictionaryService()
-    monkeypatch.setattr(readings, "_default_dictionary", dictionary)
-    monkeypatch.setattr(readings._default_analyzer, "_dictionary", dictionary)
     m = model.load()
     assert m.readings("方")[:2] == ["かた", "ほう"]
     assert m.readings("１日") == m.readings("一日") == ["いちにち", "ついたち"]

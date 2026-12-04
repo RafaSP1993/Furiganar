@@ -243,7 +243,8 @@ export function aplicarPendiente(id: number, html: string): void {
 
 // --- Furigana al escribir con el IME (RF-02, RF-06) ---
 // Mientras se compone, el texto está en kana (からい) hasta que se convierte (辛い): el último texto sin kanji de la
-// composición es la lectura exacta de lo confirmado. Python comprueba que encaja; si no, usa el diccionario.
+// composición es la lectura exacta de lo confirmado. Python comprueba que encaja; si no, usa la lectura del análisis
+// (RF-09: contadores, preferencias, modelo y unidic).
 let kanaTecleado = "";
 
 /** La lectura de un compositionupdate: «にほn» + Espacio, el IME convierte la n suelta en ん. */

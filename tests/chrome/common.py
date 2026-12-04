@@ -19,18 +19,36 @@ class Results:
 
     def __init__(self) -> None:
         self.checks: list[tuple[str, bool]] = []
+        self.omitted: list[str] = []
 
     def check(self, name: str, ok: bool, detalle: object = "") -> bool:
         self.checks.append((name, bool(ok)))
         print(("  OK    " if ok else "  FALLO ") + name + (f" — {detalle}" if detalle != "" and not ok else ""))
         return bool(ok)
 
+    def omit(self, name: str) -> None:
+        """A check that cannot run here (a missing optional tool is not an OK)."""
+        self.omitted.append(name)
+        print("  OMITIDO " + name)
+
     def output(self) -> int:
         failures = [n for n, ok in self.checks if not ok]
-        print(f"\n{len(self.checks) - len(failures)} de {len(self.checks)} comprobaciones bien.")
+        print(f"\n{len(self.checks) - len(failures)} de {len(self.checks)} comprobaciones bien; "
+              f"{len(self.omitted)} omitidas.")
         for n in failures:
             print("  FALLO " + n)
+        for n in self.omitted:
+            print("  OMITIDO " + n)
         return 1 if failures else 0
+
+
+def has_pypdf() -> bool:
+    """Whether the optional PDF checks can run: pypdf is not a declared dependency (A-05)."""
+    try:
+        import pypdf  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def url_editor(argv: list[str] | None = None) -> str:
