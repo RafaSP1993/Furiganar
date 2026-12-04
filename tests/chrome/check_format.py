@@ -58,7 +58,7 @@ def styles(page) -> list[str]:
 
 
 def main() -> int:
-    from furiedit.document import DEFAULT_DATA
+    from furiganar.document import DEFAULT_DATA
 
     res = Results()
     with open_chrome() as page:

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to FuriEdit are documented in this file.
+All notable changes to Furiganar are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -38,6 +38,8 @@ installer.
 
 ### Changed
 
+- Renamed the project, Python package, executable and installer to Furiganar (`furiganar`, `Furiganar.exe`,
+  `Furiganar-Setup.exe`), including the application IDs used for settings, logs, recovery and document data.
 - Furigana sizes outside 40/45/50/55/60 are normalised to the nearest supported value.
 - Imported text that starts with a UTF-8 or UTF-16 BOM but contains unreadable bytes now reports the encoding and
   imports with replacement characters instead of failing silently.

@@ -143,7 +143,7 @@ function hojaDeEstilo(id: string): HTMLStyleElement {
 }
 
 export function aplicarCSSAnalisis(css: string): void {
-  hojaDeEstilo("furiedit-analisis-css").textContent = css;
+  hojaDeEstilo("furiganar-analisis-css").textContent = css;
 }
 
 /**

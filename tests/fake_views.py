@@ -6,7 +6,7 @@ import inspect
 from collections.abc import Callable
 from typing import Any
 
-from furiedit.presenters import ports
+from furiganar.presenters import ports
 
 
 def _methods(*protocols: type) -> set[str]:
@@ -300,7 +300,7 @@ class FakeJobs:
 
 
 class FakeLocks:
-    """Stands in for `QLockFile` (`services.autorecovery.Lock`): `busy` are the paths of open windows (from another FuriEdit). Records every lock that is taken or released."""
+    """Stands in for `QLockFile` (`services.autorecovery.Lock`): `busy` are the paths of open windows (from another Furiganar). Records every lock that is taken or released."""
 
     def __init__(self, busy: set[str] | None = None) -> None:
         self.busy = set(busy or ())
@@ -330,7 +330,7 @@ class Setup:
     """The three presenters wired as in `MainWindow.__init__`, with everything faked."""
 
     def __init__(self, **responses: Any) -> None:
-        from furiedit.presenters import AnalysisPresenter, DocumentState, MainPresenter, StylePresenter
+        from furiganar.presenters import AnalysisPresenter, DocumentState, MainPresenter, StylePresenter
 
         self.editor = FakeEditor(**responses)
         self.view = FakeView()
@@ -356,9 +356,9 @@ class Setup:
 
     def with_file(self, folder: Any, busy: set[str] | None = None) -> Setup:
         """Add `FilePresenter` wired as in `MainWindow.__init__`, with copies in `folder`."""
-        from furiedit.presenters import FilePresenter
-        from furiedit.services.autorecovery import AutoRecoveryService
-        from furiedit.services.recent_files import RecentFilesService
+        from furiganar.presenters import FilePresenter
+        from furiganar.services.autorecovery import AutoRecoveryService
+        from furiganar.services.recent_files import RecentFilesService
 
         self.locks = FakeLocks(busy)
         self.copies = AutoRecoveryService(folder, self.locks, ident="estaventana")

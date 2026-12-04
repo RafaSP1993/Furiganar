@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, TypeAlias
 
-from furiedit.html_utils import HtmlElement, is_element, parse_document, tag_name
+from furiganar.html_utils import HtmlElement, is_element, parse_document, tag_name
 from ml import candidates as cand
 from ml import knp
 
@@ -62,7 +62,7 @@ class _Paragraphs:
 
 
 def paragraphs_from_html(path: Path) -> list[str]:
-    """Return the text paragraphs of a document saved with FuriEdit (the pasted web pages)."""
+    """Return the text paragraphs of a document saved with Furiganar (the pasted web pages)."""
     doc = parse_document(Path(path).read_text(encoding="utf-8"))
     editor = doc.get_element_by_id("editor", None)
     if editor is None:

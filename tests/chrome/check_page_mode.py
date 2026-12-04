@@ -27,8 +27,8 @@ def new_page(page):
 
 def prepare_page(page, content, data=None, page_mode=True):
     """Load the document with the given data and enable page mode."""
-    from furiedit import conversion, page
-    from furiedit.document import DEFAULT_DATA, data_css
+    from furiganar import conversion, page
+    from furiganar.document import DEFAULT_DATA, data_css
 
     page.evaluate(
         """() => {
@@ -54,7 +54,7 @@ def prepare_page(page, content, data=None, page_mode=True):
 
 def prepare_reference(ref, url, content, width_mm, margin_mm, data=None):
     """Load the reference page: the editor at the sheet's usable width, with no sheets or rules."""
-    from furiedit.document import DEFAULT_DATA, data_css
+    from furiganar.document import DEFAULT_DATA, data_css
 
     ref.goto(url)
     ref.evaluate(
@@ -174,7 +174,7 @@ def check_document(page, res):
 
 
 def check_shapes(page, res):
-    from furiedit.document import DEFAULT_DATA
+    from furiganar.document import DEFAULT_DATA
 
     print("\n== 3. Texto suelto, párrafos que cruzan varias hojas, furigana al 60 %, documento vacío ==")
     rng = random.Random(7)
@@ -437,7 +437,7 @@ def numbers_on_screen(page):
 
 
 def check_numbering_from_data(page, res):
-    from furiedit.document import normalize, number_text
+    from furiganar.document import normalize, number_text
 
     print("\n== 9. Numeración desde los datos del documento ==")
     prepare_page(page, pc.texts()["con títulos"])
@@ -493,7 +493,7 @@ def check_numbering_from_data(page, res):
 
 
 def check_numbers_in_pdf(page, res):
-    from furiedit.document import NUMBER_FONT, NUMBER_SIZE_PX, normalize
+    from furiganar.document import NUMBER_FONT, NUMBER_SIZE_PX, normalize
 
     print("\n== 10. Números en el PDF: los mismos que en pantalla ==")
     if not has_pypdf():

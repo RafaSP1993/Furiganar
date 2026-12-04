@@ -7,7 +7,7 @@ from string import Formatter
 
 import pytest
 
-from furiedit import texts
+from furiganar import texts
 
 
 @pytest.fixture(autouse=True)

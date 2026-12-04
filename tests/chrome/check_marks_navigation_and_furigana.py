@@ -529,8 +529,8 @@ def test_page(page, res, page_module):
 
 
 def main() -> int:
-    from furiedit import conversion, document, export
-    from furiedit import page as page_module
+    from furiganar import conversion, document, export
+    from furiganar import page as page_module
 
     res = Results()
     with open_chrome() as page:

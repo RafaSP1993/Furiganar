@@ -5,7 +5,7 @@ from common import Results, html, notices, open_chrome, prepare, visible
 
 
 def main() -> int:
-    from furiedit.schemas import EDITOR_COMMANDS
+    from furiganar.schemas import EDITOR_COMMANDS
 
     res = Results()
     with open_chrome() as page:

@@ -3,8 +3,8 @@
 import json
 import time
 
-from furiedit import recovery
-from furiedit.document import DEFAULT_DATA, normalize
+from furiganar import recovery
+from furiganar.document import DEFAULT_DATA, normalize
 
 HTML = "<div><ruby>漢字<rt>かんじ</rt></ruby>の練習</div>"
 NO_WINDOW = lambda _id: False  # noqa: E731
@@ -21,7 +21,7 @@ def test_save_and_load(tmp_path):
 
 def test_copy_is_a_regular_document(tmp_path):
     """It can be opened by hand with File → Open."""
-    from furiedit.document import load
+    from furiganar.document import load
 
     recovery.save(tmp_path, "a1", HTML, None, None)
     assert load(str(tmp_path / "a1.html")) == (HTML, DEFAULT_DATA)
@@ -75,7 +75,7 @@ def test_missing_folder_has_no_pending(tmp_path):
 
 
 def test_creates_folder(tmp_path):
-    folder = tmp_path / "FuriEdit" / "recuperacion"
+    folder = tmp_path / "Furiganar" / "recuperacion"
     recovery.save(folder, "a1", HTML, None, None)
     assert (folder / "a1.html").is_file() and (folder / "a1.json").is_file()
 

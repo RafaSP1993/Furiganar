@@ -1,10 +1,10 @@
 """Regression tests for HTML parsing with lxml."""
 import pytest
 
-from furiedit import document, export
-from furiedit.html_utils import tags_well_formed
-from furiedit.readings import Segment, has_kanji
-from furiedit.render import furiganize_html
+from furiganar import document, export
+from furiganar.html_utils import tags_well_formed
+from furiganar.readings import Segment, has_kanji
+from furiganar.render import furiganize_html
 
 
 def fake_segmenter(text):

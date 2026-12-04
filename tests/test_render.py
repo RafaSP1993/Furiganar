@@ -1,5 +1,5 @@
-from furiedit.readings import Segment
-from furiedit.render import (
+from furiganar.readings import Segment
+from furiganar.render import (
     align_kana,
     furiganize_html,
     ime_furigana,

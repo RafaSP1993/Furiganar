@@ -13,7 +13,7 @@ __all__ = ["count_text", "format_number", "page_text", "saved_text", "statistics
 
 def window_title(path: Path | None, dirty: bool) -> str:
     name = path.name if path else t("titulo.sin_titulo")
-    return f"{name}{'*' if dirty else ''} - FuriEdit"
+    return f"{name}{'*' if dirty else ''} - Furiganar"
 
 
 def saved_text(path: Path | None, dirty: bool) -> str:

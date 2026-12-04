@@ -1,4 +1,4 @@
-// El editor de FuriEdit (6i.4, ADR-23): ProseMirror con el puente de la 6i.3 (ADR-22).
+// El editor de Furiganar (6i.4, ADR-23): ProseMirror con el puente de la 6i.3 (ADR-22).
 import "./editor.css";
 import { EditorState, type Transaction } from "@tiptap/pm/state";
 import { EditorView } from "@tiptap/pm/view";
@@ -66,10 +66,10 @@ function ponerContenido(html: string): void {
 
 // El <style> de los datos del documento (resaltados, colores, estilos): lo genera Python (document.css_de_datos).
 function aplicarCSSDatos(css: string): void {
-  let el = document.getElementById("furiedit-datos-css") as HTMLStyleElement | null;
+  let el = document.getElementById("furiganar-datos-css") as HTMLStyleElement | null;
   if (!el) {
     el = document.createElement("style");
-    el.id = "furiedit-datos-css";
+    el.id = "furiganar-datos-css";
     document.head.appendChild(el);
   }
   el.textContent = css;

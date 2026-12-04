@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from fake_views import Setup
 
-from furiedit.presenters.texts import (
+from furiganar.presenters.texts import (
     count_text,
     format_number,
     page_text,
@@ -25,10 +25,10 @@ def test_numbers_use_thousands_separator(n, expected):
 @pytest.mark.parametrize(
     ("path", "dirty", "titulo", "guardado"),
     [
-        (None, False, "Sin título - FuriEdit", ""),
-        (None, True, "Sin título* - FuriEdit", "Sin guardar"),
-        (Path("a/novela.html"), False, "novela.html - FuriEdit", "Guardado"),
-        (Path("a/novela.html"), True, "novela.html* - FuriEdit", "Sin guardar"),
+        (None, False, "Sin título - Furiganar", ""),
+        (None, True, "Sin título* - Furiganar", "Sin guardar"),
+        (Path("a/novela.html"), False, "novela.html - Furiganar", "Guardado"),
+        (Path("a/novela.html"), True, "novela.html* - Furiganar", "Sin guardar"),
     ],
 )
 def test_title_and_saved_status(path, dirty, titulo, guardado):

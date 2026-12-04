@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller: FuriEdit in folder mode, under ``dist/FuriEdit/``."""
+"""PyInstaller: Furiganar in folder mode, under ``dist/Furiganar/``."""
 
 from pathlib import Path
 
@@ -8,13 +8,13 @@ from PyInstaller.utils.hooks import collect_all
 
 ROOT = Path(SPECPATH).parent  # noqa: F821
 SOURCE = ROOT / "src"
-UI = SOURCE / "furiedit" / "ui"
+UI = SOURCE / "furiganar" / "ui"
 
 datas = [
-    (str(UI / "editor.html"), "furiedit/ui"),
-    (str(UI / "icon.ico"), "furiedit/ui"),
-    (str(UI / "icon.png"), "furiedit/ui"),
-    (str(SOURCE / "furiedit" / "model_readings.json"), "furiedit"),
+    (str(UI / "editor.html"), "furiganar/ui"),
+    (str(UI / "icon.ico"), "furiganar/ui"),
+    (str(UI / "icon.png"), "furiganar/ui"),
+    (str(SOURCE / "furiganar" / "model_readings.json"), "furiganar"),
 ]
 binaries = []
 hiddenimports = ["qasync"]
@@ -58,7 +58,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="FuriEdit",
+    name="Furiganar",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -72,5 +72,5 @@ folder = COLLECT(
     a.datas,
     strip=False,
     upx=False,
-    name="FuriEdit",
+    name="Furiganar",
 )

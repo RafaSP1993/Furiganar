@@ -125,8 +125,8 @@ def test_remove_highlight(window):
 
 
 def test_dialogs(window):
-    from furiedit import document
-    from furiedit.ui.dialogs import StylesDialog, TextColorsDialog
+    from furiganar import document
+    from furiganar.ui.dialogs import StylesDialog, TextColorsDialog
 
     d = StylesDialog(window, document.styles(document.DEFAULT_DATA), {}, {})
     row = [e["id"] for e in d.styles].index("titulo1")

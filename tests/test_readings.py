@@ -1,6 +1,6 @@
 import pytest
 
-from furiedit.readings import Segment, kata_to_hira, split_okurigana
+from furiganar.readings import Segment, kata_to_hira, split_okurigana
 
 
 def test_kata_to_hira():
@@ -43,7 +43,7 @@ def test_reading_that_does_not_fit():
 @pytest.mark.mecab
 def test_add_furigana_sentence():
     pytest.importorskip("fugashi")
-    from furiedit.readings import add_furigana
+    from furiganar.readings import add_furigana
 
     segs = add_furigana("漢字を勉強する。")
     assert segs == [
@@ -57,7 +57,7 @@ def test_add_furigana_sentence():
 @pytest.mark.mecab
 def test_nihongo_no_nippongo():
     pytest.importorskip("fugashi")
-    from furiedit.readings import add_furigana
+    from furiganar.readings import add_furigana
 
     joined_readings = "".join(s.ruby or "" for s in add_furigana("日本語"))
     assert joined_readings == "にほんご"
@@ -66,7 +66,7 @@ def test_nihongo_no_nippongo():
 @pytest.mark.mecab
 def test_watashi_no_watakushi():
     pytest.importorskip("fugashi")
-    from furiedit.readings import add_furigana
+    from furiganar.readings import add_furigana
 
     assert add_furigana("私は学生です。")[0] == Segment("私", "わたし")
 
@@ -74,14 +74,14 @@ def test_watashi_no_watakushi():
 @pytest.mark.mecab
 def test_add_furigana_preserves_text():
     pytest.importorskip("fugashi")
-    from furiedit.readings import add_furigana
+    from furiganar.readings import add_furigana
 
     text = "今日は 食べる  ABC 123　テスト\n二行目"
     assert "".join(s.text for s in add_furigana(text)) == text
 
 
-from furiedit import model, readings
-from furiedit.readings import Token, add_furigana, candidate_readings, counter_reading
+from furiganar import model, readings
+from furiganar.readings import Token, add_furigana, candidate_readings, counter_reading
 
 
 def fake_tokens(text, items):

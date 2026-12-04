@@ -15,7 +15,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWebEngineCore import QWebEnginePage  # noqa: E402
 from qt_common import html, js, menu, menu_texts, pause, respond, wait_for  # noqa: E402
 
-from furiedit import document, page, recovery  # noqa: E402
+from furiganar import document, page, recovery  # noqa: E402
 
 pytestmark = pytest.mark.qt
 
@@ -46,7 +46,7 @@ def set_html(v, content, data=None):
 
 R = "<ruby>今日<rt>きょう</rt></ruby>"
 S = '<div class="salto"></div>'
-TEMPORAL = pathlib.Path(tempfile.mkdtemp(prefix="furiedit_pagebreak_"))
+TEMPORAL = pathlib.Path(tempfile.mkdtemp(prefix="furiganar_pagebreak_"))
 CARPETA_REC = TEMPORAL / "recuperacion"
 
 
@@ -160,7 +160,7 @@ def test_autorecovery(window):
     pause(200)
     v._autosave()
     pause(300)
-    ok &= check("con cambios, la copia (es un documento de FuriEdit)",
+    ok &= check("con cambios, la copia (es un documento de Furiganar)",
                 copy.exists() and document.load(str(copy))[0] == "<div>あいう</div>",
                 document.load(str(copy))[0] if copy.exists() else "no está")
     before = copy.stat().st_mtime_ns if copy.exists() else 0

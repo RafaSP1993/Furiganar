@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
-EDITOR = ROOT / "src/furiedit/ui/editor.html"
+EDITOR = ROOT / "src/furiganar/ui/editor.html"
 CHROME = "/usr/bin/google-chrome"
 WINDOW: Any = {"width": 1100, "height": 760}
 
@@ -84,7 +84,7 @@ def open_chrome(url: str | None = None, viewport: Any = None) -> Iterator[Any]:
 def prepare(page, contenido: str, css: str | None = None, tema: str = "claro") -> None:
     """Load a fresh document the way Python opens it: content, data CSS and theme."""
     if css is None:
-        from furiedit.document import DEFAULT_DATA, data_css
+        from furiganar.document import DEFAULT_DATA, data_css
 
         css = data_css(DEFAULT_DATA)
     page.evaluate(
@@ -92,7 +92,7 @@ def prepare(page, contenido: str, css: str | None = None, tema: str = "claro") -
             ponerContenido(html);
             aplicarCSSDatos(css);
             aplicarTema(tema);
-            document.title = "FuriEdit";
+            document.title = "Furiganar";
             avisosPuente.length = 0;
         }""",
         [contenido, css, tema],

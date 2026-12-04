@@ -24,7 +24,7 @@ NUMBER_BOXES = {
     "arriba-centro": "top-center",
     "arriba-derecha": "top-right",
 }
-NUMBER_STYLES = {"arabe": "decimal", "ancho": "furiedit-ancho", "kanji": "japanese-informal"}
+NUMBER_STYLES = {"arabe": "decimal", "ancho": "furiganar-ancho", "kanji": "japanese-informal"}
 DARK_BLEND = 32
 
 CATEGORIES: list[tuple[str, str, str, str]] = [
@@ -85,7 +85,7 @@ def _numbering_css(numbering: dict[str, Any]) -> list[str]:
     lines: list[str] = []
     if numbering["formato"] == "ancho":
         digits = " ".join(f'"{chr(0xFF10 + index)}"' for index in range(10))
-        lines.append(f"  @counter-style furiedit-ancho {{ system: numeric; symbols: {digits}; }}")
+        lines.append(f"  @counter-style furiganar-ancho {{ system: numeric; symbols: {digits}; }}")
     lines.append(
         f"  @page {{ @{box} {{ content: {content}; font: {NUMBER_SIZE_PX}px/1 {NUMBER_FONT}; "
         "color: #1f1f1f; } }"

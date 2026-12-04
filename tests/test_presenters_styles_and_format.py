@@ -2,9 +2,9 @@
 import pytest
 from fake_views import Setup
 
-from furiedit import document
-from furiedit.presenters import FormatState
-from furiedit.presenters.style import (
+from furiganar import document
+from furiganar.presenters import FormatState
+from furiganar.presenters.style import (
     MAX_FONT_SIZE_PT,
     MIN_FONT_SIZE_PT,
     can_remove_row,

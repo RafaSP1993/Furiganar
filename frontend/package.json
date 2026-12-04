@@ -1,8 +1,8 @@
 {
-  "name": "furiedit-editor",
+  "name": "furiganar-editor",
   "private": true,
   "version": "0.0.0",
-  "description": "El editor de FuriEdit (6i.4, ADR-23 y ADR-24): un solo HTML que carga QWebEngine.",
+  "description": "El editor de Furiganar (6i.4, ADR-23 y ADR-24): un solo HTML que carga QWebEngine.",
   "type": "module",
   "engines": {
     "node": "^22.12.0 || >=24.0.0"

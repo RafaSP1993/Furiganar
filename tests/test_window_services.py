@@ -1,9 +1,9 @@
 """Window services exercised without Qt."""
 from fake_views import FakeLocks, FakeSettings
 
-from furiedit import recovery
-from furiedit.services.autorecovery import AutoRecoveryService
-from furiedit.services.recent_files import SETTINGS_KEY, RecentFilesService
+from furiganar import recovery
+from furiganar.services.autorecovery import AutoRecoveryService
+from furiganar.services.recent_files import SETTINGS_KEY, RecentFilesService
 
 
 def test_recent_files_are_saved_with_the_usual_key():

@@ -8,7 +8,7 @@ afterEach(() => vi.restoreAllMocks());
 
 function nombresDeSchemas(): string[] {
   // Vitest se ejecuta en frontend/ (npm test).
-  const ruta = resolve(process.cwd(), "../src/furiedit/schemas.py");
+  const ruta = resolve(process.cwd(), "../src/furiganar/schemas.py");
   const texto = readFileSync(ruta, "utf-8");
   const bloque = /EditorCommand = Literal\[(.*?)\]/s.exec(texto);
   if (!bloque) throw new Error("no está EditorCommand en schemas.py");

@@ -50,7 +50,7 @@ class AutoRecoveryService:
             self._lock.release()
 
     def is_window_open(self, ident: str) -> bool:
-        """Return whether the copy's window is still open (in this or another FuriEdit)."""
+        """Return whether the copy's window is still open (in this or another Furiganar)."""
         if ident == self.ident:
             return True
         lock = self._lock_factory(self._lock_path(ident))

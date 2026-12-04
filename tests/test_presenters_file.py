@@ -4,9 +4,9 @@ from pathlib import Path
 import pytest
 from fake_views import Setup
 
-from furiedit import document, recovery
-from furiedit.presenters import document_filter, text_filter
-from furiedit.services.recent_files import SETTINGS_KEY
+from furiganar import document, recovery
+from furiganar.presenters import document_filter, text_filter
+from furiganar.services.recent_files import SETTINGS_KEY
 
 HTML = "<div>日本<b>語</b></div>"
 
@@ -40,7 +40,7 @@ def test_set_content_leaves_document_clean_with_its_data_and_name(m, tmp_path):
     assert m.editor.arguments("set_content") == [("<div>x</div>",)]
     assert m.state.path == tmp_path / "a.html" and not m.state.dirty
     assert m.state.data == data and m.state.data is not data
-    assert m.view.arguments("set_title")[-1] == ("a.html - FuriEdit", "Guardado")
+    assert m.view.arguments("set_title")[-1] == ("a.html - Furiganar", "Guardado")
 
 
 def test_set_content_without_data_uses_defaults(m):
@@ -217,7 +217,7 @@ def test_save_as_without_extension_adds_html_and_leaves_document_saved(m, tmp_pa
     assert m.state.path == path and not m.state.dirty and done == [1]
     assert not copy_path(m).exists()
     assert m.file.recent_items() == [str(path)]
-    assert m.view.arguments("set_title")[-1] == ("nuevo.html - FuriEdit", "Guardado")
+    assert m.view.arguments("set_title")[-1] == ("nuevo.html - Furiganar", "Guardado")
 
 
 def test_save_with_name_does_not_ask_where(m, tmp_path):

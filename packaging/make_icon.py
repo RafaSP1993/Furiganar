@@ -6,8 +6,8 @@ not an app dependency):
 
     python packaging/make_icon.py
 
-It writes ``src/furiedit/ui/icon.png`` (512×512, for the README and installer) and
-``src/furiedit/ui/icon.ico`` (16, 24, 32, 48, 64, 128, 256; used by the window and .exe).
+It writes ``src/furiganar/ui/icon.png`` (512×512, for the README and installer) and
+``src/furiganar/ui/icon.ico`` (16, 24, 32, 48, 64, 128, 256; used by the window and .exe).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-DESTINATION = ROOT / "src" / "furiedit" / "ui"
+DESTINATION = ROOT / "src" / "furiganar" / "ui"
 
 # Editor colors (editor.css): paper, ink, and the vermilion of furigana.
 PAPER = (252, 251, 248, 255)

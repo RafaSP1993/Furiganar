@@ -38,7 +38,7 @@ def test_change_notice_marks_document_dirty_once_and_restarts_count():
     assert m.state.changes == 2
     assert m.view.names().count("set_title") == 1
     assert m.view.names().count("restart_count") == 2
-    assert m.view.arguments("set_title") == [("Sin título* - FuriEdit", "Sin guardar")]
+    assert m.view.arguments("set_title") == [("Sin título* - Furiganar", "Sin guardar")]
 
 
 def test_change_notice_restarts_panels_only_if_some_is_up_to_date():

@@ -1,6 +1,6 @@
-# FuriEdit
+# Furiganar
 
-FuriEdit es un editor de escritorio para Windows para escribir japonés con **furigana encima de los kanjis**, como
+Furiganar es un editor de escritorio para Windows para escribir japonés con **furigana encima de los kanjis**, como
 en un libro. Es WYSIWYG: las lecturas aparecen sobre los kanjis mientras escribes y nunca ves marcas ni corchetes.
 
 > English version: [README.md](README.md).
@@ -38,11 +38,12 @@ en un libro. Es WYSIWYG: las lecturas aparecen sobre los kanjis mientras escribe
 
 ## Instalación
 
-FuriEdit se distribuye como `FuriEdit-Setup.exe`, que se genera con los pasos de compilación de más abajo. Todavía
-no hay una versión pública que descargar.
+Furiganar se distribuye como `Furiganar-Setup.exe`. La última compilación se publica en la
+[página de Releases](https://github.com/RafaSP1993/Furiganar/releases); los pasos para compilarlo desde el código están
+más abajo.
 
 - El instalador es **por usuario**: no pide permisos de administrador y se instala en
-  `%LOCALAPPDATA%\Programs\FuriEdit`.
+  `%LOCALAPPDATA%\Programs\Furiganar`.
 - Añade una entrada al menú Inicio y, opcionalmente, un acceso directo en el escritorio; el desinstalador aparece
   en **Configuración → Aplicaciones**.
 - El ejecutable aún no está firmado, así que el primer arranque puede mostrar **«Windows protegió su PC»**. Es lo
@@ -55,15 +56,15 @@ no hay una versión pública que descargar.
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-python -m furiedit.main
+python -m furiganar.main
 ```
 
-El editor ya está compilado en `src/furiedit/ui/editor.html`, así que para ejecutar la app no hace falta Node.js.
+El editor ya está compilado en `src/furiganar/ui/editor.html`, así que para ejecutar la app no hace falta Node.js.
 En el primer comando, usa la versión de Python 3.11 o posterior que tengas instalada (por ejemplo `py -3.12`).
 
 ## Compilar el editor y el instalador
 
-El editor es un proyecto TypeScript en `frontend/`. Su build genera el único `src/furiedit/ui/editor.html` que
+El editor es un proyecto TypeScript en `frontend/`. Su build genera el único `src/furiganar/ui/editor.html` que
 carga la aplicación.
 
 ```powershell
@@ -71,20 +72,20 @@ cd frontend
 npm ci
 npm run build
 cd ..
-python -m PyInstaller packaging\furiedit.spec
+python -m PyInstaller packaging\furiganar.spec
 ISCC.exe packaging\installer.iss
 ```
 
 - `ISCC.exe` es el compilador de Inno Setup; si no está en el `PATH`, ejecútalo desde
   `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe` o `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`.
-- PyInstaller deja la carpeta de la aplicación en `dist\FuriEdit\` (`dist\FuriEdit\FuriEdit.exe`).
-- Inno Setup deja el instalador en `packaging\salida\FuriEdit-Setup.exe`.
+- PyInstaller deja la carpeta de la aplicación en `dist\Furiganar\` (`dist\Furiganar\Furiganar.exe`).
+- Inno Setup deja el instalador en `packaging\salida\Furiganar-Setup.exe`.
 - Con PySide6 6.12, el 2026-12-03 la carpeta ocupaba unos 838 MB y el instalador unos 180 MB; casi todo es
   Qt WebEngine y el diccionario UniDic.
 
 ## Atajos de teclado
 
-La tabla sale de los menús de `src/furiedit/ui/actions.py` y de las teclas que maneja el propio editor;
+La tabla sale de los menús de `src/furiganar/ui/actions.py` y de las teclas que maneja el propio editor;
 **Ayuda → Atajos de teclado** se construye con esos mismos menús al abrirse.
 
 ### Archivo
@@ -172,14 +173,14 @@ IME japonés de Windows.
 
 ## Formato de archivo
 
-Un documento de FuriEdit es HTML normal. El furigana es el marcado ruby estándar:
+Un documento de Furiganar es HTML normal. El furigana es el marcado ruby estándar:
 
 ```html
 <ruby>漢字<rt>かんじ</rt></ruby>
 ```
 
 Los datos propios del documento (estilos de párrafo, resaltados, colores de texto, numeración de páginas) van en el
-`<head>`, dentro de un único bloque `<script type="application/json" id="furiedit-datos">`. El formato usa
+`<head>`, dentro de un único bloque `<script type="application/json" id="furiganar-datos">`. El formato usa
 etiquetas y atributos corrientes (`<b>`, `<u>`, `<s>`, `<em class="bouten">`, `<mark data-r>`, `<span data-c>`).
 Como no hay nada propietario, un archivo guardado se abre y se lee bien en un navegador, y exportar a HTML es casi
 una copia del documento.
@@ -187,7 +188,7 @@ una copia del documento.
 ## Datos y modelo
 
 El modelo de lecturas se entrenó con corpus de texto japonés que no se distribuyen. Solo se distribuyen los **pesos
-del modelo** (`src/furiedit/model_readings.json`, unos 1,6 MB) con la aplicación; los corpus y el procedimiento de
+del modelo** (`src/furiganar/model_readings.json`, unos 1,6 MB) con la aplicación; los corpus y el procedimiento de
 entrenamiento **no** se distribuyen.
 
 Las licencias y atribuciones del software y los datos de terceros están en
@@ -208,7 +209,7 @@ cd ..
 
 ```powershell
 ruff check src tests ml
-mypy src/furiedit ml
+mypy src/furiganar ml
 ```
 
 `pytest -m "not slow"` incluye los tests de Qt; `pytest` ejecuta también los bancos lentos. Los marcadores de pytest
@@ -218,7 +219,7 @@ son `mecab`, `slow`, `data` y `qt`. Los tests del editor son suites de Vitest en
 
 | Ruta | Contenido |
 |---|---|
-| `src/furiedit/` | Aplicación Python: modelo del documento, lecturas, presentadores, servicios y vistas Qt |
+| `src/furiganar/` | Aplicación Python: modelo del documento, lecturas, presentadores, servicios y vistas Qt |
 | `frontend/` | Editor TypeScript (ProseMirror) compilado a un solo HTML |
 | `ml/` | Entrenamiento y evaluación del modelo de lecturas; no se distribuye con la app |
 | `packaging/` | Spec de PyInstaller, script de Inno Setup y punto de entrada |
@@ -227,5 +228,5 @@ son `mecab`, `slow`, `data` y `qt`. Los tests del editor son suites de Vitest en
 
 ## Licencia
 
-FuriEdit se publica bajo la licencia MIT. Consulta [LICENSE](LICENSE). El software y los datos de terceros están en
+Furiganar se publica bajo la licencia MIT. Consulta [LICENSE](LICENSE). El software y los datos de terceros están en
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

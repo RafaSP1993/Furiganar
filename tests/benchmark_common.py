@@ -72,7 +72,7 @@ def defects() -> dict[tuple[str, str, int], str]:
 
 def html_segments(html: str):
     """Return the ``(text, reading)`` segments of the HTML produced by ``furiganize_html``."""
-    from furiedit.readings import Segment
+    from furiganar.readings import Segment
 
     out = []
     for m in SEGMENTO.finditer(html):
@@ -85,8 +85,8 @@ def html_segments(html: str):
 
 def app_segments(text: str, use_model: bool = True):
     """Return the segments of a paragraph through the "Add furigana" path (as a document ``<div>``)."""
-    from furiedit.readings import add_furigana
-    from furiedit.render import furiganize_html
+    from furiganar.readings import add_furigana
+    from furiganar.render import furiganize_html
 
     analyze = add_furigana if use_model else (lambda t: add_furigana(t, use_model=False))
     segs = html_segments(furiganize_html(f"<div>{escape(text, quote=False)}</div>", analyze))
@@ -96,7 +96,7 @@ def app_segments(text: str, use_model: bool = True):
 
 def reading_at(sentence: str, start: int, end: int, analyze) -> str:
     """Return the reading the analyzer (text -> segments) gives for ``sentence[start:end]``."""
-    from furiedit.readings import kata_to_hira
+    from furiganar.readings import kata_to_hira
 
     pos, parts = 0, []
     for seg in analyze(sentence):

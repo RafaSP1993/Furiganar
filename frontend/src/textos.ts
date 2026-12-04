@@ -1,6 +1,6 @@
 // Los textos que enseña el propio editor (6j, RF-43; ADR-12): sus avisos y el rótulo del salto de página.
 //
-// La tabla de los tres idiomas está en Python (`furiedit/textos.py`): Python los manda en el idioma de la interfaz
+// La tabla de los tres idiomas está en Python (`furiganar/textos.py`): Python los manda en el idioma de la interfaz
 // por el puente (`ponerTextos`, ADR-22) al cargar el editor y al cambiar de idioma. Aquí solo se guardan; los de
 // abajo, en español, valen hasta entonces (y en las pruebas de Chrome, sin Python).
 //

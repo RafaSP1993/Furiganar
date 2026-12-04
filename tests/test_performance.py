@@ -13,7 +13,7 @@ LIMITE_S = 3.0
 @pytest.mark.slow
 def test_autofurigana_performance():
     pytest.importorskip("fugashi")
-    from furiedit.render import furiganize_html
+    from furiganar.render import furiganize_html
 
     lines = TEXT.read_text(encoding="utf-8").split("\n") * 20
     src = html.escape(lines[0], quote=False) + "".join(

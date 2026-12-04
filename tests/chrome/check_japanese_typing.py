@@ -12,7 +12,7 @@ R = "<ruby>今日<rt>きょう</rt></ruby>"
 
 def prepare(page, content, vertical=False):
     """Open a fresh document as Python does, with the search tables and the view."""
-    from furiedit import conversion
+    from furiganar import conversion
 
     prepare_base(page, content)
     page.evaluate(
@@ -32,7 +32,7 @@ def selected(page):
 
 def convert(page, kind):
     """Do what the app does: the editor provides the chunks and Python converts them."""
-    from furiedit import conversion
+    from furiganar import conversion
 
     info = page.evaluate("() => textosParaConvertir()")
     if not info:
@@ -139,7 +139,7 @@ def pdf_lines(page):
 
 
 def main() -> int:
-    from furiedit import conversion, export
+    from furiganar import conversion, export
 
     res = Results()
     with open_chrome() as page:

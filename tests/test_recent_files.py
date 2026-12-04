@@ -2,7 +2,7 @@
 
 import os
 
-from furiedit import recent_files
+from furiganar import recent_files
 
 
 def test_last_goes_first_without_duplicates():

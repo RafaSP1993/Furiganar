@@ -2,7 +2,7 @@
 import pytest
 from fake_views import Setup
 
-from furiedit.presenters import ZOOM_MAX, ZOOM_MIN, ZOOM_STEP
+from furiganar.presenters import ZOOM_MAX, ZOOM_MIN, ZOOM_STEP
 
 
 def test_vertical_is_sent_to_editor_remembered_and_disables_page_mode():
@@ -60,7 +60,7 @@ def test_zoom_has_limits_and_zero_returns_to_one_hundred_percent():
 
 
 def test_initial_zoom_comes_from_saved_setting():
-    from furiedit.presenters import MainPresenter
+    from furiganar.presenters import MainPresenter
 
     m = Setup()
     p = MainPresenter(m.editor, m.view, m.state, m.settings, m.jobs, m.scheduler, zoom=1.5)

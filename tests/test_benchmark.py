@@ -95,8 +95,8 @@ def test_knp_partition_and_zip(tmp_path):
     assert list(knp.read_org("kwdlc", path))[1] == ("test", "doc1", "表が出た")
 
 
-def test_paragraphs_and_sentences_from_furiedit_html(tmp_path):
-    html = ('<html><head><script id="furiedit-datos">{"a": "<div>no</div>"}</script></head><body>'
+def test_paragraphs_and_sentences_from_furiganar_html(tmp_path):
+    html = ('<html><head><script id="furiganar-datos">{"a": "<div>no</div>"}</script></head><body>'
             '<div id="editor"><div>天気は<ruby>晴<rt>は</rt></ruby>れ。明日も</div><div><b>雨</b>です</div>'
             '<div><br></div></div><div>fuera</div></body></html>')
     path = tmp_path / "pegado_web_9.html"

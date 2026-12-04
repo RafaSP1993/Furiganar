@@ -2,7 +2,7 @@
 
 import pytest
 
-from furiedit.conversion import (
+from furiganar.conversion import (
     CHARACTER_TYPES,
     convert,
     normalize_for_search,
