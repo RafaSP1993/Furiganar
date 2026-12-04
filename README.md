@@ -1,39 +1,228 @@
 # FuriEdit
 
-Editor de escritorio para escribir en japonés con **furigana sobre los kanjis** (WYSIWYG).
+FuriEdit is a Windows desktop editor for writing Japanese with **furigana over the kanji**, the way a book prints
+it. It is WYSIWYG: the readings appear above the kanji as you type, and you never see markup or brackets.
 
-> En desarrollo.
+## Status
 
-## Ejecutar desde el código (desarrollo)
+`v0.1.0` (2026-12-04) · Windows 10 and 11 · not yet published on GitHub.
 
-```bash
-python -m venv .venv
-.venv\Scripts\activate          # Windows
+## Features
+
+- **Furigana while you type.** The reading comes from the kana you typed in the Japanese IME, so ambiguous words are
+  read the way you meant them.
+- **Automatic furigana for existing text.** *Furigana → Add Furigana* analyses the selection (or the whole document)
+  with MeCab/UniDic and a small reading model trained for this app.
+- **Manual correction.** Press `F2` on a word to pick a reading from the model's lexicon, or type one yourself.
+  You can also remove furigana from a selection or from the whole document.
+- **Formatting that suits Japanese.** Paragraph styles, named highlights, named text colours, bold, underline,
+  strikethrough and emphasis dots (傍点), plus furigana size.
+- **Vertical text and page mode.** Write 縦書き, switch to A4 pages on screen, number the pages and export the
+  document to PDF with the same layout.
+- **Japanese typography helpers.** Character-width conversion, kinsoku line breaking, 縦中横 for horizontal digits
+  inside vertical text, Japanese symbols, search and replace that ignores width and kana.
+- **Grammar analysis.** A side panel colours the parts of speech without touching the document.
+- **Three interface languages.** Spanish, English and Japanese, switched from the View menu without restarting.
+- **Standard HTML files.** A saved document is ordinary HTML with `<ruby>`; it opens in any browser.
+
+## Requirements
+
+| What | Version |
+|---|---|
+| Operating system | Windows 10 or 11 |
+| Python (development only) | 3.11 or newer |
+| Node.js (to build the editor) | 22.12+ or 24+ |
+| Inno Setup (to build the installer) | 6 |
+
+## Install
+
+FuriEdit is distributed as `FuriEdit-Setup.exe`, produced by the build steps below. There is no public release to
+download yet.
+
+- The installer is **per user**: it needs no administrator rights and installs under
+  `%LOCALAPPDATA%\Programs\FuriEdit`.
+- It adds a Start-menu entry and, optionally, a desktop shortcut; the uninstaller is listed in
+  **Settings → Apps**.
+- The executable is not code-signed yet, so the first launch may show **“Windows protected your PC”**. This is
+  normal for an unsigned program: choose **More info → Run anyway**. The warning disappears once the build is
+  signed.
+
+## Run from source
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 python -m furiedit.main
 ```
 
-## El .exe y el instalador (Windows)
+The editor is already built in `src/furiedit/ui/editor.html`, so no Node.js step is needed just to run the app.
+Use the Python 3.11+ version installed on your machine in the first command (for example `py -3.12`).
 
-La app se empaqueta con PyInstaller en modo carpeta y se instala con Inno Setup 6 (ADR-11). Antes hace falta el build
-del editor (`frontend/`, ADR-24):
+## Build the editor and the installer
+
+The editor is a TypeScript project in `frontend/`. Its build produces the single `src/furiedit/ui/editor.html` that
+the application loads.
 
 ```powershell
 cd frontend
-npm install
-npm run build                   # deja src/furiedit/ui/editor.html
-
+npm ci
+npm run build
 cd ..
-python -m PyInstaller packaging\furiedit.spec        # deja dist\FuriEdit\FuriEdit.exe
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\installer.iss   # deja packaging\salida\FuriEdit-Setup.exe
+python -m PyInstaller packaging\furiedit.spec
+ISCC.exe packaging\installer.iss
 ```
 
-El `.spec` mete en el `.exe` el editor, el modelo de lecturas, unidic-lite con su diccionario, fugashi, pydantic,
-lxml, Jinja2, qasync, QtWebChannel y las traducciones de Qt en español y japonés (`qtbase_es`, `qtbase_ja`). El
-instalador se instala por usuario (sin administrador) en `%LOCALAPPDATA%\Programs\FuriEdit`.
+- `ISCC.exe` is the Inno Setup compiler; if it is not on `PATH`, run it from
+  `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe` or `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`.
+- PyInstaller leaves the application folder in `dist\FuriEdit\` (`dist\FuriEdit\FuriEdit.exe`).
+- Inno Setup leaves the installer in `packaging\salida\FuriEdit-Setup.exe`.
+- With PySide6 6.12 on 2026-12-03 the folder was about 838 MB and the installer about 180 MB; most of that is
+  Qt WebEngine and the UniDic dictionary.
 
-**Aviso de SmartScreen.** El `.exe` no está firmado, así que, la primera vez, Windows puede enseñar «Windows protegió
-su PC» y no dejar abrirlo. Es lo normal en un programa sin firmar: *Más información* → *Ejecutar de todos modos*. Si
-algún día se firma, este aviso desaparece.
+## Keyboard shortcuts
 
-El icono se genera con `python packaging\make_icon.py` (solo hace falta Pillow; no es dependencia de la app).
+The table is extracted from the menus in `src/furiedit/ui/actions.py` and from the keys the editor handles itself;
+**Help → Keyboard Shortcuts** is built from the same menus at run time.
+
+### File
+
+| Action | Shortcut |
+|---|---|
+| New | `Ctrl+N` |
+| Open… | `Ctrl+O` |
+| Open Recent | — |
+| Import Text… | — |
+| Save | `Ctrl+S` |
+| Save As… | `Ctrl+Shift+S` |
+| Export → HTML / PDF / Text | — |
+
+### Edit
+
+| Action | Shortcut |
+|---|---|
+| Undo | `Ctrl+Z` |
+| Redo | `Ctrl+Y` |
+| Cut | `Ctrl+X` |
+| Copy | `Ctrl+C` |
+| Paste | `Ctrl+V` |
+| Select All | `Ctrl+A` |
+| Find… | `Ctrl+F` |
+| Replace… | `Ctrl+H` |
+| Go to Page… | `Ctrl+G` |
+
+### Furigana
+
+| Action | Shortcut |
+|---|---|
+| Add Furigana | `Ctrl+Shift+F` |
+| Edit Reading… | `F2` |
+| Manual Furigana… | `Ctrl+Shift+M` |
+| Remove Furigana | `Ctrl+Shift+Q` |
+| Show Furigana | `Ctrl+Shift+H` |
+| Automatic Furigana While Typing | — |
+
+### Insert
+
+| Action | Shortcut |
+|---|---|
+| Page Break | `Ctrl+Enter` |
+| Japanese symbols | — |
+
+### Format
+
+| Action | Shortcut |
+|---|---|
+| Bold | `Ctrl+B` |
+| Underline | `Ctrl+U` |
+| Emphasis Dots (傍点) | `Ctrl+Shift+P` |
+| Strikethrough | `Ctrl+Shift+X` |
+| Clear Formatting | `Ctrl+Space` |
+
+Spacing, character type, 縦中横, furigana size, page numbering, highlights and colours, and paragraph styles are
+chosen from the Format menu and the format toolbar; they have no default keyboard shortcut.
+
+### View
+
+| Action | Shortcut |
+|---|---|
+| Zoom In | `Ctrl++` or `Ctrl+=` |
+| Zoom Out | `Ctrl+-` |
+| Reset Zoom | `Ctrl+0` |
+| Vertical Text | `Ctrl+Alt+V` |
+| Page Mode | `Ctrl+Alt+P` |
+| Focus Mode | `F11` (`Esc` leaves it) |
+| Formatting Marks | `Ctrl+Shift+8` |
+| Grammar Analysis | `Ctrl+Shift+G` |
+| Navigation Pane | — |
+| Statistics… | — |
+| Theme / Language | — |
+
+### Help
+
+| Action | Shortcut |
+|---|---|
+| Keyboard Shortcuts | `F1` |
+| About | — |
+
+Outside the menus: **double-click a word** to edit its reading, and **`Alt+Shift`** switches the input mode of the
+Windows Japanese IME.
+
+## File format
+
+A FuriEdit document is plain HTML. Furigana is the standard ruby markup:
+
+```html
+<ruby>漢字<rt>かんじ</rt></ruby>
+```
+
+The document's own data (paragraph styles, highlights, text colours, page numbering) lives in the `<head>`, inside a
+single `<script type="application/json" id="furiedit-datos">` block. Formatting uses ordinary tags and attributes
+(`<b>`, `<u>`, `<s>`, `<em class="bouten">`, `<mark data-r>`, `<span data-c>`). Because nothing is proprietary, a
+saved file opens and reads correctly in a browser, and exporting HTML is essentially a copy of the document.
+
+## Data and model
+
+The reading model was trained on Japanese text corpora that are not distributed. Only the **model weights**
+(`src/furiedit/model_readings.json`, about 1.6 MB) are distributed with the application; the corpora and the
+training procedure are **not** distributed.
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the licences and attributions of the third-party software
+and data.
+
+## Development checks
+
+```powershell
+pytest -m "not slow"
+pytest
+```
+
+```powershell
+cd frontend
+npm test
+cd ..
+```
+
+```powershell
+ruff check src tests ml
+mypy src/furiedit ml
+```
+
+`pytest -m "not slow"` includes the Qt tests; `pytest` also runs the slow benchmarks. The pytest markers are
+`mecab`, `slow`, `data` and `qt`. The editor tests are Vitest suites in `frontend/test/`.
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/furiedit/` | Python application: document model, reading pipeline, presenters, services and Qt views |
+| `frontend/` | TypeScript editor (ProseMirror) built into one HTML file |
+| `ml/` | Reading-model training and evaluation; not shipped with the app |
+| `packaging/` | PyInstaller spec, Inno Setup script and entry point |
+| `tests/` | pytest suites, Chrome checks and Qt tests |
+| `docs/` | Public design notes, including `docs/design.md` |
+
+## License
+
+FuriEdit is released under the MIT License. See [LICENSE](LICENSE). Third-party software and data are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
