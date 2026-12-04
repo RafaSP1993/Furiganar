@@ -16,7 +16,7 @@ from PySide6.QtGui import QPageLayout, QPageSize  # noqa: E402
 from PySide6.QtPdf import QPdfDocument  # noqa: E402
 from PySide6.QtWebEngineWidgets import QWebEngineView  # noqa: E402
 
-from furiedit.document import DEFAULT_DATA, data_css  # noqa: E402
+from furiganar.document import DEFAULT_DATA, data_css  # noqa: E402
 
 pytestmark = pytest.mark.qt
 

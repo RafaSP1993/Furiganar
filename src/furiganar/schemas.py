@@ -317,7 +317,7 @@ class PageNumbering(BaseModel):
 
 
 class DocumentData(BaseModel):
-    """Structured data embedded in the ``<head>`` of FuriEdit HTML."""
+    """Structured data embedded in the ``<head>`` of Furiganar HTML."""
 
     model_config = ConfigDict(extra="allow")
 

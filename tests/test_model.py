@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from furiedit import model, readings
-from furiedit.readings import Token, add_furigana
+from furiganar import model, readings
+from furiganar.readings import Token, add_furigana
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_ML = ROOT / "ml" / "datos"

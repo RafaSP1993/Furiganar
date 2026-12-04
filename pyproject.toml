@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "furiedit"
+name = "furiganar"
 version = "0.1.0"
 description = "Editor de texto japonés con furigana sobre los kanjis (WYSIWYG)"
 requires-python = ">=3.11"
@@ -33,13 +33,18 @@ dev = [
 ml = ["scikit-learn", "numpy", "scipy"]
 
 [project.gui-scripts]
-furiedit = "furiedit.main:main"
+furiganar = "furiganar.main:main"
+
+[project.urls]
+Homepage = "https://github.com/RafaSP1993/Furiganar"
+Repository = "https://github.com/RafaSP1993/Furiganar"
+Issues = "https://github.com/RafaSP1993/Furiganar/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-furiedit = ["ui/editor.html", "model_readings.json", "ui/icon.ico", "ui/icon.png"]
+furiganar = ["ui/editor.html", "model_readings.json", "ui/icon.ico", "ui/icon.png"]
 
 # --- pytest ---------------------------------------------------------------
 
@@ -90,7 +95,7 @@ ignore = [
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src/furiedit", "ml"]
+files = ["src/furiganar", "ml"]
 exclude = ["^ml/datos/"]
 mypy_path = ["src", "."]
 warn_redundant_casts = true
@@ -100,23 +105,23 @@ strict_equality = true
 # Estrictos: los módulos de lógica y los presentadores (`presenters/`, F3.1; ADR-20).
 [[tool.mypy.overrides]]
 module = [
-    "furiedit.conversion",
-    "furiedit.recent_files",
-    "furiedit.page",
-    "furiedit.recovery",
-    "furiedit.export",
-    "furiedit.render",
-    "furiedit.grammar",
-    "furiedit.model",
-    "furiedit.readings",
-    "furiedit.document",
-    "furiedit.schemas",
-    "furiedit.io_utils",
-    "furiedit.html_utils",
-    "furiedit.log",
-    "furiedit.texts",
-    "furiedit.services.*",
-    "furiedit.presenters.*",
+    "furiganar.conversion",
+    "furiganar.recent_files",
+    "furiganar.page",
+    "furiganar.recovery",
+    "furiganar.export",
+    "furiganar.render",
+    "furiganar.grammar",
+    "furiganar.model",
+    "furiganar.readings",
+    "furiganar.document",
+    "furiganar.schemas",
+    "furiganar.io_utils",
+    "furiganar.html_utils",
+    "furiganar.log",
+    "furiganar.texts",
+    "furiganar.services.*",
+    "furiganar.presenters.*",
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
@@ -130,7 +135,7 @@ no_implicit_reexport = true
 
 # Las vistas Qt no se comprueban (ADR-19).
 [[tool.mypy.overrides]]
-module = ["furiedit.ui.*", "furiedit.main"]
+module = ["furiganar.ui.*", "furiganar.main"]
 ignore_errors = true
 
 # Librerías sin tipos.

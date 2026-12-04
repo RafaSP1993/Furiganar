@@ -9,8 +9,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeAlias
 
-from furiedit.model import MODEL_PATH as OUTPUT
-from furiedit.model import candidates_for, context, pair_features
+from furiganar.model import MODEL_PATH as OUTPUT
+from furiganar.model import candidates_for, context, pair_features
 from ml import benchmark
 from ml import candidates as cand
 

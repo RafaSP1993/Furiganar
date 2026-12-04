@@ -6,7 +6,7 @@ import time
 
 from common import Results, cursor, html, open_chrome, prepare, undo, visible
 
-OUTPUT = pathlib.Path(tempfile.gettempdir()) / "furiedit_grammar_analysis"
+OUTPUT = pathlib.Path(tempfile.gettempdir()) / "furiganar_grammar_analysis"
 
 WORDS = {
     "私": ("代名詞", "", "", "私"),
@@ -58,8 +58,8 @@ def painted(page):
 
 
 def main() -> int:
-    from furiedit import grammar
-    from furiedit.readings import Token
+    from furiganar import grammar
+    from furiganar.readings import Token
 
     def fake_analyzer(text):
         """Tokenize by the longest dictionary word; other characters become single tokens."""

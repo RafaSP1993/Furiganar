@@ -1,5 +1,5 @@
-from furiedit.document import load, normalize
-from furiedit.export import count_characters, export_html, export_text, statistics, to_text
+from furiganar.document import load, normalize
+from furiganar.export import count_characters, export_html, export_text, statistics, to_text
 
 
 def test_removes_furigana():

@@ -1,15 +1,15 @@
 # Third-party notices
 
-FuriEdit `v0.1.0` (2026-12-04) is licensed under the MIT License; see [LICENSE](LICENSE).
+Furiganar `v0.1.0` (2026-12-04) is licensed under the MIT License; see [LICENSE](LICENSE).
 
-This file lists the third-party software and data used by, or distributed with, FuriEdit, with their licences and
+This file lists the third-party software and data used by, or distributed with, Furiganar, with their licences and
 sources. Versions are those of the development environment used to build `v0.1.0` (PySide6 6.12.0, CPython 3.12.0,
 Node.js packages from `frontend/package-lock.json`).
 
 ## 1. Runtime: Python and libraries
 
 These components are part of the installed application. PyInstaller bundles Python, the libraries and the Qt
-libraries inside `dist\FuriEdit\`, which the Inno Setup installer copies to `%LOCALAPPDATA%\Programs\FuriEdit`.
+libraries inside `dist\Furiganar\`, which the Inno Setup installer copies to `%LOCALAPPDATA%\Programs\Furiganar`.
 
 | Component | Version | Licence | Upstream |
 |---|---|---|---|
@@ -34,7 +34,7 @@ libraries inside `dist\FuriEdit\`, which the Inno Setup installer copies to `%LO
 Qt 6, Qt WebEngine and PySide6 are used under the **GNU Lesser General Public License version 3 (LGPL-3.0)**. The
 LGPL-3.0 text is available at https://www.gnu.org/licenses/lgpl-3.0.html.
 
-- FuriEdit links to Qt **dynamically**. The Qt DLLs shipped in the application folder are unmodified upstream
+- Furiganar links to Qt **dynamically**. The Qt DLLs shipped in the application folder are unmodified upstream
   binaries, and they can be replaced with compatible builds of the same libraries.
 - The corresponding source code for Qt 6.12 is published by The Qt Company at https://download.qt.io/ and
   https://code.qt.io/cgit/qt/; the source for the PySide6 bindings is at
@@ -43,13 +43,13 @@ LGPL-3.0 text is available at https://www.gnu.org/licenses/lgpl-3.0.html.
   licence.
 - Qt WebEngine contains Chromium and other third-party components. Their notices are part of the Qt WebEngine source
   distribution (`src/3rdparty`), available from the Qt source links above.
-- FuriEdit does not modify Qt. If you modify or relink the Qt libraries, the LGPL-3.0 conditions for the modified
+- Furiganar does not modify Qt. If you modify or relink the Qt libraries, the LGPL-3.0 conditions for the modified
   libraries apply to your distribution.
 
 ## 2. Editor
 
 The editor UI is a TypeScript application built with Vite and ProseMirror, and shipped as a single HTML file
-(`src/furiedit/ui/editor.html`).
+(`src/furiganar/ui/editor.html`).
 
 | Component | Version | Licence | Distributed |
 |---|---|---|---|
@@ -67,17 +67,17 @@ These tools are not part of the application's functionality. They are used to pr
 
 | Tool | Version | Licence | Role |
 |---|---|---|---|
-| PyInstaller | 6.22.3 | GPL-2.0-or-later **with a special exception** that allows building and distributing non-free programs, including the bootloader embedded in generated executables | Builds `dist\FuriEdit\` |
-| Inno Setup | 6.7.3 | Inno Setup License (https://jrsoftware.org/isinfo.php) | Builds `FuriEdit-Setup.exe`; the generated installer contains the Inno Setup setup engine, which its licence permits |
+| PyInstaller | 6.22.3 | GPL-2.0-or-later **with a special exception** that allows building and distributing non-free programs, including the bootloader embedded in generated executables | Builds `dist\Furiganar\` |
+| Inno Setup | 6.7.3 | Inno Setup License (https://jrsoftware.org/isinfo.php) | Builds `Furiganar-Setup.exe`; the generated installer contains the Inno Setup setup engine, which its licence permits |
 | scikit-learn, NumPy, SciPy | optional `ml` group of `pyproject.toml` | BSD-3-Clause | Train and evaluate the reading model only; not distributed |
 
-PyInstaller itself is not distributed as part of FuriEdit. Its bootloader is embedded in `FuriEdit.exe`, and the
+PyInstaller itself is not distributed as part of Furiganar. Its bootloader is embedded in `Furiganar.exe`, and the
 special exception quoted above covers that use.
 
 ## 4. Data
 
-FuriEdit's reading model was trained on the corpora below. **None of these corpora is redistributed**: they are not
-in this repository, not in `FuriEdit-Setup.exe` and not in `src/furiedit/model_readings.json`.
+Furiganar's reading model was trained on the corpora below. **None of these corpora is redistributed**: they are not
+in this repository, not in `Furiganar-Setup.exe` and not in `src/furiganar/model_readings.json`.
 
 | Data | Source | Licence | Use |
 |---|---|---|---|
@@ -93,22 +93,22 @@ in this repository, not in `FuriEdit-Setup.exe` and not in `src/furiedit/model_r
   the shipped `v0.1.0` model was trained without it; its literary language did not help the modern-text evaluation.
 - **KWDLC.** https://github.com/ku-nlp/KWDLC — the first three sentences of about 5,000 Japanese web documents,
   with readings annotated by Kyoto University. The corpus is published for NLP research and its upstream project
-  does not specify a licence. FuriEdit cites it and does not redistribute its text.
+  does not specify a licence. Furiganar cites it and does not redistribute its text.
 - **Wikipedia annotated corpus.** https://github.com/ku-nlp/WikipediaAnnotatedCorpus — about 4,000 Japanese
-  Wikipedia documents with morphological annotations, by ku-nlp (Kyoto University), under CC BY-SA 4.0. FuriEdit
+  Wikipedia documents with morphological annotations, by ku-nlp (Kyoto University), under CC BY-SA 4.0. Furiganar
   cites it and does not redistribute its text.
 
 The corpora were downloaded by the project author into `ml/datos/`, which is excluded from version control.
 
 ## 5. Model weights
 
-`src/furiedit/model_readings.json` (about 1.6 MB) contains the weights of the reading model and is distributed as
-part of the FuriEdit application.
+`src/furiganar/model_readings.json` (about 1.6 MB) contains the weights of the reading model and is distributed as
+part of the Furiganar application.
 
 - The **corpora** used to train it and the **training procedure** are not distributed. The repository does not
   include a data-download or model-reconstruction script, and this notice does not provide one.
 - The weights are part of the application. This notice makes no separate licence claim for them beyond that; the
-  FuriEdit source code is MIT-licensed (see [LICENSE](LICENSE)).
+  Furiganar source code is MIT-licensed (see [LICENSE](LICENSE)).
 - The file's own `nota` field records the training data and the model type for anyone reading the JSON.
 
 ## 6. Questions and corrections

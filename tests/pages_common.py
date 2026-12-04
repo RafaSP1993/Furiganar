@@ -7,7 +7,7 @@ import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
-POR_DEFECTO = ROOT / "src/furiedit/ui/editor.html"
+POR_DEFECTO = ROOT / "src/furiganar/ui/editor.html"
 PX_POR_MM = 96 / 25.4
 
 PAGINAS = [

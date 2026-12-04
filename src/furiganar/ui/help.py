@@ -66,5 +66,5 @@ def show_about(window: "MainWindow") -> None:
     QMessageBox.about(
         window,
         t("dialogo.acerca_de.titulo"),
-        f"<h3>FuriEdit {__version__}</h3>" + t("dialogo.acerca_de.texto"),
+        f"<h3>Furiganar {__version__}</h3>" + t("dialogo.acerca_de.texto"),
     )

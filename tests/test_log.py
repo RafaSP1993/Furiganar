@@ -5,7 +5,7 @@ import logging
 
 import pytest
 
-from furiedit import log
+from furiganar import log
 
 
 @pytest.fixture(autouse=True)
@@ -29,24 +29,24 @@ def test_with_console_writes_to_stderr(monkeypatch):
     output = io.StringIO()
     monkeypatch.setattr(log.sys, "stderr", output)
     log.configure_logging()
-    log.get_logger("furiedit.test").warning("hello")
+    log.get_logger("furiganar.test").warning("hello")
     assert "hello" in output.getvalue()
 
 
 def test_without_console_writes_to_file(monkeypatch, tmp_path):
     monkeypatch.setattr(log.sys, "stderr", None)
-    monkeypatch.setattr(log, "log_file", lambda: tmp_path / "furiedit.log")
+    monkeypatch.setattr(log, "log_file", lambda: tmp_path / "furiganar.log")
     log.configure_logging()
-    log.get_logger("furiedit.test").warning("hello")
-    assert "hello" in (tmp_path / "furiedit.log").read_text(encoding="utf-8")
+    log.get_logger("furiganar.test").warning("hello")
+    assert "hello" in (tmp_path / "furiganar.log").read_text(encoding="utf-8")
 
 
 def test_unopenable_file_does_not_crash(monkeypatch, tmp_path):
     monkeypatch.setattr(log.sys, "stderr", None)
     (tmp_path / "file").write_text("not a directory", encoding="utf-8")
-    monkeypatch.setattr(log, "log_file", lambda: tmp_path / "file" / "furiedit.log")
+    monkeypatch.setattr(log, "log_file", lambda: tmp_path / "file" / "furiganar.log")
     log.configure_logging()
-    log.get_logger("furiedit.test").warning("does not crash")
+    log.get_logger("furiganar.test").warning("does not crash")
     assert real_handlers() == []
 
 
@@ -54,7 +54,7 @@ def test_without_localappdata_does_not_crash(monkeypatch):
     monkeypatch.setattr(log.sys, "stderr", None)
     monkeypatch.delenv("LOCALAPPDATA", raising=False)
     log.configure_logging()
-    log.get_logger("furiedit.test").warning("does not crash")
+    log.get_logger("furiganar.test").warning("does not crash")
     assert real_handlers() == []
 
 
@@ -71,5 +71,5 @@ def test_import_null_handler_does_not_block_configuration(monkeypatch):
     monkeypatch.setattr(log.sys, "stderr", output)
     assert any(isinstance(h, logging.NullHandler) for h in logging.getLogger(log.PACKAGE_LOGGER).handlers)
     log.configure_logging()
-    log.get_logger("furiedit.test").warning("visible")
+    log.get_logger("furiganar.test").warning("visible")
     assert "visible" in output.getvalue()

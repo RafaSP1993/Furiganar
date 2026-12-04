@@ -20,10 +20,10 @@ def main() -> None:
         sys.exit(webengine.run_test())
     webengine.prepare()
     app = QApplication(sys.argv)
-    app.setOrganizationName("FuriEdit")
-    app.setApplicationName("FuriEdit")
+    app.setOrganizationName("Furiganar")
+    app.setApplicationName("Furiganar")
     app.setWindowIcon(app_icon())
-    apply_initial_language(QSettings("FuriEdit", "FuriEdit"))
+    apply_initial_language(QSettings("Furiganar", "Furiganar"))
     os.environ.setdefault("QT_API", "pyside6")
     import qasync
 

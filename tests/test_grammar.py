@@ -1,7 +1,7 @@
 import pytest
 
-from furiedit import grammar
-from furiedit.grammar import (
+from furiganar import grammar
+from furiganar.grammar import (
     CATEGORIES,
     THEMES,
     analysis_css,
@@ -13,7 +13,7 @@ from furiedit.grammar import (
     count,
     stroke,
 )
-from furiedit.readings import Token
+from furiganar.readings import Token
 
 
 def fake_tokens(*words):

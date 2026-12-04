@@ -25,11 +25,11 @@ def saved_settings(bot, tmp_path_factory):
     """The app's `QSettings` in a temporary file, so Qt tests never touch the user's settings."""
     from PySide6.QtCore import QSettings
 
-    import furiedit.ui.main_window as main_window
+    import furiganar.ui.main_window as main_window
 
     path = tmp_path_factory.mktemp("ajustes") / "ajustes.ini"
     settings = QSettings(str(path), QSettings.Format.IniFormat)
-    real_settings = QSettings("FuriEdit", "FuriEdit")
+    real_settings = QSettings("Furiganar", "Furiganar")
     for key in real_settings.allKeys():
         settings.setValue(key, real_settings.value(key))
     original_class = main_window.QSettings

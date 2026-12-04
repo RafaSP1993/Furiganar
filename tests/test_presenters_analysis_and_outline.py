@@ -1,7 +1,7 @@
 """Grammar analysis and navigation outline presenters, without Qt."""
 from fake_views import Setup
 
-from furiedit.presenters import PANEL_LIMIT
+from furiganar.presenters import PANEL_LIMIT
 
 DATA = {"texto": "日本語", "cortes": [3], "version": 7}
 

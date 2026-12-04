@@ -1,6 +1,6 @@
 // El puente con Python (6i.3, ADR-22), en TypeScript (6i.4, T2).
 //
-// Dentro de FuriEdit, Python inyecta qwebchannel.js y registra su objeto `puente` en un QWebChannel. Los
+// Dentro de Furiganar, Python inyecta qwebchannel.js y registra su objeto `puente` en un QWebChannel. Los
 // avisos van a un slot de `puente` cada uno (cambio, furigana(n), lectura, seleccion, paginas, marcas), y los
 // comandos de Python llegan por su señal `comando`: una llamada en JSON con la función (de COMANDOS_PUENTE),
 // sus argumentos y el número de la respuesta (0: no se espera). Lo que devuelve la función vuelve por

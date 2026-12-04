@@ -6,12 +6,12 @@ import pytest
 from fake_views import EDITOR_METHODS
 from pydantic import ValidationError
 
-from furiedit.render import ruby_html
-from furiedit.schemas import EDITOR_COMMANDS, EditorCall, EditorResponse
-from furiedit.ui.adapters import EditorAdapter
+from furiganar.render import ruby_html
+from furiganar.schemas import EDITOR_COMMANDS, EditorCall, EditorResponse
+from furiganar.ui.adapters import EditorAdapter
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = ROOT / "src" / "furiedit"
+APP = ROOT / "src" / "furiganar"
 FRONTEND = ROOT / "frontend" / "src"
 PUENTE_TS = FRONTEND / "puente.ts"
 MAIN_TS = FRONTEND / "main.ts"

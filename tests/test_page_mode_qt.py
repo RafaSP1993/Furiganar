@@ -18,7 +18,7 @@ from PySide6.QtCore import Qt, QTimer, qVersion  # noqa: E402
 from PySide6.QtPdf import QPdfDocument  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from furiedit import document  # noqa: E402
+from furiganar import document  # noqa: E402
 
 pytestmark = pytest.mark.qt
 
@@ -69,7 +69,7 @@ def set_html(v, html, data=None):
     _wait_pages(v)
 
 
-TEMPORAL = pathlib.Path(tempfile.mkdtemp(prefix="furiedit_pagemode_"))
+TEMPORAL = pathlib.Path(tempfile.mkdtemp(prefix="furiganar_pagemode_"))
 
 
 def _wait_pages(v):
@@ -378,7 +378,7 @@ def _action(v, menu, text):
 def test_numbering(window, monkeypatch):
     """Check the numbering dialog and the `numeracion` key of the data."""
     v = window
-    from furiedit.ui import main_window as mw
+    from furiganar.ui import main_window as mw
 
     action = _action(v, "Formato", "Numeración de páginas…")
     ok = check("Formato → Numeración de páginas…", action is not None)
@@ -523,7 +523,7 @@ def test_go_to_page(window, monkeypatch):
     """Check Page X of Y, Go to page and the pages in Statistics."""
     from PySide6.QtTest import QTest
 
-    from furiedit.ui import main_window as mw
+    from furiganar.ui import main_window as mw
 
     v = window
     action = _action(v, "Editar", "Ir a página…")

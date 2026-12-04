@@ -1,13 +1,13 @@
-# FuriEdit design notes
+# Furiganar design notes
 
-This document is a public summary of the main technical decisions behind FuriEdit `v0.1.0`. It describes what the
+This document is a public summary of the main technical decisions behind Furiganar `v0.1.0`. It describes what the
 application is, how it is put together and why the current design was chosen. It is not a specification and it does
 not cover the training data or how to rebuild the reading model; those are deliberately out of scope for the public
 distribution.
 
 ## 1. Goals and non-goals
 
-FuriEdit exists to solve one concrete problem: writing Japanese on Windows with furigana over the kanji, the way a
+Furiganar exists to solve one concrete problem: writing Japanese on Windows with furigana over the kanji, the way a
 printed book does it, without asking the writer to type markup. The furigana must be visible while typing, the
 readings must be automatic whenever possible, every reading must remain correctable by hand, and the saved file must
 be readable outside the application.
@@ -24,7 +24,7 @@ The v1 targets these product goals:
 - standard HTML as the document format;
 - a Windows installer that does not require Python.
 
-The non-goals are equally deliberate. FuriEdit is not a word processor: no tables, images, columns, footnotes,
+The non-goals are equally deliberate. Furiganar is not a word processor: no tables, images, columns, footnotes,
 comments or DOCX/EPUB export. It does not use a cloud, plugins or auto-update. It runs on Windows 10 and 11 only.
 The interface has exactly three languages.
 
@@ -33,7 +33,7 @@ dependencies for a gain the project could not justify.
 
 ## 2. Architecture
 
-FuriEdit is a Python application built on PySide6, with a web-technology editor inside it. A `QWebEngineView` hosts
+Furiganar is a Python application built on PySide6, with a web-technology editor inside it. A `QWebEngineView` hosts
 an editor written in TypeScript and built on ProseMirror. Python owns the document, the files, the Japanese
 analysis, the model and the PDF export; the editor owns the text editing experience and the visual layout.
 
@@ -57,7 +57,7 @@ the few operations that genuinely need it.
 
 ## 3. Document format and the ruby model
 
-A FuriEdit document is ordinary HTML. Furigana uses the standard ruby element:
+A Furiganar document is ordinary HTML. Furigana uses the standard ruby element:
 
 ```html
 <ruby>漢字<rt>かんじ</rt></ruby>
@@ -65,7 +65,7 @@ A FuriEdit document is ordinary HTML. Furigana uses the standard ruby element:
 
 Formatting uses ordinary tags (`<b>`, `<u>`, `<s>`, `<em class="bouten">`). Highlights, text colours and paragraph
 styles are referenced by id (`<mark data-r>`, `<span data-c>`, `<div class="e-…">`), and their definitions live in
-the document's `<head>` inside a `<script type="application/json" id="furiedit-datos">` block. A pure function
+the document's `<head>` inside a `<script type="application/json" id="furiganar-datos">` block. A pure function
 turns those tables into the CSS used both on screen and in the saved file, so the two cannot drift apart.
 
 The document is the source of truth: there is no second internal format and no parser of a proprietary syntax. On
@@ -108,7 +108,7 @@ analysis can be recomputed and cleared without touching the text or the undo his
 declaratively: the editor keeps the formatting it understands and drops the rest.
 
 **Page mode** deserves a note. A `contenteditable` area is a continuous flow, and the document cannot be split into
-page elements: the IME, the cursor and ruby all need one continuous stream. FuriEdit therefore keeps the document
+page elements: the IME, the cursor and ruby all need one continuous stream. Furiganar therefore keeps the document
 as a single flow and simulates A4 sheets behind it. A TypeScript module measures where each line falls, applies
 widow and orphan rules and draws the sheet boundaries in a layer that is not part of the document. The gap between
 sheets is produced with screen-only CSS. The paper is A4 portrait with 15 mm margins, with a nominal content height
@@ -142,7 +142,7 @@ The application is packaged with PyInstaller in **folder mode**, not as a single
 antivirus false positives are less likely. The build collects fugashi and the whole UniDic dictionary, copies the
 built editor HTML, the model weights, the icons and Qt's Spanish and Japanese translations, and excludes the Qt
 modules the application does not use. Qt WebChannel must stay, because the bridge needs it. Inno Setup then builds a
-**per-user** installer: no administrator rights, installation under `%LOCALAPPDATA%\Programs\FuriEdit`, a Start-menu
+**per-user** installer: no administrator rights, installation under `%LOCALAPPDATA%\Programs\Furiganar`, a Start-menu
 entry, an optional desktop shortcut and an uninstaller.
 
 With PySide6 6.12 the application folder measured about 838 MB and the installer about 180 MB; Qt WebEngine and the
@@ -172,7 +172,7 @@ verified by hand on a real Microsoft IME.
 The reading model is a linear SVM over candidate readings. It was trained on Japanese text corpora that are not
 distributed.
 
-Only the **weights** are distributed: `src/furiedit/model_readings.json`, about 1.6 MB, ships with the application.
+Only the **weights** are distributed: `src/furiganar/model_readings.json`, about 1.6 MB, ships with the application.
 The corpora are not in the repository and not in the installer, and the training procedure is not published. There
 is no data-download or model-reconstruction script. This is deliberate: the corpora carry their own licences and
 are large, the model is what a user needs, and publishing the training procedure is a decision separate from
@@ -180,10 +180,10 @@ publishing the editor.
 
 ## 10. Licensing
 
-FuriEdit's own code is released under the MIT License. Third-party components and data are listed in
+Furiganar's own code is released under the MIT License. Third-party components and data are listed in
 `THIRD_PARTY_NOTICES.md`, with versions and upstream links.
 
-The Qt stack — PySide6, Qt and Qt WebEngine — is used under the LGPL-3.0. FuriEdit links to it dynamically and ships
+The Qt stack — PySide6, Qt and Qt WebEngine — is used under the LGPL-3.0. Furiganar links to it dynamically and ships
 unmodified Qt binaries, so the libraries remain replaceable, and the corresponding source is available from the Qt
 project. The model weights are part of the application; no separate licence claim is made for them. The training
 corpora are not redistributed, and their text is not part of the repository or the installer.

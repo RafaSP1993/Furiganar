@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from furiedit import webengine
+from furiganar import webengine
 
 
 @pytest.fixture(autouse=True)
@@ -141,23 +141,23 @@ def test_test_in_process_when_nothing_can_be_launched(monkeypatch):
 
 
 def test_probe_uses_argument_when_frozen_exe(monkeypatch):
-    monkeypatch.setattr(webengine.sys, "executable", r"C:\app\FuriEdit.exe")
+    monkeypatch.setattr(webengine.sys, "executable", r"C:\app\Furiganar.exe")
     monkeypatch.setattr(webengine.sys, "frozen", True, raising=False)
-    assert webengine._test_command() == [r"C:\app\FuriEdit.exe", webengine.TEST_ARG]
+    assert webengine._test_command() == [r"C:\app\Furiganar.exe", webengine.TEST_ARG]
     monkeypatch.delattr(webengine.sys, "frozen")
 
 
 def test_probe_uses_argument_when_sys_executable_is_not_python(monkeypatch):
-    monkeypatch.setattr(webengine.sys, "executable", r"C:\venv\Scripts\furiedit.exe")
-    assert webengine._test_command() == [r"C:\venv\Scripts\furiedit.exe", webengine.TEST_ARG]
+    monkeypatch.setattr(webengine.sys, "executable", r"C:\venv\Scripts\furiganar.exe")
+    assert webengine._test_command() == [r"C:\venv\Scripts\furiganar.exe", webengine.TEST_ARG]
 
 
 def test_probe_uses_dash_m_when_running_as_python(monkeypatch):
     for executable in (r"C:\Python312\python.exe", r"C:\Python312\pythonw.exe"):
         monkeypatch.setattr(webengine.sys, "executable", executable)
-        assert webengine._test_command() == [executable, "-m", "furiedit.webengine"]
+        assert webengine._test_command() == [executable, "-m", "furiganar.webengine"]
 
 
 def test_exe_recognizes_its_test_command():
-    assert webengine.is_test_command(["FuriEdit.exe", "--probar-webengine"]) is True
-    assert webengine.is_test_command(["FuriEdit.exe"]) is False
+    assert webengine.is_test_command(["Furiganar.exe", "--probar-webengine"]) is True
+    assert webengine.is_test_command(["Furiganar.exe"]) is False

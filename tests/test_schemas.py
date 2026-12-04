@@ -6,8 +6,8 @@ import logging
 
 import pytest
 
-from furiedit import io_utils, log
-from furiedit.schemas import DocumentData, ReadingModelData, RecoveryMeta
+from furiganar import io_utils, log
+from furiganar.schemas import DocumentData, ReadingModelData, RecoveryMeta
 
 
 def test_document_data_from_raw_preserves_extras_and_validates():

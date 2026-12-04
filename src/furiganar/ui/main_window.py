@@ -62,7 +62,7 @@ class MainWindow(QMainWindow, Delegates):
         self.find_bar = FindBar(self, self._editor)
         self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, self.find_bar)
 
-        self.settings = QSettings("FuriEdit", "FuriEdit")
+        self.settings = QSettings("Furiganar", "Furiganar")
         initial_zoom = float(self.settings.value("vista/zoom", 1.0))
         self.theme = str(self.settings.value("vista/tema", "sistema"))
         self.view.editor_ready.connect(self._on_editor_loaded)

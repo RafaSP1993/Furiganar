@@ -8,8 +8,8 @@ pytest.importorskip("PySide6.QtWebEngineWidgets")
 import qt_common as qt  # noqa: E402
 from qt_common import html, js, menu, menu_texts, pause  # noqa: E402
 
-from furiedit import texts  # noqa: E402
-from furiedit.presenters.texts import count_text  # noqa: E402
+from furiganar import texts  # noqa: E402
+from furiganar.presenters.texts import count_text  # noqa: E402
 
 pytestmark = pytest.mark.qt
 
@@ -20,7 +20,7 @@ DOCUMENTO = "<div>今日は<ruby>天気<rt>てんき</rt></ruby>がいい。</di
 def window(saved_settings):
     v = qt.open_window()
     yield v
-    from furiedit.ui import translations
+    from furiganar.ui import translations
 
     texts.set_language(texts.DEFAULT_LANGUAGE)
     translations.install_qt_translation("en")

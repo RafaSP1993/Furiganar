@@ -101,7 +101,7 @@ logger = get_logger(__name__)
 
 START = '<div id="editor">'
 END = "</div></body></html>"
-DATA_START = '<script type="application/json" id="furiedit-datos">'
+DATA_START = '<script type="application/json" id="furiganar-datos">'
 DATA_END = "</script>"
 
 TEMPLATE = (
@@ -251,7 +251,7 @@ def _json_for_html(data: dict[str, Any]) -> str:
 
 
 def _data_from(doc: HtmlElement) -> Any:
-    element = doc.get_element_by_id("furiedit-datos", None)
+    element = doc.get_element_by_id("furiganar-datos", None)
     if element is None:
         return None
     try:

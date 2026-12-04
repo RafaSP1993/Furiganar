@@ -22,7 +22,7 @@ from pages_common import (  # noqa: E402
     texts,
 )
 
-from furiedit.document import DEFAULT_DATA, data_css  # noqa: E402
+from furiganar.document import DEFAULT_DATA, data_css  # noqa: E402
 
 CHROME = "/usr/bin/google-chrome"
 

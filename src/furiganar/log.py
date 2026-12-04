@@ -1,11 +1,11 @@
-"""Centralized logging configuration for FuriEdit."""
+"""Centralized logging configuration for Furiganar."""
 
 import logging
 import os
 import sys
 from pathlib import Path
 
-PACKAGE_LOGGER = "furiedit"
+PACKAGE_LOGGER = "furiganar"
 
 
 def get_logger(name: str) -> logging.Logger:
@@ -18,7 +18,7 @@ def log_file() -> Path | None:
     base = os.environ.get("LOCALAPPDATA")
     if not base:
         return None
-    return Path(base) / "FuriEdit" / "FuriEdit" / "furiedit.log"
+    return Path(base) / "Furiganar" / "Furiganar" / "furiganar.log"
 
 
 def configure_logging(level: int = logging.INFO) -> None:

@@ -15,7 +15,7 @@ def computed_style(page, selector, css_property, n=0):
 
 
 def main() -> int:
-    from furiedit.document import DEFAULT_DATA, data_css, normalize
+    from furiganar.document import DEFAULT_DATA, data_css, normalize
 
     results = Results()
     with open_chrome() as page:

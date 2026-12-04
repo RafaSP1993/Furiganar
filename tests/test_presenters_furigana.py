@@ -1,7 +1,7 @@
 """Tests for the furigana presenters."""
 from fake_views import Setup
 
-from furiedit.presenters import WAIT_LIMIT
+from furiganar.presenters import WAIT_LIMIT
 
 
 def _request(html="<div>日</div>", version=4):

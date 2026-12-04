@@ -1,6 +1,6 @@
 """The fixed A4 page: portrait with 15 mm margins."""
 
-from furiedit import page
+from furiganar import page
 
 
 def test_a4_portrait_with_15_mm_margins():

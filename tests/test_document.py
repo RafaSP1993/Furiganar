@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from furiedit.document import (
+from furiganar.document import (
     DEFAULT_COLORS,
     DEFAULT_DATA,
     DEFAULT_STYLES,
@@ -282,7 +282,7 @@ def test_saved_file_data_is_json(tmp_path):
     f = tmp_path / "doc.html"
     save(str(f), "texto", OTHER_DATA)
     raw = f.read_text(encoding="utf-8")
-    inside = raw.split('id="furiedit-datos">', 1)[1].split("</script>", 1)[0]
+    inside = raw.split('id="furiganar-datos">', 1)[1].split("</script>", 1)[0]
     assert json.loads(inside) == OTHER
 
 
@@ -408,9 +408,9 @@ def test_old_document_has_furigana_at_50(tmp_path):
     f = tmp_path / "doc.html"
     save(str(f), "texto", {"resaltados": OTHER_DATA["resaltados"]})
     raw = f.read_text(encoding="utf-8")
-    data = json.loads(raw.split('id="furiedit-datos">', 1)[1].split("</script>", 1)[0])
+    data = json.loads(raw.split('id="furiganar-datos">', 1)[1].split("</script>", 1)[0])
     data.pop("furigana")
-    f.write_text(raw.replace(raw.split('id="furiedit-datos">', 1)[1].split("</script>", 1)[0],
+    f.write_text(raw.replace(raw.split('id="furiganar-datos">', 1)[1].split("</script>", 1)[0],
                              json.dumps(data, ensure_ascii=False)), encoding="utf-8")
     assert load(str(f))[1]["furigana"] == 50
 
@@ -430,7 +430,7 @@ def test_saved_file_contains_furigana_size(tmp_path):
 
 
 def test_minimum_line_height_by_furigana():
-    from furiedit.document import LINE_HEIGHT_MIN, minimum_line_height
+    from furiganar.document import LINE_HEIGHT_MIN, minimum_line_height
     assert minimum_line_height(50) == LINE_HEIGHT_MIN == 1.8
     assert minimum_line_height(55) == 1.9
     assert minimum_line_height(60) == 2.0
@@ -456,7 +456,7 @@ def test_saved_file_contains_page_break(tmp_path):
     assert "@media print { .salto { border: 0; height: 0; margin: 0; } }" in raw
 
 
-from furiedit.document import decode, import_text, text_to_html  # noqa: E402
+from furiganar.document import decode, import_text, text_to_html  # noqa: E402
 
 JAPANESE = "日本語のテキスト。①と髙橋さん"
 
@@ -521,7 +521,7 @@ def test_text_to_html_empty_and_newlines():
 
 
 def test_imported_text_roundtrips(tmp_path):
-    from furiedit.export import to_text
+    from furiganar.export import to_text
     original = f"{JAPANESE}\n\n　二行目 con <etiquetas> & cosas\n"
     f = tmp_path / "a.txt"
     f.write_bytes(original.encode("cp932", errors="ignore"))
@@ -529,7 +529,7 @@ def test_imported_text_roundtrips(tmp_path):
     assert to_text(html) == original
 
 
-from furiedit.document import DEFAULT_NUMBERING, formatted_number, number_text  # noqa: E402
+from furiganar.document import DEFAULT_NUMBERING, formatted_number, number_text  # noqa: E402
 
 
 def test_missing_key_means_no_numbering(tmp_path):
@@ -539,7 +539,7 @@ def test_missing_key_means_no_numbering(tmp_path):
     f = tmp_path / "doc.html"
     save(str(f), "texto", {"resaltados": OTHER_DATA["resaltados"]})
     raw = f.read_text(encoding="utf-8")
-    raw_json = raw.split('id="furiedit-datos">', 1)[1].split("</script>", 1)[0]
+    raw_json = raw.split('id="furiganar-datos">', 1)[1].split("</script>", 1)[0]
     data = json.loads(raw_json)
     data.pop("numeracion")
     f.write_text(raw.replace(raw_json, json.dumps(data, ensure_ascii=False)), encoding="utf-8")
@@ -623,8 +623,8 @@ def test_numbering_css():
         assert f"@page {{ @{box} {{" in data_css({"numeracion": {"activa": True, "posicion": position}})
     assert "counter(page, japanese-informal)" in data_css({"numeracion": {"activa": True, "formato": "kanji"}})
     fullwidth = data_css({"numeracion": {"activa": True, "formato": "ancho"}})
-    assert '@counter-style furiedit-ancho { system: numeric; symbols: "０" "１" "２" "３" "４" "５" "６" "７" "８" "９"; }' in fullwidth
-    assert "counter(page, furiedit-ancho)" in fullwidth
+    assert '@counter-style furiganar-ancho { system: numeric; symbols: "０" "１" "２" "３" "４" "５" "６" "７" "８" "９"; }' in fullwidth
+    assert "counter(page, furiganar-ancho)" in fullwidth
 
 
 def test_numbering_css_start_cover_and_total():

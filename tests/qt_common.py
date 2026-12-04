@@ -65,7 +65,7 @@ class Report:
 
 def open_window(recovery_folder=None, limite=LIMITE, tamano=None):
     """A real, hidden `MainWindow` with the editor loaded (as in main.py, with or without the autorecovery folder)."""
-    from furiedit.ui.main_window import MainWindow
+    from furiganar.ui.main_window import MainWindow
 
     v = MainWindow() if recovery_folder is None else MainWindow(recovery_folder=recovery_folder)
     v.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)

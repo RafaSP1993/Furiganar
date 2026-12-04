@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from furiedit import document
-from furiedit.presenters import DocumentState, ports
+from furiganar import document
+from furiganar.presenters import DocumentState, ports
 
 ROOT = Path(__file__).resolve().parent.parent
-PRESENTADORES = ROOT / "src" / "furiedit" / "presenters"
-SERVICIOS = ROOT / "src" / "furiedit" / "services"
-UI = ROOT / "src" / "furiedit" / "ui"
+PRESENTADORES = ROOT / "src" / "furiganar" / "presenters"
+SERVICIOS = ROOT / "src" / "furiganar" / "services"
+UI = ROOT / "src" / "furiganar" / "ui"
 WINDOW = UI / "main_window.py"
 DELEGATES = UI / "delegates.py"
 WINDOW_FILES = [WINDOW, DELEGATES, *(UI / f"{m}.py" for m in ("appearance", "help", "message_boxes", "panels",
@@ -38,9 +38,9 @@ def test_importing_presenters_works_even_without_qt_installed():
         "import sys\n"
         "for m in ('PySide6', 'PyQt5', 'PyQt6', 'shiboken6'):\n"
         "    sys.modules[m] = None\n"
-        "import furiedit.presenters as p\n"
+        "import furiganar.presenters as p\n"
         "assert p.MainPresenter and p.StylePresenter and p.AnalysisPresenter and p.FilePresenter\n"
-        "import furiedit.services.recent_files, furiedit.services.autorecovery\n"
+        "import furiganar.services.recent_files, furiganar.services.autorecovery\n"
     )
     result = subprocess.run(
         [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True,

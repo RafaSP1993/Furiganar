@@ -87,7 +87,7 @@ def _test_command() -> list[str]:
     """Return how the app asks itself for the test."""
     if getattr(sys, "frozen", False) or not Path(sys.executable).name.lower().startswith("python"):
         return [sys.executable, TEST_ARG]
-    return [sys.executable, "-m", "furiedit.webengine"]
+    return [sys.executable, "-m", "furiganar.webengine"]
 
 
 def _test_in_process() -> bool | None:
@@ -115,11 +115,11 @@ def _fingerprint() -> str:
 
 
 def _cache_path() -> Path | None:
-    """Return ``%LOCALAPPDATA%\\FuriEdit\\FuriEdit\\webengine.json``, the folder QtWebEngine uses for its cache."""
+    """Return ``%LOCALAPPDATA%\\Furiganar\\Furiganar\\webengine.json``, the folder QtWebEngine uses for its cache."""
     base = os.environ.get("LOCALAPPDATA")
     if not base:
         return None
-    return Path(base) / "FuriEdit" / "FuriEdit" / "webengine.json"
+    return Path(base) / "Furiganar" / "Furiganar" / "webengine.json"
 
 
 def _read_cache() -> dict[str, Any] | None:

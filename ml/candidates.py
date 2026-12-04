@@ -12,7 +12,7 @@ from collections.abc import Iterator, Set
 from pathlib import Path
 from typing import Any, TypeAlias
 
-from furiedit.model import canonical as canonico  # noqa: F401
+from furiganar.model import canonical as canonico  # noqa: F401
 from ml.dataset import examples as tanaka_examples
 
 ML = Path(__file__).resolve().parent

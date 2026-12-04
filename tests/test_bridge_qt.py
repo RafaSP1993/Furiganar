@@ -14,7 +14,7 @@ BEFORE = []
 def view(bot):
     from PySide6.QtCore import Qt
 
-    from furiedit.ui.editor_view import EditorView
+    from furiganar.ui.editor_view import EditorView
 
     view = EditorView()
     view.bridge.call("htmlActual", (), BEFORE.append)
@@ -66,4 +66,4 @@ def test_editor_notices_arrive_as_bridge_signals_and_the_title_does_not_change(v
     (ident,) = wait_for(lambda: _fire(view, code), senal=p.furigana_requested)
     assert isinstance(ident, int) and ident >= 1
     assert wait_for(lambda done: p.call("textoPendiente", [ident], done)) == ({"texto": "日本", "kana": ""},)
-    assert view.title() == "FuriEdit"
+    assert view.title() == "Furiganar"

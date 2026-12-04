@@ -1,27 +1,27 @@
-; Inno Setup 6 (Fase 7, ADR-11): FuriEdit-Setup.exe a partir de la carpeta que deja PyInstaller (dist\FuriEdit\).
+; Inno Setup 6 (Fase 7, ADR-11): Furiganar-Setup.exe a partir de la carpeta que deja PyInstaller (dist\Furiganar\).
 ;
-; Antes:  python -m PyInstaller packaging\furiedit.spec
+; Antes:  python -m PyInstaller packaging\furiganar.spec
 ; Luego:  "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" packaging\installer.iss
 ;         (o "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" si se instaló para todos los usuarios; el 2026-12-02 se
 ;         instaló con winget en modo usuario, sin administrador: Inno Setup 6.7.3)
 ;
-; Deja el instalador en packaging\salida\FuriEdit-Setup.exe (esa carpeta está en .gitignore). Se instala por usuario
-; (sin administrador) en %LOCALAPPDATA%\Programs\FuriEdit y lleva el icono de la app.
-#define MiApp "FuriEdit"
+; Deja el instalador en packaging\salida\Furiganar-Setup.exe (esa carpeta está en .gitignore). Se instala por usuario
+; (sin administrador) en %LOCALAPPDATA%\Programs\Furiganar y lleva el icono de la app.
+#define MiApp "Furiganar"
 #define MiVersion "0.1.0"
 
 [Setup]
-AppId={{7C3B2F5E-5A1D-4E0B-9C2F-3D6A8B1E4F20}
+AppId={{55A16BB2-FF08-4A8A-91D0-18254169B393}
 AppName={#MiApp}
 AppVersion={#MiVersion}
-AppPublisherURL=https://github.com/
+AppPublisherURL=https://github.com/RafaSP1993/Furiganar
 DefaultDirName={localappdata}\Programs\{#MiApp}
 DefaultGroupName={#MiApp}
 DisableProgramGroupPage=yes
 OutputDir=salida
-OutputBaseFilename=FuriEdit-Setup
-SetupIconFile=..\src\furiedit\ui\icon.ico
-UninstallDisplayIcon={app}\FuriEdit.exe
+OutputBaseFilename=Furiganar-Setup
+SetupIconFile=..\src\furiganar\ui\icon.ico
+UninstallDisplayIcon={app}\Furiganar.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -40,12 +40,12 @@ Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; Gro
 
 [Files]
 ; La carpeta entera que deja PyInstaller (el .exe y todo lo que necesita).
-Source: "..\dist\FuriEdit\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\dist\Furiganar\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{group}\{#MiApp}"; Filename: "{app}\FuriEdit.exe"
+Name: "{group}\{#MiApp}"; Filename: "{app}\Furiganar.exe"
 Name: "{group}\Desinstalar {#MiApp}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MiApp}"; Filename: "{app}\FuriEdit.exe"; Tasks: escritorio
+Name: "{autodesktop}\{#MiApp}"; Filename: "{app}\Furiganar.exe"; Tasks: escritorio
 
 [Run]
-Filename: "{app}\FuriEdit.exe"; Description: "Abrir {#MiApp}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Furiganar.exe"; Description: "Abrir {#MiApp}"; Flags: nowait postinstall skipifsilent

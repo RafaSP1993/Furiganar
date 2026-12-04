@@ -15,7 +15,7 @@ from pathlib import Path
 import benchmark_common as common
 import pytest
 
-from furiedit.html_utils import HtmlElement, is_element, parse_document, tag_name
+from furiganar.html_utils import HtmlElement, is_element, parse_document, tag_name
 from ml import benchmark, knp
 from ml import candidates as cand
 
@@ -352,7 +352,7 @@ def _token_at(starts, ends, pos):
 
 def write_features(lexicon, path: Path = FEATURES_PATH) -> dict:
     """Write the MeCab features of train and dev (a compressed TSV) and return their summary."""
-    from furiedit import readings
+    from furiganar import readings
 
     t0 = time.time()
     rows, summary = _feature_rows(lexicon)
@@ -562,7 +562,7 @@ def report(layers, not_comparable, problems, warnings, others, failures, extra, 
 
     L += ["## Características de MeCab (para retrain el modelo)", ""]
     if features is None:
-        L += ["No se escriben: hace falta `FURIEDIT_FEATURES_PATH=1` (o se escriben después de este informe y, si no "
+        L += ["No se escriben: hace falta `FURIGANAR_FEATURES_PATH=1` (o se escriben después de este informe y, si no "
               "aparecen aquí, algo falló al writelas)."]
     elif "error" in features:
         L += [f"No se escribieron: {features['error']}"]
@@ -585,7 +585,7 @@ def report(layers, not_comparable, problems, warnings, others, failures, extra, 
 def test_comparison_report():
     """Both systems on layers 3 and 4, the control set and the KWDLC and Wikipedia test parts."""
     pytest.importorskip("fugashi")
-    from furiedit import model
+    from furiganar import model
 
     t0 = time.time()
     lexicon = cand.load_lexicon(cand.LEXICON_PATH)
@@ -625,7 +625,7 @@ def test_comparison_report():
     print(f"   escrito {REPORT_PATH}", flush=True)
 
     features = None
-    if os.environ.get("FURIEDIT_FEATURES_PATH") == "1":
+    if os.environ.get("FURIGANAR_FEATURES_PATH") == "1":
         print("6/6 características de MeCab (para retrain)…", flush=True)
         if not cand.EXAMPLES_PATH.exists() or not benchmark.PARTICION.exists():
             features = {"error": "faltan candidatas_ejemplos.tsv.gz o la partición congelada"}
@@ -635,7 +635,7 @@ def test_comparison_report():
                                encoding="utf-8")
         print(f"   escrito {FEATURES_PATH} y rehecho {REPORT_PATH.name} ({time.time() - t0:.0f} s)", flush=True)
     else:
-        print("6/6 características: no (FURIEDIT_FEATURES_PATH=1 para writelas)", flush=True)
+        print("6/6 características: no (FURIGANAR_FEATURES_PATH=1 para writelas)", flush=True)
 
     assert not problems, f"{len(problems)} problemas de formato o de texto (ver {REPORT_PATH.name}): {problems[:3]}"
     assert features is None or "error" not in features, features.get("error")

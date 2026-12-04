@@ -2,7 +2,7 @@
 
 from typing import Final
 
-from furiedit.log import get_logger
+from furiganar.log import get_logger
 
 log = get_logger(__name__)
 
@@ -231,7 +231,7 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
         "文書の見出し（見出し1と見出し2）。クリックするとその位置へ移動します",
     ),
     "accion.atajos": ("&Atajos de teclado", "&Keyboard Shortcuts", "キーボード ショートカット(&K)"),
-    "accion.acerca_de": ("A&cerca de FuriEdit", "&About FuriEdit", "FuriEditについて(&A)"),
+    "accion.acerca_de": ("A&cerca de Furiganar", "&About Furiganar", "Furiganarについて(&A)"),
     "barra.formato": ("Formato", "Format", "書式"),
     "barra.buscar": ("Buscar y reemplazar", "Find and replace", "検索と置換"),
     "pista.style_combo": (
@@ -530,9 +530,9 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
     "error.recuperar": ("No se pudo recuperar la copia", "Could not recover the copy", "コピーを回復できませんでした"),
     "error.analizar": ("No se pudo analizar el texto", "Could not analyze the text", "本文を解析できませんでした"),
     "error.no_documento": (
-        "El archivo no es un documento de FuriEdit.",
-        "The file is not a FuriEdit document.",
-        "FuriEdit の文書ではありません。",
+        "El archivo no es un documento de Furiganar.",
+        "The file is not a Furiganar document.",
+        "Furiganar の文書ではありません。",
     ),
     "error.leer_html": ("No se pudo leer el HTML.", "Could not read the HTML.", "HTML を読み取れませんでした。"),
     "error.detalle_archivo": (
@@ -566,9 +566,9 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
     "archivo.exportar_texto": ("Exportar a texto plano", "Export to plain text", "テキストにエクスポート"),
     "archivo.exportar_pdf": ("Exportar a PDF", "Export to PDF", "PDFにエクスポート"),
     "archivo.filtro_documentos": (
-        "Documentos FuriEdit (*.html *.htm);;Todos los archivos (*)",
-        "FuriEdit documents (*.html *.htm);;All files (*)",
-        "FuriEdit 文書 (*.html *.htm);;すべてのファイル (*)",
+        "Documentos Furiganar (*.html *.htm);;Todos los archivos (*)",
+        "Furiganar documents (*.html *.htm);;All files (*)",
+        "Furiganar 文書 (*.html *.htm);;すべてのファイル (*)",
     ),
     "archivo.filtro_texto": (
         "Texto (*.txt);;Todos los archivos (*)",
@@ -594,11 +594,12 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
     ),
     "cuadro.recuperar.titulo": ("Recuperar documento", "Recover document", "文書の回復"),
     "cuadro.recuperar.texto": (
-        "FuriEdit no se cerró bien la última vez. Hay una copia de «{nombre}» del {fecha} con cambios que no se "
+        "Furiganar no se cerró bien la última vez. Hay una copia de «{nombre}» del {fecha} con cambios que no se "
         "llegaron a guardar.",
-        "FuriEdit did not close properly last time. There is a copy of “{nombre}” from {fecha} with changes that "
+        "Furiganar did not close properly last time. There is a copy of “{nombre}” from {fecha} with changes that "
         "were not saved.",
-        "前回 FuriEdit が正常に終了しませんでした。「{nombre}」の {fecha} のコピーに、保存されていない変更があります。",
+        "前回 Furiganar が正常に終了しませんでした。「{nombre}」の {fecha} のコピーに、"
+        "保存されていない変更があります。",
     ),
     "cuadro.recuperar.pregunta": ("¿Quieres recuperarla?", "Do you want to recover it?", "回復しますか?"),
     "cuadro.recuperar.si": ("Recuperar", "Recover", "回復"),
@@ -608,7 +609,7 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
     "dialogo.go_to_page.titulo": ("Ir a página", "Go to page", "ページへ移動"),
     "dialogo.go_to_page.texto": ("Página (de 1 a {total}):", "Page (1 to {total}):", "ページ（1〜{total}）:"),
     "dialogo.atajos.titulo": ("Atajos de teclado", "Keyboard shortcuts", "キーボード ショートカット"),
-    "dialogo.acerca_de.titulo": ("Acerca de FuriEdit", "About FuriEdit", "FuriEditについて"),
+    "dialogo.acerca_de.titulo": ("Acerca de Furiganar", "About Furiganar", "Furiganarについて"),
     "dialogo.acerca_de.texto": (
         "<p>Editor de texto japonés con furigana sobre los kanjis.<br>"
         "Lo que ves es lo que se guarda: un archivo HTML estándar.</p>"
