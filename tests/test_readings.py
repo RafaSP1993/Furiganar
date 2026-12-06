@@ -280,3 +280,199 @@ def test_counter_with_detached_suffix(monkeypatch):
     assert pairs(add_furigana("4月中"))[-1] == ("中", "ちゅう")
     with_tokens(monkeypatch, ("3", "", "3", N), ("日", "カ", "日", SUF), ("後", "アト", "後", N))
     assert pairs(add_furigana("3日後")) == [("3日", "みっか"), ("後", "ご")]
+
+
+NUM = "数詞"
+
+
+def with_numbers(monkeypatch, *items):
+    """Like with_tokens, with (text, reading, pos1, pos2) so that numbers carry 数詞."""
+    with_tokens(monkeypatch, *[(t, reading, t, kind, pos2) for t, reading, kind, pos2 in items])
+
+
+def test_number_reading_sound_changes_of_hundreds_and_thousands():
+    assert readings.number_reading(300, "人") == "さんびゃく"
+    assert readings.number_reading(600, "人") == "ろっぴゃく"
+    assert readings.number_reading(800, "人") == "はっぴゃく"
+    assert readings.number_reading(3000, "人") == "さんぜん"
+    assert readings.number_reading(8000, "人") == "はっせん"
+    assert readings.number_reading(2019, "回") == "にせんじゅうきゅう"
+
+
+def test_number_reading_final_unit_depends_on_counter():
+    for counter in ("時", "人", "年", "円"):
+        assert readings.number_reading(4, counter) == "よ"
+    assert readings.number_reading(4, "月") == "し"
+    for counter in ("時", "月", "日"):
+        assert readings.number_reading(7, counter) == "しち"
+        assert readings.number_reading(9, counter) == "く"
+    assert [readings.number_reading(n, "回") for n in (4, 7, 9)] == ["よん", "なな", "きゅう"]
+    assert readings.number_reading(14, "時") == "じゅうよ"
+    assert readings.number_reading(40, "時") == "よんじゅう"
+
+
+def test_number_reading_gemination_by_counter():
+    assert readings.number_reading(1, "回") == "いっ"
+    assert readings.number_reading(6, "個") == "ろっ"
+    assert readings.number_reading(8, "冊") == "はっ"
+    assert readings.number_reading(10, "歳") == "じゅっ"
+    assert readings.number_reading(100, "回") == "ひゃっ"
+    assert readings.number_reading(6, "冊") == "ろく"
+    assert readings.number_reading(100, "歳") == "ひゃく"
+    assert readings.number_reading(21, "回") == "にじゅういっ"
+    assert readings.number_reading(300, "回") == "さんびゃっ"
+    assert readings.number_reading(600, "個") == "ろっぴゃっ"
+    assert readings.number_reading(800, "分") == "はっぴゃっ"
+    assert readings.number_reading(300, "冊") == "さんびゃく"
+
+
+def test_kanji_counter_special_reading_covers_number_and_counter(monkeypatch):
+    with_numbers(monkeypatch, ("三", "ミッ", N, NUM), ("日", "カ", SUF, "名詞的"))
+    assert pairs(add_furigana("三日")) == [("三日", "みっか")]
+    with_numbers(monkeypatch, ("二十", "ハツ", N, NUM), ("日", "カ", SUF, "名詞的"))
+    assert pairs(add_furigana("二十日")) == [("二十日", "はつか")]
+    with_numbers(monkeypatch, ("二十", "ニジュウ", N, NUM), ("四", "ヨン", N, NUM), ("日", "ニチ", N, "普通名詞"))
+    assert pairs(add_furigana("二十四日")) == [("二十四日", "にじゅうよっか")]
+    with_numbers(monkeypatch, ("二十", "ニジュウ", N, NUM), ("歳", "サイ", SUF, "名詞的"))
+    assert pairs(add_furigana("二十歳")) == [("二十歳", "はたち")]
+
+
+def test_kanji_counter_days_without_special_reading(monkeypatch):
+    with_numbers(monkeypatch, ("十", "ジュウ", N, NUM), ("七", "ナナ", N, NUM), ("日", "ニチ", N, "普通名詞"))
+    assert pairs(add_furigana("十七日")) == [("十七", "じゅうしち"), ("日", "にち")]
+    with_numbers(monkeypatch, ("十", "ジュウ", N, NUM), ("九", "キュウ", N, NUM), ("日", "ニチ", N, "普通名詞"))
+    assert pairs(add_furigana("十九日")) == [("十九", "じゅうく"), ("日", "にち")]
+    with_numbers(monkeypatch, ("七", "ナナ", N, NUM), ("日", "ニチ", N, "普通名詞"))
+    assert pairs(add_furigana("七日")) == [("七日", "なのか")]
+    with_numbers(monkeypatch, ("九", "ココノ", N, NUM), ("日", "カ", SUF, "名詞的"))
+    assert pairs(add_furigana("九日")) == [("九日", "ここのか")]
+
+
+def test_kanji_counter_number_in_several_tokens_is_one_ruby(monkeypatch):
+    with_numbers(monkeypatch, ("二十", "ニジュウ", N, NUM), ("一", "イチ", N, NUM), ("回", "カイ", N, "普通名詞"))
+    assert pairs(add_furigana("二十一回")) == [("二十一", "にじゅういっ"), ("回", "かい")]
+
+
+def test_kanji_counter_minutes(monkeypatch):
+    with_numbers(monkeypatch, ("三", "サン", N, NUM), ("分", "フン", N, "普通名詞"))
+    assert pairs(add_furigana("三分")) == [("三", "さん"), ("分", "ぷん")]
+    with_numbers(monkeypatch, ("五", "ゴ", N, NUM), ("分", "フン", N, "普通名詞"))
+    assert pairs(add_furigana("五分")) == [("五", "ご"), ("分", "ふん")]
+    with_numbers(monkeypatch, ("十", "ジュウ", N, NUM), ("分", "フン", N, "普通名詞"), ("待っ", "マッ", "動詞", "一般"),
+                 ("た", "タ", "助動詞", ""))
+    assert pairs(add_furigana("十分待った"))[:2] == [("十", "じゅっ"), ("分", "ぷん")]
+    with_numbers(monkeypatch, ("三", "サン", N, NUM), ("分", "ブン", SUF, "名詞的"), ("の", "ノ", "助詞", "格助詞"),
+                 ("一", "イチ", N, NUM))
+    assert pairs(add_furigana("三分の一"))[:2] == [("三", "さん"), ("分", "ぶん")]
+    with_numbers(monkeypatch, ("十", "ジュウ", N, NUM), ("分", "ブン", SUF, "名詞的"), ("の", "ノ", "助詞", "格助詞"),
+                 ("一", "イチ", N, NUM))
+    assert pairs(add_furigana("十分の一"))[:2] == [("十", "じゅう"), ("分", "ぶん")]
+
+
+def test_kanji_counter_after_ordinal_prefix_has_no_special_reading(monkeypatch):
+    with_numbers(monkeypatch, ("第", "ダイ", "接頭辞", ""), ("一", "イチ", N, NUM), ("人", "ニン", SUF, "名詞的"),
+                 ("者", "シャ", SUF, "名詞的"))
+    assert pairs(add_furigana("第一人者")) == [("第", "だい"), ("一", "いち"), ("人", "にん"), ("者", "しゃ")]
+    with_numbers(monkeypatch, ("第", "ダイ", "接頭辞", ""), ("二", "ニ", N, NUM), ("日", "ニチ", N, "普通名詞"))
+    assert pairs(add_furigana("第二日")) == [("第", "だい"), ("二", "に"), ("日", "にち")]
+    with_numbers(monkeypatch, ("第", "ダイ", "接頭辞", ""), ("一", "イチ", N, NUM), ("回", "カイ", N, "普通名詞"))
+    assert pairs(add_furigana("第一回")) == [("第", "だい"), ("一", "いっ"), ("回", "かい")]
+
+
+def test_kanji_counter_with_suffix(monkeypatch):
+    with_numbers(monkeypatch, ("三", "ミッ", N, NUM), ("日間", "カカン", N, "普通名詞"), ("の", "ノ", "助詞", "格助詞"))
+    assert pairs(add_furigana("三日間の")) == [("三日", "みっか"), ("間", "かん"), ("の", None)]
+    with_numbers(monkeypatch, ("三", "ミッ", N, NUM), ("日", "カ", SUF, "名詞的"), ("間", "カン", SUF, "名詞的"))
+    assert pairs(add_furigana("三日間")) == [("三日", "みっか"), ("間", "かん")]
+    with_numbers(monkeypatch, ("一", "イチ", N, NUM), ("日", "ニチ", N, "普通名詞"), ("中", "チュウ", SUF, "名詞的"))
+    assert pairs(add_furigana("一日中")) == [("一日", "いちにち"), ("中", "じゅう")]
+    with_numbers(monkeypatch, ("四", "ヨン", N, NUM), ("月", "ガツ", N, "普通名詞"), ("中", "チュウ", SUF, "名詞的"))
+    assert pairs(add_furigana("四月中")) == [("四", "し"), ("月", "がつ"), ("中", "ちゅう")]
+
+
+def test_kanji_counter_keeps_digit_exceptions(monkeypatch):
+    with_numbers(monkeypatch, ("五", "ゴ", N, NUM), ("月", "ガツ", N, "普通名詞"), ("一", "イチ", N, NUM),
+                 ("日", "ニチ", N, "普通名詞"))
+    assert pairs(add_furigana("五月一日")) == [("五", "ご"), ("月", "がつ"), ("一日", "ついたち")]
+    with_numbers(monkeypatch, ("二十", "ニジュウ", N, NUM), ("代", "ダイ", N, "普通名詞"))
+    assert pairs(add_furigana("二十代")) == [("二十", "にじゅう"), ("代", "だい")]
+    with_numbers(monkeypatch, ("二十", "ニジュウ", N, NUM), ("歳", "サイ", SUF, "名詞的"), ("代", "ダイ", SUF, "名詞的"))
+    assert pairs(add_furigana("二十歳代")) == [("二十", "にじゅっ"), ("歳", "さい"), ("代", "だい")]
+    with_numbers(monkeypatch, ("一人前", "イチニンマエ", N, "普通名詞"))
+    assert pairs(add_furigana("一人前")) == [("一人前", "いちにんまえ")]
+
+
+def test_kanji_number_without_counter_is_untouched(monkeypatch):
+    with_numbers(monkeypatch, ("一緒", "イッショ", N, "普通名詞"))
+    assert pairs(add_furigana("一緒")) == [("一緒", "いっしょ")]
+    with_numbers(monkeypatch, ("一番", "イチバン", "副詞", ""))
+    assert pairs(add_furigana("一番")) == [("一番", "いちばん")]
+    with_numbers(monkeypatch, ("一人", "ヒトリ", N, "普通名詞"))
+    assert pairs(add_furigana("一人")) == [("一人", "ひとり")]
+    with_numbers(monkeypatch, ("三", "ミッ", N, NUM), ("つ", "ツ", SUF, "名詞的"))
+    assert pairs(add_furigana("三つ")) == [("三", "みっ"), ("つ", None)]
+
+
+def test_non_canonical_kanji_number_is_untouched(monkeypatch):
+    with_numbers(monkeypatch, ("一千", "イッセン", N, NUM), ("回", "カイ", N, "普通名詞"))
+    assert pairs(add_furigana("一千回")) == [("一千", "いっせん"), ("回", "かい")]
+    with_numbers(monkeypatch, ("二", "ニ", N, NUM), ("〇", "レイ", N, NUM), ("回", "カイ", N, "普通名詞"))
+    assert pairs(add_furigana("二〇回")) == [("二", "に"), ("〇", None), ("回", "かい")]
+    with_numbers(monkeypatch, ("一", "イチ", N, NUM), ("万", "マン", N, NUM), ("二千", "ニセン", N, NUM),
+                 ("円", "エン", N, "普通名詞"))
+    assert pairs(add_furigana("一万二千円")) == [("一", "いち"), ("万", "まん"), ("二千", "にせん"), ("円", "えん")]
+
+
+KANJI_COUNTER_CRITERIA = {
+    "三日": [("三日", "みっか")],
+    "二十日": [("二十日", "はつか")],
+    "二十四日": [("二十四日", "にじゅうよっか")],
+    "十七日": [("十七", "じゅうしち"), ("日", "にち")],
+    "十九日": [("十九", "じゅうく"), ("日", "にち")],
+    "一日中": [("一日", "いちにち"), ("中", "じゅう")],
+    "三日間": [("三日", "みっか"), ("間", "かん")],
+    "二十歳": [("二十歳", "はたち")],
+    "三分": [("三", "さん"), ("分", "ぷん")],
+    "五分": [("五", "ご"), ("分", "ふん")],
+    "十分待った": [("十", "じゅっ"), ("分", "ぷん"), ("待", "ま"), ("った", None)],
+    "一回": [("一", "いっ"), ("回", "かい")],
+    "六個": [("六", "ろっ"), ("個", "こ")],
+    "八冊": [("八", "はっ"), ("冊", "さつ")],
+    "二十一回": [("二十一", "にじゅういっ"), ("回", "かい")],
+    "百回": [("百", "ひゃっ"), ("回", "かい")],
+    "四時": [("四", "よ"), ("時", "じ")],
+    "九時": [("九", "く"), ("時", "じ")],
+    "七時": [("七", "しち"), ("時", "じ")],
+    "四人": [("四", "よ"), ("人", "にん")],
+    "四年": [("四", "よ"), ("年", "ねん")],
+    "四円": [("四", "よ"), ("円", "えん")],
+    "四回": [("四", "よん"), ("回", "かい")],
+    "四月": [("四", "し"), ("月", "がつ")],
+    "九月": [("九", "く"), ("月", "がつ")],
+    "七月": [("七", "しち"), ("月", "がつ")],
+    "三百回": [("三百", "さんびゃっ"), ("回", "かい")],
+    "八百人": [("八百", "はっぴゃく"), ("人", "にん")],
+    "三千人": [("三千", "さんぜん"), ("人", "にん")],
+    "五月一日": [("五", "ご"), ("月", "がつ"), ("一日", "ついたち")],
+    "三人": [("三", "さん"), ("人", "にん")],
+    "一人": [("一人", "ひとり")],
+    "二人": [("二人", "ふたり")],
+    "一人前": [("一人前", "いちにんまえ")],
+    "二十代": [("二十", "にじゅう"), ("代", "だい")],
+    "三分の一": [("三", "さん"), ("分", "ぶん"), ("の", None), ("一", "いち")],
+    "十分の一": [("十", "じゅう"), ("分", "ぶん"), ("の", None), ("一", "いち")],
+    "十時": [("十", "じゅう"), ("時", "じ")],
+    "十分な時間": [("十分", "じゅうぶん"), ("な", None), ("時間", "じかん")],
+    "一緒": [("一緒", "いっしょ")],
+    "一番": [("一番", "いちばん")],
+}
+
+
+@pytest.mark.mecab
+def test_kanji_counters_real_sentences():
+    pytest.importorskip("fugashi")
+    wrong = {text: pairs(add_furigana(text)) for text, expected in KANJI_COUNTER_CRITERIA.items()
+             if pairs(add_furigana(text)) != expected}
+    assert not wrong, wrong
+    ordinal = pairs(add_furigana("琉球史研究の第一人者として"))
+    assert ("一", "いち") in ordinal and ("人", "にん") in ordinal, ordinal

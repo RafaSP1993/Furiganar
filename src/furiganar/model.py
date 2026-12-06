@@ -30,7 +30,7 @@ _KANJI_DIGITS = "一二三四五六七八九"
 NO_MODEL_TYPES = ("接尾辞", "接頭辞")
 
 
-def _to_kanji(number: int) -> str:
+def to_kanji(number: int) -> str:
     """Return 1..9999 in kanji: 10 -> 十, 21 -> 二十一, 105 -> 百五, 2019 -> 二千十九."""
     out = ""
     for value, sign in ((1000, "千"), (100, "百"), (10, "十")):
@@ -47,7 +47,7 @@ def canonical(text: str) -> str:
         digits = match.group().translate(str.maketrans("０１２３４５６７８９", "0123456789"))
         if digits.startswith("0") or int(digits) > 9999:
             return match.group()
-        return _to_kanji(int(digits))
+        return to_kanji(int(digits))
 
     return _DIGITS_RE.sub(replace, text)
 
