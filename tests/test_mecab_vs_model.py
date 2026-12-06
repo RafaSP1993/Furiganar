@@ -639,3 +639,199 @@ def test_comparison_report():
 
     assert not problems, f"{len(problems)} problemas de formato o de texto (ver {REPORT_PATH.name}): {problems[:3]}"
     assert features is None or "error" not in features, features.get("error")
+
+
+# --- Counters after kanji numbers -------------------------------------------------------------
+
+KANJI_COUNTERS_TITLE = "## Contadores con números en kanji"
+_KANJI_NUMBER = re.compile(r"(?<![0-9０-９〇一二三四五六七八九十百千万億兆.．,，])[一二三四五六七八九十百千]+")
+
+
+@dataclass
+class KanjiCounter:
+    """A kanji number (canonical form, 1 to 9999) followed by a counter, with its reference reading.
+
+    scope = "contador": the reference reading covers the counter (JUMAN leaves numbers without reading);
+    scope = "palabra": JUMAN gives number and counter as one word, and the reference covers both.
+    """
+    source: str
+    sentence: str
+    start: int
+    number_end: int
+    end: int
+    expected: list
+    scope: str
+    mecab: str
+    split: bool
+
+    @property
+    def word(self) -> str:
+        return self.sentence[self.start:self.end]
+
+    @property
+    def counter(self) -> str:
+        return self.sentence[self.number_end]
+
+
+def _mecab_pieces(sentence: str, start: int, number_end: int, end: int, tokens) -> tuple[str, bool]:
+    """(MeCab pieces over the case, as 二十/数詞 四/数詞 日/助数詞; whether MeCab cuts number and counter apart)."""
+    inside = [tk for tk in tokens if tk.start < end and tk.start + len(tk.text) > start]
+    pieces = " ".join(f"{tk.text}/{tk.pos2 or tk.type}" for tk in inside)
+    number = [tk for tk in inside if tk.start < number_end]
+    split = (bool(number) and number[0].start == start and number[-1].start + len(number[-1].text) == number_end
+             and all(tk.pos2 == "数詞" for tk in number))
+    return pieces, split
+
+
+def kanji_counter_cases(corpus: str) -> tuple[list[KanjiCounter], Counter]:
+    """Kanji number + counter of `COUNTERS` in the test part of a KNP corpus, with their reference readings."""
+    from furiganar import readings
+
+    numbers = readings.KANJI_NUMBERS
+    found, skipped = [], Counter()
+    for _part, _doc, _sid, sentence, ts, _ in knp.read(corpus, splits=("test",)):
+        matches = [m for m in _KANJI_NUMBER.finditer(sentence)
+                   if m.group() in numbers and sentence[m.end():m.end() + 1] in readings.COUNTERS]
+        if not matches:
+            continue
+        by_start = {i: (j, r, num) for i, j, t, r, num in ts}
+        tokens = readings.tokens(sentence)
+        for m in matches:
+            start, number_end = m.start(), m.end()
+            if start in by_start and by_start[start][0] > number_end:
+                scope, (end, r, _num) = "palabra", by_start[start]
+            elif number_end in by_start and by_start[number_end][2] and m.group().endswith(by_start[number_end][2]):
+                scope, (end, r, _num) = "contador", by_start[number_end]
+            else:
+                skipped[sentence[number_end]] += 1
+                continue
+            if not r.replace("/", ""):
+                skipped[sentence[number_end]] += 1
+                continue
+            expected = list(dict.fromkeys(cand.normalize(x) or x for x in r.split("/")))
+            pieces, split = _mecab_pieces(sentence, start, number_end, end, tokens)
+            found.append(KanjiCounter(CORPUS_TEST[corpus], sentence, start, number_end, end, expected, scope,
+                                      pieces, split))
+    return found, skipped
+
+
+def kanji_counter_ok(case: KanjiCounter, reading: str) -> bool:
+    """With the whole word as reference, the reading must be one of them; with the counter only, it must end with
+    the counter's reading and have something in front for the number (二十四日: にじゅうよっか ends with か)."""
+    if case.scope == "palabra":
+        return reading in case.expected
+    return any(reading.endswith(e) and len(reading) > len(e) for e in case.expected)
+
+
+def measure_kanji_counters(found: list[KanjiCounter], analyze_a, analyze_b):
+    """[(case, Case)] and the not comparable ones: a and b are two "Add furigana" paths (sentence -> segments)."""
+    cache: dict = {}
+
+    def segments(analyze, sentence):
+        key = (id(analyze), sentence)
+        if key not in cache:
+            cache[key] = analyze(sentence)
+        return cache[key]
+
+    cases, not_comparable = [], []
+    for k in found:
+        oa = reading_at(k.sentence, k.start, k.end, lambda s: segments(analyze_a, s))
+        ob = reading_at(k.sentence, k.start, k.end, lambda s: segments(analyze_b, s))
+        case = Case(k.source, k.sentence, k.start, k.end, k.expected, oa, ob,
+                    kanji_counter_ok(k, oa), kanji_counter_ok(k, ob), False)
+        (not_comparable if oa.startswith("?") or ob.startswith("?") else cases).append((k, case))
+    return cases, not_comparable
+
+
+def _kanji_line(k: KanjiCounter, x: Case, labels) -> str:
+    out = f"**{x.word}** esperada {'|'.join(x.expected)} ({k.scope}) · {labels[0]} {x.a}"
+    if labels[0] != labels[1]:
+        out += f" · {labels[1]} {x.b}"
+    return f"- {out} · MeCab {k.mecab} — {x.context()}"
+
+
+def kanji_counter_section(cases, not_comparable, skipped, labels=("v1", "v1")) -> list[str]:
+    """The report section: per MeCab cut and reference scope, both systems; then the lists to review."""
+    compare = labels[0] != labels[1]
+    L = [KANJI_COUNTERS_TITLE, "",
+         f"Generado el {date.today().isoformat()}. Partición de prueba de KWDLC y Wikipedia: números en kanji de 1 a 9999 "
+         "en forma canónica seguidos de un contador de `COUNTERS`. Referencia «contador»: JUMAN no anota la lectura "
+         "del número, así que se pide que la lectura de número + contador acabe en la del contador; referencia "
+         "«palabra»: JUMAN da número y contador juntos y la lectura tiene que coincidir entera. «Cortado»: MeCab da "
+         "el número en trozos 数詞 y el contador aparte (la regla nueva solo actúa ahí).", "",
+         f"- Casos: **{len(cases)}**; no comparables (un ruby cruza el borde del caso): {len(not_comparable)}; sin "
+         f"referencia utilizable: {sum(skipped.values())}"
+         + (f" ({', '.join(f'{c} {n}' for c, n in skipped.most_common())})" if skipped else "") + ".", ""]
+    head = "| Corte de MeCab | Referencia | Casos | " + (f"{labels[0]} | {labels[1]} | Gana | Pierde | p |"
+                                                       if compare else f"{labels[0]} acierta |")
+    L += [head, "|---|---|---|" + ("---|" * (5 if compare else 1))]
+    groups = defaultdict(list)
+    for k, x in cases:
+        groups[("cortado" if k.split else "una palabra u otro", k.scope)].append(x)
+    for key in sorted(groups) + [("**todo**", "")]:
+        xs = [x for _, x in cases] if key[0] == "**todo**" else groups[key]
+        c = counts(xs)
+        n = c.get("n", 0)
+        row = f"| {key[0]} | {key[1]} | {n} | {_pct(c.get('a', 0), n)} |"
+        if compare:
+            row += f" {_pct(c.get('b', 0), n)} | {c.get('gana', 0)} | {c.get('pierde', 0)} | {_p(c['p'])} |"
+        L.append(row)
+    by_counter = defaultdict(list)
+    for k, x in cases:
+        by_counter[k.counter].append(x)
+    L += ["", "**Por contador** (casos, aciertos de " + labels[0] + "): " + " · ".join(
+        f"{c} {len(xs)} ({sum(x.ba for x in xs)})" for c, xs in sorted(by_counter.items(), key=lambda i: -len(i[1])))]
+    if compare:
+        changed = [(k, x) for k, x in cases if x.a != x.b]
+        L += ["", f"### Casos en que cambia la lectura ({len(changed)})", ""]
+        L += [f"- {x.effect}: " + _kanji_line(k, x, labels)[2:] for k, x in changed]
+    wrong = [(k, x) for k, x in cases if not x.ba]
+    L += ["", f"### Fallos de {labels[0]} ({len(wrong)})", ""] + [_kanji_line(k, x, labels) for k, x in wrong]
+    risky = [(k, x) for k, x in cases if k.split and k.scope == "palabra"]
+    L += ["", f"### Cortados por MeCab con número y contador juntos en la referencia ({len(risky)})", "",
+          "La regla nueva actúa en ellos aunque JUMAN los dé como una sola palabra: aquí aparecería un caso como "
+          "十分な時間 cortado en 十 + 分.", ""] + [_kanji_line(k, x, labels) for k, x in risky]
+    L += ["", f"### No comparables ({len(not_comparable)})", ""] + [_kanji_line(k, x, labels)
+                                                                  for k, x in not_comparable[:MAX_LIST]]
+    return L + [""]
+
+
+def write_section(lines: list[str], path: Path = REPORT_PATH) -> None:
+    """Replace (or add) the counters section at the end of the comparison report."""
+    old = path.read_text(encoding="utf-8") if path.exists() else "# Banco de pruebas: MeCab solo frente a MeCab + modelo\n"
+    old = old.split("\n" + KANJI_COUNTERS_TITLE + "\n")[0].rstrip("\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(old + "\n\n" + "\n".join(lines), encoding="utf-8")
+
+
+@pytest.mark.mecab
+@pytest.mark.slow
+@pytest.mark.data
+@pytest.mark.skipif(not any(p.exists() for p in knp.ZIPS.values()), reason="faltan ml/datos/kwdlc.zip y wikipedia.zip")
+def test_kanji_counters_on_corpus(monkeypatch):
+    """Kanji number + counter in the KWDLC and Wikipedia test parts: the counter rule with kanji numbers loses no case
+    against the app without it (v1)."""
+    pytest.importorskip("fugashi")
+    from furiganar import readings
+
+    found, skipped = [], Counter()
+    for corpus in CORPUS_TEST:
+        if knp.ZIPS[corpus].exists():
+            f, s = kanji_counter_cases(corpus)
+            found += f
+            skipped += s
+    sentences = list(dict.fromkeys(k.sentence for k in found))
+    with monkeypatch.context() as m:
+        m.setattr(readings, "_kanji_counter", lambda *args: (0, ""))
+        v1 = {s: common.app_segments(s, True) for s in sentences}
+    new = {s: common.app_segments(s, True) for s in sentences}
+    cases, not_comparable = measure_kanji_counters(found, v1.__getitem__, new.__getitem__)
+    lines = kanji_counter_section(cases, not_comparable, skipped, ("v1", "regla nueva"))
+    write_section(lines)
+    summary = next(i for i, x in enumerate(lines) if x.startswith("**Por contador**"))
+    print("\n" + "\n".join(lines[:summary + 1]), flush=True)
+    print(f"   escrito en {REPORT_PATH}", flush=True)
+    assert found, "no hay ningún número en kanji seguido de un contador en la partición de prueba"
+    lost = [x for _, x in cases if x.effect == "pierde"]
+    assert not lost, f"la regla nueva pierde {len(lost)} casos frente a la v1 (ver {REPORT_PATH.name}): " + "; ".join(
+        f"{x.word} {x.a} → {x.b}" for x in lost[:5])

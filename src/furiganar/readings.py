@@ -57,6 +57,31 @@ _WITH_COUNTER = re.compile(
 )
 _TRAILING_DIGITS = re.compile(rf"[{_DIGITS}]*$")
 
+KANJI_NUMBERS = {model.to_kanji(value): value for value in range(1, 10000)}
+_KANJI_NUMERALS = set("一二三四五六七八九十百千")
+_NUMBER_CHARS = set("0123456789０１２３４５６７８９〇一二三四五六七八九十百千万億兆")
+_UNITS = {1: "いち", 2: "に", 3: "さん", 4: "よん", 5: "ご", 6: "ろく", 7: "なな", 8: "はち", 9: "きゅう"}
+HUNDREDS = {
+    1: "ひゃく", 2: "にひゃく", 3: "さんびゃく", 4: "よんひゃく", 5: "ごひゃく",
+    6: "ろっぴゃく", 7: "ななひゃく", 8: "はっぴゃく", 9: "きゅうひゃく",
+}
+THOUSANDS = {
+    1: "せん", 2: "にせん", 3: "さんぜん", 4: "よんせん", 5: "ごせん",
+    6: "ろくせん", 7: "ななせん", 8: "はっせん", 9: "きゅうせん",
+}
+UNIT_BEFORE_COUNTER = {
+    4: {"時": "よ", "人": "よ", "年": "よ", "円": "よ", "月": "し"},
+    7: {"時": "しち", "月": "しち", "日": "しち"},
+    9: {"時": "く", "月": "く", "日": "く"},
+}
+GEMINATION = {
+    "分": ("一", "六", "八", "十", "百"),
+    "回": ("一", "六", "八", "十", "百"),
+    "個": ("一", "六", "八", "十", "百"),
+    "冊": ("一", "八", "十"),
+    "歳": ("一", "八", "十"),
+}
+
 
 @dataclass
 class Segment:
@@ -167,12 +192,20 @@ class ReadingAnalyzer:
         segments: list[Segment] = []
         pos = 0
         previous_counter = ""
+        skip_to = 0
         for index, token in enumerate(tokens_list):
+            if index < skip_to:
+                continue
             if token.start > pos:
                 segments.append(Segment(chunk[pos:token.start]))
                 previous_counter = ""
-            pos = token.start + len(token.text)
-            handled = _counter(token, chunk, segments)
+            skip_to, handled = _kanji_counter(tokens_list, index, chunk, segments)
+            if skip_to:
+                last = tokens_list[skip_to - 1]
+                pos = last.start + len(last.text)
+            else:
+                pos = token.start + len(token.text)
+                handled = _counter(token, chunk, segments)
             if handled == "reanalyze":
                 return segments + self._analyze(text, start + pos, end, use_model, neighbors)
             if handled:
@@ -265,6 +298,23 @@ def counter_reading(number: str, counter: str, before: str, after: str) -> tuple
     return (special, True) if special else general
 
 
+def number_reading(value: int, counter: str, fraction: bool = False) -> str:
+    """Return the reading of a number from 1 to 9999 written before ``counter``: 三百 -> さんびゃく, 四 before 時 -> よ,
+    一 before 回 -> いっ, 三百 before 回 -> さんびゃっ. A fraction (十分の一) keeps its last figure plain."""
+    thousands, rest = divmod(value, 1000)
+    hundreds, rest = divmod(rest, 100)
+    tens, units = divmod(rest, 10)
+    reading = THOUSANDS.get(thousands, "") + HUNDREDS.get(hundreds, "")
+    if tens:
+        reading += ("" if tens == 1 else _UNITS[tens]) + "じゅう"
+    if units:
+        reading += UNIT_BEFORE_COUNTER.get(units, {}).get(counter, _UNITS[units])
+    if not fraction and model.to_kanji(value)[-1] in GEMINATION.get(counter, ()):
+        # いち, ろく, はち, じゅう and ひゃく/びゃく/ぴゃく lose their last kana.
+        reading = reading[:-1] + "っ"
+    return reading
+
+
 def add_furigana(text: str, use_model: bool = True) -> list[Segment]:
     """Analyze ``text`` and return segments with readings over kanji."""
     return _default_analyzer.add_furigana(text, use_model=use_model)
@@ -297,21 +347,61 @@ def _counter(token: Token, chunk: str, segments: list[Segment]) -> str:
     number_start = token.start - len(previous_digits)
     after = suffix + chunk[token.start + len(token.text):]
     reading, over_number = counter_reading(number, counter, chunk[:number_start], after)
-    result = "reanalyze" if suffix else counter
     if over_number:
         trimmed = _without_tail(segments, previous_digits)
         if trimmed is not None:
             segments[:] = [*trimmed, Segment(previous_digits + digits_in_token + counter, reading)]
-            if suffix:
-                segments.append(Segment(suffix, COUNTER_SUFFIXES[suffix]))
-            return result
+            return _with_suffix(segments, counter, suffix)
         reading = COUNTERS[counter]
     if digits_in_token:
         segments.append(Segment(digits_in_token))
     segments.append(Segment(counter, reading))
-    if suffix:
-        segments.append(Segment(suffix, COUNTER_SUFFIXES[suffix]))
-    return result
+    return _with_suffix(segments, counter, suffix)
+
+
+def _with_suffix(segments: list[Segment], counter: str, suffix: str) -> str:
+    """Append the suffix that came in the counter's token; return the counter, or "reanalyze" after a suffix."""
+    if not suffix:
+        return counter
+    segments.append(Segment(suffix, COUNTER_SUFFIXES[suffix]))
+    return "reanalyze"
+
+
+def _kanji_counter(tokens_list: list[Token], index: int, chunk: str, segments: list[Segment]) -> tuple[int, str]:
+    """If a kanji number (one or more 数詞 tokens) starts at ``index`` and a counter follows, append its segments.
+
+    Return the index after the counter's token and what ``_counter`` would return; ``(0, "")`` if it does not apply.
+    After 第 the number is an ordinal and takes no special reading (第一人者: いちにん, not ひとり).
+    """
+    first = tokens_list[index]
+    if first.pos2 != "数詞" or chunk[first.start - 1:first.start] in _NUMBER_CHARS:
+        return 0, ""
+    end, following = first.start, index
+    while (following < len(tokens_list) and tokens_list[following].pos2 == "数詞"
+           and tokens_list[following].start == end and set(tokens_list[following].text) <= _KANJI_NUMERALS):
+        end += len(tokens_list[following].text)
+        following += 1
+    value = KANJI_NUMBERS.get(chunk[first.start:end])
+    if value is None or following == len(tokens_list) or tokens_list[following].start != end:
+        return 0, ""
+    token = tokens_list[following]
+    match = _WITH_COUNTER.fullmatch(token.text)
+    if not match or match.group(1):
+        return 0, ""
+    counter, suffix = match.group(2), match.group(3) or ""
+    if suffix and not _is_suffix(suffix, counter):
+        return 0, ""
+    number = chunk[first.start:end]
+    after = suffix + chunk[token.start + len(token.text):]
+    before = chunk[:first.start]
+    reading, over_number = counter_reading(str(value), counter, before, after)
+    if over_number and before.endswith("第"):
+        reading, over_number = COUNTERS[counter], False
+    if over_number:
+        segments.append(Segment(number + counter, reading))
+    else:
+        segments += [Segment(number, number_reading(value, counter, reading == "ぶん")), Segment(counter, reading)]
+    return following + 1, _with_suffix(segments, counter, suffix)
 
 
 def _without_tail(segments: list[Segment], text: str) -> list[Segment] | None:
