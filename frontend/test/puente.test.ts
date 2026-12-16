@@ -27,9 +27,9 @@ const funciones: Record<string, Funcion> = {
 const buscar = (nombre: string) => funciones[nombre];
 
 describe("la lista blanca", () => {
-  it("tiene las 61 funciones de schemas.EditorCommand, en el mismo orden y sin repetir", () => {
-    expect(COMANDOS_PUENTE.length).toBe(61);
-    expect(new Set(COMANDOS_PUENTE).size).toBe(61);
+  it("tiene las 76 funciones de schemas.EditorCommand, en el mismo orden y sin repetir", () => {
+    expect(COMANDOS_PUENTE.length).toBe(76);
+    expect(new Set(COMANDOS_PUENTE).size).toBe(76);
     expect([...COMANDOS_PUENTE]).toEqual(nombresDeSchemas());
   });
 

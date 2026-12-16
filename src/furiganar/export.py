@@ -30,11 +30,57 @@ def _line_break(parts: list[str]) -> None:
         parts.append("\n")
 
 
+_BLOCKS = ("div", "p", "table")
+
+
+def _children(element: HtmlElement, tags: tuple[str, ...]) -> list[HtmlElement]:
+    return [child for child in element if tag_name(child) in tags]
+
+
+def _rows(table: HtmlElement) -> list[HtmlElement]:
+    """Return the table rows in order, also those inside thead, tbody and tfoot (not those of a nested table)."""
+    rows: list[HtmlElement] = []
+    for child in table:
+        if tag_name(child) == "tr":
+            rows.append(child)
+        elif tag_name(child) in ("thead", "tbody", "tfoot"):
+            rows.extend(_children(child, ("tr",)))
+    return rows
+
+
+def _cell_text(cell: HtmlElement) -> str:
+    """Return a cell as one piece of text: its paragraphs and their ``<br>`` joined with a space.
+
+    A paragraph's last ``<br>`` is not text (an empty line is ``<div><br></div>``), as in the editor."""
+    blocks = _children(cell, _BLOCKS) or [cell]
+    paragraphs: list[str] = []
+    for block in blocks:
+        parts: list[str] = []
+        if block is cell:
+            for child in cell:
+                _walk_text(child, parts)
+                if child.tail:
+                    parts.append(child.tail)
+            parts.insert(0, cell.text or "")
+        else:
+            _walk_text(block, parts)
+        text = "".join(parts)
+        paragraphs.append((text[:-1] if text.endswith("\n") else text).replace("\n", " "))
+    return " ".join(paragraphs)
+
+
 def _walk_text(element: HtmlElement, parts: list[str], hidden: bool = False, in_break: bool = False) -> None:
-    """Collect ``element``'s text (without its tail), excluding readings."""
+    """Collect ``element``'s text (without its tail), excluding readings.
+
+    A table gives one line per row, with its cells separated by a tab (as the editor's plain text)."""
     if not is_element(element):
         return
     tag = tag_name(element)
+    if tag == "table":
+        _line_break(parts)
+        for row in _rows(element):
+            parts.append("\t".join(_cell_text(cell) for cell in _children(row, ("td", "th"))) + "\n")
+        return
     if tag in ("div", "p"):
         _line_break(parts)
         in_break = in_break or (tag == "div" and _is_page_break(element))

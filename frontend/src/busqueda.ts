@@ -2,7 +2,8 @@
 // «letras» (posiciones.ts), y con las opciones «Ignorar ancho completo/medio» e «Ignorar hiragana/katakana» (las
 // tablas las hace Python: conversion.tablas_busqueda). Como en el editor viejo, el texto de todo el documento va
 // seguido (sin separar los párrafos) y cada letra se normaliza por separado, así se sabe de qué letra viene cada
-// carácter normalizado (ｶﾞ son dos letras y ガ, una que da dos).
+// carácter normalizado (ｶﾞ son dos letras y ガ, una que da dos). Una coincidencia no cruza de una celda a otra ni de
+// una tabla a lo de detrás (los cortes de textoDelDoc).
 //
 // Una coincidencia que toca una palabra con furigana se selecciona con la palabra entera (RF-03); al reemplazar, las
 // palabras que toca pierden la lectura (ya no correspondería) y lo nuevo es texto con el formato de lo que había.
@@ -54,7 +55,9 @@ const MARCA_SONORA = /[゙゚]/;
  * letras [a, b). Con la búsqueda normalizada, una coincidencia tiene que empezar y acabar en el borde de una letra y
  * no dejar fuera su marca de sonoro: buscando か no se encuentra el principio de が (か + ゙), ni カ en ｶﾞ.
  */
-export function coincidenciasEnTexto(todo: string, texto: string, op?: Opciones | null, tablas: Tablas = TABLAS): Array<{ a: number; b: number }> {
+export function coincidenciasEnTexto(
+  todo: string, texto: string, op?: Opciones | null, tablas: Tablas = TABLAS, cortes: readonly number[] = [],
+): Array<{ a: number; b: number }> {
   if (!texto) return [];
   let hay = todo;
   let origen: number[] | null = null; // origen[j]: la letra de la que sale el carácter j de `hay`
@@ -78,24 +81,41 @@ export function coincidenciasEnTexto(todo: string, texto: string, op?: Opciones 
       ((a === 0 || origen[a - 1] !== origen[a]) &&
         (b === hay.length - 1 || origen[b + 1] !== origen[b]) &&
         !MARCA_SONORA.test(hay[b + 1] || ""));
-    if (!entera) {
+    const desde = origen ? origen[a] : a, hasta = (origen ? origen[b] : b) + 1;
+    // Una coincidencia que cruza un corte (de una celda a otra, o de una tabla a lo de detrás) no vale; se sigue
+    // buscando desde la letra siguiente, no detrás de ella, para no perder otra que empiece dentro.
+    if (!entera || cortes.some((c) => c > desde && c < hasta)) {
       i = hay.indexOf(texto, i + 1);
       continue;
     }
-    out.push({ a: origen ? origen[a] : a, b: (origen ? origen[b] : b) + 1 });
+    out.push({ a: desde, b: hasta });
     i = hay.indexOf(texto, i + texto.length);
   }
   return out;
 }
 
-/** El texto de todo el documento, letra a letra (sin lecturas, sin separar párrafos ni líneas). */
-function textoDelDoc(doc: NodoPM): string {
+/**
+ * El texto de todo el documento, letra a letra (sin lecturas, sin separar párrafos ni líneas), y los cortes: la letra
+ * donde empieza cada celda y la de detrás de cada tabla. Una coincidencia no cruza un corte.
+ */
+export function textoDelDoc(doc: NodoPM): { texto: string; cortes: number[] } {
   const partes: string[] = [];
-  doc.descendants((n) => {
-    if (n.isText) partes.push(n.text!);
-    return true;
-  });
-  return partes.join("");
+  const cortes: number[] = [];
+  let cuenta = 0;
+  const recorrer = (padre: NodoPM) =>
+    padre.forEach((n) => {
+      if (n.isText) {
+        partes.push(n.text!);
+        cuenta += n.text!.length;
+        return;
+      }
+      const rol = n.type.spec.tableRole;
+      if (rol === "cell") cortes.push(cuenta);
+      recorrer(n);
+      if (rol === "table") cortes.push(cuenta);
+    });
+  recorrer(doc);
+  return { texto: partes.join(""), cortes };
 }
 
 interface Coincidencia {
@@ -108,7 +128,8 @@ interface Coincidencia {
 }
 
 function coincidencias(doc: NodoPM, texto: string, op?: Opciones | null): Coincidencia[] {
-  return coincidenciasEnTexto(textoDelDoc(doc), texto, op).map(({ a, b }) => {
+  const { texto: todo, cortes } = textoDelDoc(doc);
+  return coincidenciasEnTexto(todo, texto, op, TABLAS, cortes).map(({ a, b }) => {
     const r = rangoDeLetras(doc, a, b)!;
     const amp = ampliarARubies(doc, r.from, r.to);
     return { a, b, from: r.from, to: r.to, desde: amp.from, hasta: amp.to };

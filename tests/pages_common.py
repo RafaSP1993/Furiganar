@@ -487,7 +487,7 @@ JS_VIEW = """() => {
 JS_NUMEROS = """() => {
   // With zoom (page mode) the on-screen boxes are enlarged.
   const z = zoomEfectivo();
-  return [...document.querySelectorAll('#hojas .hoja')].map((h) => {
+  return [...document.querySelectorAll('#numeros .hoja')].map((h) => {
     const n = h.querySelector('.numero'); const caja = h.getBoundingClientRect();
     if (!n) return {texto: '', lado: '', x: null};
     const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect();

@@ -18,6 +18,8 @@ MAIN_VIEW_METHODS = _methods(ports.MainView)
 STYLE_VIEW_METHODS = _methods(ports.StyleView)
 ANALYSIS_VIEW_METHODS = _methods(ports.AnalysisView)
 FILE_VIEW_METHODS = _methods(ports.FileView)
+IMAGE_VIEW_METHODS = _methods(ports.ImageView)
+TABLE_VIEW_METHODS = _methods(ports.TableView)
 
 
 class FakeEditor:
@@ -82,6 +84,10 @@ class FakeView:
         self.save_changes: str | None = None
         self.recoveries: list[str | None] = []
         self.dialogs: list[tuple[str, tuple[Any, ...]]] = []
+        self.link: tuple[str, str] | None = None
+        self.image_file: str | None = None
+        self.image: tuple[str, str, str] | None = None
+        self.table: tuple[int, int] | None = None
 
     def _record(self, name: str, *args: Any) -> None:
         self.events.append((name, args))
@@ -192,6 +198,25 @@ class FakeView:
         self.dialogs.append(("numeracion", (numbering,)))
         return self.numbering
 
+    def ask_link(self, text: str, address: str, text_editable: bool) -> tuple[str, str] | None:
+        self.dialogs.append(("enlace", (text, address, text_editable)))
+        return self.link
+
+    def open_link(self, address: str) -> None:
+        self._record("open_link", address)
+
+    def ask_image_file(self) -> str | None:
+        self.dialogs.append(("abrir_imagen", ()))
+        return self.image_file
+
+    def ask_image(self, width: str, alignment: str, alt: str) -> tuple[str, str, str] | None:
+        self.dialogs.append(("imagen", (width, alignment, alt)))
+        return self.image
+
+    def ask_table(self) -> tuple[int, int] | None:
+        self.dialogs.append(("tabla", ()))
+        return self.table
+
     def analysis_enabled(self) -> bool:
         return self.analysis_on
 
@@ -246,6 +271,27 @@ class FakeView:
 
     def restore_after_pdf(self) -> None:
         self._record("restore_after_pdf")
+
+
+class FakeCodec:
+    """Implements `ports.ImageCodec`: files and clipboard are set by the test; encoding returns marked bytes."""
+
+    def __init__(self) -> None:
+        from furiganar.images import LoadedImage
+
+        self.files: dict[str, LoadedImage] = {}
+        self.clipboard: LoadedImage | None = None
+        self.encoded: list[tuple[tuple[int, int], str, int]] = []
+
+    def read_file(self, path: str):
+        return self.files.get(path)
+
+    def read_clipboard(self):
+        return self.clipboard
+
+    def encode(self, image, size: tuple[int, int], image_format: str, quality: int) -> bytes:
+        self.encoded.append((size, image_format, quality))
+        return f"{image_format}:{size[0]}x{size[1]}".encode()
 
 
 class FakeSettings:
@@ -353,6 +399,13 @@ class Setup:
             candidate_readings=lambda base, current=None: ["から", "つら"],
         )
         self.style = StylePresenter(self.editor, self.view, self.state, self.main.mark_modified)
+        from furiganar.presenters import ImagePresenter
+
+        self.codec = FakeCodec()
+        self.image = ImagePresenter(self.editor, self.view, self.codec, self.jobs, self.style.request_format)
+        from furiganar.presenters import TablePresenter
+
+        self.table = TablePresenter(self.editor, self.view, self.style.request_format)
 
     def with_file(self, folder: Any, busy: set[str] | None = None) -> Setup:
         """Add `FilePresenter` wired as in `MainWindow.__init__`, with copies in `folder`."""

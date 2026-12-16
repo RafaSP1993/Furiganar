@@ -1,4 +1,4 @@
-"""Dialogs: readings, highlights, styles, and page numbering."""
+"""Dialogs: readings, links, highlights, styles, and page numbering."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
@@ -25,7 +25,9 @@ from PySide6.QtWidgets import (
 )
 
 from ..document import NUMBER_START_MAX, NUMBER_TEXT_MAX, number_text
+from ..links import MAX_LINK_LENGTH, complete_link, valid_link
 from ..presenters.style import can_remove_row, is_base_style, new_id, paragraphs_text, sites_text
+from ..schemas import IMAGE_ALIGNMENTS, IMAGE_ALT_MAX, IMAGE_WIDTHS, TABLE_MAX_COLUMNS, TABLE_MAX_ROWS
 from ..texts import t
 from .icons import color_icon, japanese_fonts
 
@@ -73,6 +75,120 @@ class ReadingDialog(QDialog):
 
     def reading(self) -> str:
         return self.reading_combo.currentText().strip()
+
+
+class LinkDialog(QDialog):
+    """Link text and address; OK only with a valid address (http, https or mailto)."""
+
+    def __init__(self, parent, text: str, address: str, text_editable: bool):
+        super().__init__(parent)
+        self.setWindowTitle(t("dialogo.enlace.titulo_editar" if address else "dialogo.enlace.titulo"))
+        self.text_edit = QLineEdit(text)
+        self.text_edit.setEnabled(text_editable)
+        self.address_edit = QLineEdit(address)
+        self.address_edit.setMaxLength(MAX_LINK_LENGTH)
+        self.address_edit.setPlaceholderText("https://")
+        self.address_edit.setMinimumWidth(360)
+        self.hint = QLabel(t("dialogo.enlace.pista"))
+        self.hint.setEnabled(False)
+        self.hint.setWordWrap(True)
+        self.buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        form = QFormLayout()
+        form.addRow(t("dialogo.enlace.texto"), self.text_edit)
+        form.addRow(t("dialogo.enlace.direccion"), self.address_edit)
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(self.hint)
+        layout.addWidget(self.buttons)
+        self.address_edit.textChanged.connect(self._check)
+        self._check()
+        (self.address_edit if text or not text_editable else self.text_edit).setFocus()
+        self.address_edit.selectAll()
+
+    def _check(self) -> None:
+        ok = valid_link(self.address())
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(ok)
+        self.hint.setText(t("dialogo.enlace.pista" if ok or not self.address_edit.text().strip()
+                            else "dialogo.enlace.no_valida"))
+
+    def address(self) -> str:
+        return complete_link(self.address_edit.text())
+
+    def link(self) -> tuple[str, str]:
+        return self.text_edit.text().strip(), self.address()
+
+
+class ImageDialog(QDialog):
+    """Width, alignment and alternative text of the selected image."""
+
+    def __init__(self, parent, width: str, alignment: str, alt: str, vertical: bool):
+        super().__init__(parent)
+        self.setWindowTitle(t("dialogo.imagen.titulo"))
+        self.width_combo = QComboBox()
+        for value in IMAGE_WIDTHS:
+            self.width_combo.addItem(f"{value} %", value)
+        self.width_combo.setCurrentIndex(max(0, self.width_combo.findData(width)))
+        self.alignment_combo = QComboBox()
+        for value in IMAGE_ALIGNMENTS:
+            key = f"dialogo.imagen.{value}" + (".vertical" if vertical and value != "centro" else "")
+            self.alignment_combo.addItem(t(key), value)
+        self.alignment_combo.setCurrentIndex(max(0, self.alignment_combo.findData(alignment)))
+        self.alt_edit = QLineEdit(alt)
+        self.alt_edit.setMaxLength(IMAGE_ALT_MAX)
+        self.alt_edit.setMinimumWidth(320)
+        hint = QLabel(t("dialogo.imagen.pista"))
+        hint.setEnabled(False)
+        hint.setWordWrap(True)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form = QFormLayout()
+        form.addRow(t("dialogo.imagen.ancho"), self.width_combo)
+        form.addRow(t("dialogo.imagen.alineacion"), self.alignment_combo)
+        form.addRow(t("dialogo.imagen.alt"), self.alt_edit)
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(hint)
+        layout.addWidget(buttons)
+
+    def image(self) -> tuple[str, str, str]:
+        return self.width_combo.currentData(), self.alignment_combo.currentData(), self.alt_edit.text().strip()
+
+
+class TableDialog(QDialog):
+    """Rows and columns of a new table, 3 × 3 by default."""
+
+    DEFAULT = 3
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle(t("dialogo.tabla.titulo"))
+        self.rows_box = self._box(TABLE_MAX_ROWS)
+        self.columns_box = self._box(TABLE_MAX_COLUMNS)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form = QFormLayout()
+        form.addRow(t("dialogo.tabla.filas"), self.rows_box)
+        form.addRow(t("dialogo.tabla.columnas"), self.columns_box)
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(buttons)
+        self.rows_box.setFocus()
+        self.rows_box.selectAll()
+
+    def _box(self, maximum: int) -> QSpinBox:
+        box = QSpinBox()
+        box.setRange(1, maximum)
+        box.setValue(self.DEFAULT)
+        return box
+
+    def table(self) -> tuple[int, int]:
+        return self.rows_box.value(), self.columns_box.value()
 
 
 class ColorsDialog(QDialog):

@@ -139,6 +139,51 @@ class EditorAdapter:
     def apply_style(self, ident: str, response: Response) -> None:
         self._request("aplicarEstilo", response, ident)
 
+    def align(self, value: str, response: Response) -> None:
+        self._request("alinear", response, value)
+
+    def indent(self, step: int, response: Response) -> None:
+        self._request("sangrar", response, step)
+
+    def toggle_first_line(self, response: Response) -> None:
+        self._request("primeraLinea", response)
+
+    def set_line_spacing(self, value: str, response: Response) -> None:
+        self._request("interlinear", response, value)
+
+    def set_list(self, value: str, response: Response) -> None:
+        self._request("listar", response, value)
+
+    def set_border(self, value: str, response: Response) -> None:
+        self._request("bordear", response, value)
+
+    def set_shading(self, ident: str, response: Response) -> None:
+        self._request("sombrear", response, ident)
+
+    def link_info(self, response: Response) -> None:
+        self._request("infoEnlace", response)
+
+    def set_link(self, text: str, href: str, response: Response) -> None:
+        self._request("ponerEnlace", response, text, href)
+
+    def remove_link(self, response: Response) -> None:
+        self._request("quitarEnlace", response)
+
+    def insert_image(self, src: str, alt: str, width: str, response: Response) -> None:
+        self._request("insertarImagen", response, src, alt, width)
+
+    def image_info(self, response: Response) -> None:
+        self._request("infoImagen", response)
+
+    def set_image(self, width: str, alignment: str, alt: str, response: Response) -> None:
+        self._request("ponerImagen", response, width, alignment, alt)
+
+    def insert_table(self, rows: int, columns: int, response: Response) -> None:
+        self._request("insertarTabla", response, rows, columns)
+
+    def edit_table(self, action: str, response: Response) -> None:
+        self._request("editarTabla", response, action)
+
     def format_state(self, response: Response) -> None:
         self._request("formatoSeleccion", response)
 

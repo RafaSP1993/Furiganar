@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, TypeAlias
 
 if TYPE_CHECKING:
+    from ..images import LoadedImage
     from .style import FormatState
 
 Json: TypeAlias = Any
@@ -130,7 +131,77 @@ class EditorFormat(Protocol):
 
     def insert_symbol(self, opening: str, closing: str) -> None: ...
 
-    def insert_break(self, response: Response) -> None: ...
+    def insert_break(self, response: Response) -> None:
+        """Insert a page break; answer "ok", "sin-cursor" (also while the IME composes) or "en-tabla"."""
+        ...
+
+
+class EditorParagraph(Protocol):
+    """Direct paragraph format on the selected paragraphs. Replies "ok", "sin-cambio" or "componiendo"."""
+
+    def align(self, value: str, response: Response) -> None:
+        """``value``: "izquierda", "centro", "derecha" or "justificado"; the active one toggles off."""
+        ...
+
+    def indent(self, step: int, response: Response) -> None:
+        """Increase (1) or decrease (-1) the indent by 1 em."""
+        ...
+
+    def toggle_first_line(self, response: Response) -> None: ...
+
+    def set_line_spacing(self, value: str, response: Response) -> None:
+        """``value``: "18", "20", "23", "25" or "30"; empty means the style's."""
+        ...
+
+    def set_list(self, value: str, response: Response) -> None:
+        """``value``: "disco", "punto", "cifras", "circulo" or "kanji"; empty removes it; the active one toggles off."""
+        ...
+
+    def set_border(self, value: str, response: Response) -> None:
+        """``value``: "caja" or "abajo"; empty removes it; the active one toggles off."""
+        ...
+
+    def set_shading(self, ident: str, response: Response) -> None:
+        """``ident``: a highlight id; empty removes it; the active one toggles off."""
+        ...
+
+
+class EditorLink(Protocol):
+    def link_info(self, response: Response) -> None:
+        """Answer ``{texto, href, seleccion, varios}`` for the selection or the link at the cursor."""
+        ...
+
+    def set_link(self, text: str, href: str, response: Response) -> None:
+        """Put a link on the selection or the link at the cursor, or insert ``text`` there."""
+        ...
+
+    def remove_link(self, response: Response) -> None:
+        """Remove the link from the selection or the one at the cursor."""
+        ...
+
+
+class EditorImage(Protocol):
+    def insert_image(self, src: str, alt: str, width: str, response: Response) -> None:
+        """Insert the image at the cursor; answer "ok", "componiendo", "no-valida" or "en-tabla"."""
+        ...
+
+    def image_info(self, response: Response) -> None:
+        """Answer ``{ancho, alineacion, alt}`` of the selected image, or None."""
+        ...
+
+    def set_image(self, width: str, alignment: str, alt: str, response: Response) -> None:
+        """Change the selected image; answer "ok", "sin-imagen" or "componiendo"."""
+        ...
+
+
+class EditorTable(Protocol):
+    def insert_table(self, rows: int, columns: int, response: Response) -> None:
+        """Insert a table at the cursor; answer "ok", "componiendo", "no-valida" or "en-tabla"."""
+        ...
+
+    def edit_table(self, action: str, response: Response) -> None:
+        """Run an action of ``TABLE_ACTIONS``; answer "ok", "sin-tabla", "componiendo" or "no-valida"."""
+        ...
 
 
 class EditorData(Protocol):
@@ -199,11 +270,11 @@ class EditorMain(EditorFurigana, EditorViewPort, Protocol):
     """What ``MainPresenter`` needs."""
 
 
-class EditorStyle(EditorFormat, EditorData, Protocol):
+class EditorStyle(EditorFormat, EditorParagraph, EditorLink, EditorData, Protocol):
     """What ``StylePresenter`` needs."""
 
 
-class Editor(EditorMain, EditorStyle, EditorAnalysis, EditorDocument, Protocol):
+class Editor(EditorMain, EditorStyle, EditorImage, EditorTable, EditorAnalysis, EditorDocument, Protocol):
     """The whole editor: implemented by one adapter (``ui.adapters.EditorAdapter``)."""
 
 
@@ -225,6 +296,22 @@ class JobsPort(Protocol):
     ) -> int: ...
 
     def discard_job(self, key: str) -> bool: ...
+
+
+class ImageCodec(Protocol):
+    """Reads and encodes images (``ui.images.QtImageCodec``)."""
+
+    def read_file(self, path: str) -> LoadedImage | None:
+        """Return the image in the file, upright, or None when it cannot be read."""
+        ...
+
+    def read_clipboard(self) -> LoadedImage | None:
+        """Return the image on the clipboard, or None when there is none. Call it on the window thread."""
+        ...
+
+    def encode(self, image: LoadedImage, size: tuple[int, int], image_format: str, quality: int) -> bytes:
+        """Return the image scaled to ``size`` and encoded in ``image_format`` (JPEG with ``quality``)."""
+        ...
 
 
 class BaseView(Protocol):
@@ -325,6 +412,30 @@ class StyleView(BaseView, ModeView, Protocol):
     ) -> list[dict[str, Any]] | None: ...
 
     def ask_numbering(self, numbering: dict[str, Any]) -> dict[str, Any] | None: ...
+
+    def ask_link(self, text: str, address: str, text_editable: bool) -> tuple[str, str] | None:
+        """Link dialog. Return ``(text, address)`` with a valid address, or None when cancelled."""
+        ...
+
+    def open_link(self, address: str) -> None:
+        """Open a valid address in the system browser or mail program."""
+        ...
+
+
+class ImageView(BaseView, ModeView, Protocol):
+    def ask_image_file(self) -> str | None:
+        """Open dialog for PNG, JPEG, GIF and WebP. Return the path, or None when cancelled."""
+        ...
+
+    def ask_image(self, width: str, alignment: str, alt: str) -> tuple[str, str, str] | None:
+        """Image dialog. Return ``(width, alignment, alt)``, or None when cancelled."""
+        ...
+
+
+class TableView(BaseView, Protocol):
+    def ask_table(self) -> tuple[int, int] | None:
+        """Table dialog. Return ``(rows, columns)``, or None when cancelled."""
+        ...
 
 
 class FileView(BaseView, Protocol):

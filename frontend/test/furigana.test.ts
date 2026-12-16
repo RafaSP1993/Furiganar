@@ -133,7 +133,7 @@ describe("edición del furigana", () => {
 
   it("estadoMenu y textoSeleccion", () => {
     seleccionPM(5);
-    expect(fg.estadoMenu()).toEqual({ ruby: true, seleccion: false });
+    expect(fg.estadoMenu()).toEqual({ ruby: true, seleccion: false, tabla: false });
     elegir(0, 4);
     expect(fg.textoSeleccion()).toEqual({ texto: "私は今日", multilinea: false });
     montar("<div>一</div><div>二</div>");

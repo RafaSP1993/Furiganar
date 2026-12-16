@@ -239,7 +239,7 @@ def test_styles_css():
     assert "font-size: 26pt" in css
     assert "font-weight: 700" in css
     assert "margin-block: 1.2em 0.5em" in css
-    assert "padding-inline-start: 2em" in css
+    assert "margin-inline-start: 2em" in [x for x in css.splitlines() if ".e-cita" in x][0]
     assert "text-align: start" in css
     assert css.count("text-decoration: none") == 8
     assert css.count("font-weight: 400") == 6
@@ -256,7 +256,7 @@ def test_css_of_fully_configured_style():
     for part in ('font-family: "Yu Mincho"', "font-size: 18pt", "font-weight: 700",
                  "text-decoration: underline", "text-emphasis: filled sesame",
                  "text-emphasis-position: under right", "color: #aa0000",
-                 "text-align: center", "padding-inline-start: 1.5em",
+                 "text-align: center", "margin-inline-start: 1.5em",
                  "margin-block: 0.5em 0.25em"):
         assert part in rule, part
 
@@ -266,8 +266,10 @@ def test_normal_has_no_margin_or_indent():
     css = data_css({"estilos": [
         {"id": "normal", "nombre": "Normal", "tamano": 15, "sangria": 3, "antes": 2},
     ]})
-    assert "padding-inline-start" not in css
-    assert "margin-block" not in css
+    normal = [x for x in css.splitlines() if x.startswith("  #editor {")][0]
+    assert "margin-inline-start" not in normal
+    assert "padding-inline-start" not in normal
+    assert "margin-block" not in normal
 
 
 def test_saved_file_contains_styles(tmp_path):
@@ -355,7 +357,7 @@ def test_dark_theme_css_only_on_screen():
     screen = css.split("@media screen {", 1)[1]
     outside = css.split("@media screen {", 1)[0]
     assert ":root.tema-oscuro" not in outside
-    assert screen.count(":root.tema-oscuro") == 8
+    assert screen.count(":root.tema-oscuro") == 13  # 4 highlights, 4 shadings, links and 4 colors
 
 
 def test_saved_file_contains_colors(tmp_path):
@@ -616,7 +618,7 @@ def test_no_numbering_means_no_page_rule():
 def test_numbering_css():
     css = data_css({"numeracion": {"activa": True}})
     assert "@page { @bottom-center { content: counter(page, decimal); font: 14px/1 " in css
-    assert "@page :first" not in css and "@counter-style" not in css
+    assert "@page :first" not in css and "@counter-style furiganar-ancho" not in css
     boxes = {"abajo-centro": "bottom-center", "abajo-derecha": "bottom-right", "abajo-izquierda": "bottom-left",
              "arriba-centro": "top-center", "arriba-derecha": "top-right"}
     for position, box in boxes.items():

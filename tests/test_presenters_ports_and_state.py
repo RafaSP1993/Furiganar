@@ -93,7 +93,7 @@ def test_main_window_has_fewer_than_400_lines():
 
 
 @pytest.mark.parametrize(
-    "view", [ports.MainView, ports.StyleView, ports.AnalysisView, ports.FileView]
+    "view", [ports.MainView, ports.StyleView, ports.AnalysisView, ports.FileView, ports.ImageView, ports.TableView]
 )
 def test_window_implements_each_view_method_with_the_same_parameters(view):
     methods = _methods([_window_class()])

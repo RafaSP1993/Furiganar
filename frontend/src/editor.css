@@ -218,7 +218,7 @@ html.vertical #editor .salto {
   --hoja-ancho: 210mm; --hoja-alto: 297mm; --hoja-margen: 15mm; --util-ancho: 180mm;
   --hueco-hojas: 24px;       /* fondo entre hoja y hoja */
 }
-#hojas { display: none; }
+#hojas, #numeros { display: none; }
 @media screen {
   /* body es la referencia de la capa: con la ventana estrecha, las hojas y
      el texto se centran en el mismo ancho (y aparece la barra horizontal). */
@@ -244,7 +244,9 @@ html.vertical #editor .salto {
   html.modo-pagina #editor .salto { block-size: 0; margin: 0; background: none; }
   html.modo-pagina #editor .salto::after { display: none; }
   html.modo-pagina #marcas { z-index: 2; }
-  html.modo-pagina #hojas {
+  /* Los números de página van en su propia capa, encima del editor: la máscara de las franjas de un párrafo con
+     borde o sombreado pinta el margen de la hoja y los taparía. */
+  html.modo-pagina #hojas, html.modo-pagina #numeros {
     display: block;
     position: absolute;
     inset-block-start: 0;
@@ -254,18 +256,18 @@ html.vertical #editor .salto {
     user-select: none;
     -webkit-user-select: none;
   }
-  #hojas .hoja {
+  html.modo-pagina #numeros { z-index: 2; }
+  #hojas .hoja, #numeros .hoja {
     position: absolute;
     inset-inline: 0;
     margin-inline: auto;
     inline-size: var(--hoja-ancho);
     block-size: var(--hoja-alto);
-    background: var(--papel);
-    box-shadow: 0 1px 4px var(--sombra);
   }
+  #hojas .hoja { background: var(--papel); box-shadow: 0 1px 4px var(--sombra); }
   #hojas .fin { position: absolute; inline-size: 1px; block-size: var(--hueco-hojas); }
   /* El número de página, en la caja de margen que toque (como @page). */
-  #hojas .numero {
+  #numeros .numero {
     position: absolute;
     inset-inline: var(--hoja-margen);
     block-size: var(--hoja-margen);
@@ -276,10 +278,10 @@ html.vertical #editor .salto {
     color: var(--tinta);
     white-space: pre;
   }
-  #hojas .numero.abajo { inset-block-end: 0; }
-  #hojas .numero.arriba { inset-block-start: 0; }
-  #hojas .numero.izquierda { justify-content: flex-start; }
-  #hojas .numero.derecha { justify-content: flex-end; }
+  #numeros .numero.abajo { inset-block-end: 0; }
+  #numeros .numero.arriba { inset-block-start: 0; }
+  #numeros .numero.izquierda { justify-content: flex-start; }
+  #numeros .numero.derecha { justify-content: flex-end; }
   /* Zoom en modo página: se amplía la vista entera (como una imagen) y el
      texto se maqueta siempre al 100 %, como en el PDF. Con el zoom de Qt
      (setZoomFactor) Chromium redondea el alto de cada línea en píxeles ya
@@ -330,3 +332,39 @@ html.vertical #editor .salto {
 .ProseMirror-hideselection *::selection { background: transparent; }
 .ProseMirror-hideselection { caret-color: transparent; }
 .ProseMirror:focus { outline: none; }
+
+/* Imágenes (las reglas del tamaño y la alineación van en data_css, para que el HTML guardado se vea igual). Solo en
+   la vista: el contorno de la imagen seleccionada, que no sale en el PDF, y el gapcursor, la raya donde se escribe
+   delante de una imagen que no tiene párrafo delante. Adaptado de prosemirror-gapcursor/style/gapcursor.css (MIT),
+   con propiedades lógicas para que valga en vertical. */
+#editor .imagen { -webkit-user-modify: read-only; }
+#editor .imagen.ProseMirror-selectednode img { outline: 2px solid var(--tinta-ruby); outline-offset: 2px; }
+@media print { #editor .imagen.ProseMirror-selectednode img { outline: none; } }
+.ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; }
+.ProseMirror-gapcursor::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset-block-start: -2px;
+  inline-size: 20px;
+  border-block-start: 1px solid var(--tinta);
+  animation: parpadeo-gapcursor 1.1s steps(2, start) infinite;
+}
+@keyframes parpadeo-gapcursor { to { visibility: hidden; } }
+.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+@media print { .ProseMirror-gapcursor { display: none !important; } }
+
+/* Tablas (las reglas de las celdas, los bordes y las listas van en data_css, para que el HTML guardado se vea igual).
+   Solo en la vista: la celda posicionada, que necesitan la máscara del modo página y el sombreado de las celdas
+   elegidas, y ese sombreado (selección de celdas de prosemirror-tables), que no sale en el PDF. */
+#editor td { position: relative; }
+@media screen {
+  #editor td.selectedCell::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: color-mix(in srgb, Highlight 30%, transparent);
+    pointer-events: none;
+  }
+}

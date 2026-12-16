@@ -27,7 +27,8 @@ def new_page(page):
 
 def prepare_page(page, content, data=None, page_mode=True):
     """Load the document with the given data and enable page mode."""
-    from furiganar import conversion, page
+    from furiganar import conversion
+    from furiganar import page as sheet
     from furiganar.document import DEFAULT_DATA, data_css
 
     page.evaluate(
@@ -45,7 +46,7 @@ def prepare_page(page, content, data=None, page_mode=True):
             document.scrollingElement.scrollTop = 0;
             editor.focus();
         }""",
-        [conversion.search_tables(), page.editor_metrics()],
+        [conversion.search_tables(), sheet.editor_metrics()],
     )
     page.evaluate("() => document.fonts.ready")
     if page_mode:
@@ -183,11 +184,13 @@ def check_shapes(page, res):
     current = layout(page)
     res.check("texto suelto y un párrafo de tres hojas: varias hojas", len(current["paginas"]) >= 4,
               f"{len(current['paginas'])} hojas")
-    root_rule = page.evaluate("() => pruebas.paginas.reglas().some((s) => s === '#editor::before')")
+    # The editor puts loose text in its own paragraph: page mode has no loose-text path (no #editor::before rule).
+    first_rule = page.evaluate("""() => pruebas.paginas.reglas().some((s) =>
+        s === '#editor > :nth-last-child(3)::before' || s === '#editor > :nth-child(1)::before')""")
     several_rules = page.evaluate("""() => [...document.getElementById('franjas').sheet.cssRules].some((r) =>
         (r.style.shapeOutside.match(/polygon/g) && r.style.shapeOutside.split(',').length >= 8))""")
-    res.check("el texto suelto lleva su franja en #editor::before; el párrafo largo, dos franjas",
-              root_rule and several_rules)
+    res.check("el texto suelto entra como párrafo y lleva su franja; el párrafo largo, dos franjas",
+              html_doc(page).startswith("<div>") and first_rule and several_rules)
     view_ok(page, res, "texto suelto y párrafo de tres hojas")
     r = same_as_full(page)
     res.check("texto suelto: el cálculo con las reglas puestas es el mismo que desde cero", r["igual"], repr(r))
@@ -401,7 +404,7 @@ def check_cursor(page, res):
 def check_numbers(page, res):
     print("\n== 6. Números en la capa (los datos los pone el documento) ==")
     prepare_page(page, pc.texts()["con títulos"])
-    count = page.evaluate("() => document.querySelectorAll('#hojas .numero').length")
+    count = page.evaluate("() => document.querySelectorAll('#numeros .numero').length")
     res.check("sin numeración no hay números", count == 0)
     cases = [
         ({"activa": True}, ["1", "2", "3"]),
@@ -412,16 +415,16 @@ def check_numbers(page, res):
     ]
     for config, expected in cases:
         current = page.evaluate("""(n) => { configurarNumeracion(n);
-            return [...document.querySelectorAll('#hojas .hoja')].slice(0, 3).map((h) => h.textContent); }""", config)
+            return [...document.querySelectorAll('#numeros .hoja')].slice(0, 3).map((h) => h.textContent); }""", config)
         res.check(f"numeración {config}: {' · '.join(e or '∅' for e in expected)}", current == expected, repr(current))
     kanji = page.evaluate("""() => [1, 10, 11, 20, 99, 100, 101, 110, 1000, 1234, 2005].map((v) => {
         configurarNumeracion({activa: true, formato: 'kanji', inicio: v, primera: true, prefijo: '', sufijo: '', total: false});
-        return document.querySelector('#hojas .hoja').textContent; }).join(' ')""")
+        return document.querySelector('#numeros .hoja').textContent; }).join(' ')""")
     res.check("números en kanji como japanese-informal", kanji == "一 十 十一 二十 九十九 百 百一 百十 千 千二百三十四 二千五", kanji)
     for position in ("abajo-centro", "abajo-derecha", "abajo-izquierda", "arriba-centro", "arriba-derecha"):
         r = page.evaluate("""(p) => { configurarNumeracion({activa: true, posicion: p, formato: 'arabe', inicio: 1, primera: true, prefijo: '', sufijo: ''});
             const h = document.querySelector('#hojas .hoja').getBoundingClientRect();
-            const n = document.querySelector('#hojas .numero'); const g = document.createRange(); g.selectNodeContents(n);
+            const n = document.querySelector('#numeros .numero'); const g = document.createRange(); g.selectNodeContents(n);
             const r = g.getBoundingClientRect(); const m = medidasHoja().margen;
             return {abajo: r.top > h.bottom - m, arriba: r.bottom < h.top + m,
                     x: (r.left + r.right) / 2 - h.left, ancho: h.width}; }""", position)
@@ -433,7 +436,7 @@ def check_numbers(page, res):
 
 
 def numbers_on_screen(page):
-    return page.evaluate("() => [...document.querySelectorAll('#hojas .hoja')].map((h) => h.textContent)")
+    return page.evaluate("() => [...document.querySelectorAll('#numeros .hoja')].map((h) => h.textContent)")
 
 
 def check_numbering_from_data(page, res):
@@ -528,7 +531,7 @@ def check_numbers_in_pdf(page, res):
                   f"{len(screen)} hojas y {len(pdf)} páginas; {compact_pdf[:3]} … {compact_pdf[-1:]}")
         res.check(f"{name} con {raw}: en el mismo sitio (desvío < 1,5 mm)", abs(offset) < 1.5,
                   f"{offset:+.2f} mm")
-    font = page.evaluate("""() => { const n = document.querySelector('#hojas .numero');
+    font = page.evaluate("""() => { const n = document.querySelector('#numeros .numero');
         const s = getComputedStyle(n); return [s.fontFamily, s.fontSize]; }""")
     same_font = font[0].replace(" ", "").replace('"', "") == NUMBER_FONT.replace(" ", "").replace('"', "")
     res.check("el número del PDF usa la letra y el tamaño del de la pantalla",
@@ -602,20 +605,25 @@ def check_navigation(page, res, cdp):
                                for i in range(80)))
     ruby_pages = page.evaluate("""() => { const c = resultadoPaginas;
         const dentro = (n) => !!(n.nodeType === Node.TEXT_NODE ? n.parentElement : n).closest('ruby');
-        return c.paginas.map((k, i) => [i + 1, dentro(c.lineas[k].nodo) || (c.lineas[k].nodo.data || '').startsWith('\\u200b')])
+        return c.paginas.map((k, i) => [i + 1, dentro(c.lineas[k].nodo)])
           .filter((x) => x[1] && x[0] > 1).map((x) => x[0]); }""")
+    # Chromium puts the DOM caret at offset 0 of the ruby text, as with a click or Home there. What counts is that the
+    # cursor is never in the reading and that what the IME writes stays out of the word.
+    name = "en una hoja que empieza por una palabra con furigana, lo escrito con el IME queda delante del <ruby>"
     if ruby_pages:
         r = page.evaluate("""(n) => { const h = irAPagina(n); const s = getSelection();
             const el = s.focusNode.nodeType === Node.TEXT_NODE ? s.focusNode.parentElement : s.focusNode;
-            return {h, ruby: !!el.closest('ruby'), rt: !!el.closest('rt')}; }""",
-                          ruby_pages[0])
-        res.check("en una hoja que empieza por una palabra con furigana, el cursor queda fuera del <ruby>",
-                  r["h"] == ruby_pages[0] and not r["ruby"] and not r["rt"]
-                  and page.evaluate(JS_LETTER_PAGE) == ruby_pages[0] - 1,
-                  f"hoja {ruby_pages[0]}: {r}")
+            return {h, rt: !!el.closest('rt')}; }""", ruby_pages[0])
+        letter_page = page.evaluate(JS_LETTER_PAGE)
+        cdp.send("Input.imeSetComposition", {"text": "い", "selectionStart": 1, "selectionEnd": 1})
+        cdp.send("Input.insertText", {"text": "い"})
+        page.wait_for_timeout(50)
+        typed = html_doc(page)
+        page.keyboard.press("Control+z")
+        res.check(name, r["h"] == ruby_pages[0] and not r["rt"] and letter_page == ruby_pages[0] - 1
+                  and "<div>い<ruby>" in typed and "<ruby>い" not in typed, f"hoja {ruby_pages[0]}: {r}")
     else:
-        res.check("en una hoja que empieza por una palabra con furigana, el cursor queda fuera del <ruby>",
-                  False, "ninguna hoja de «con furigana» empieza por una palabra con furigana")
+        res.check(name, False, "ninguna hoja de «con furigana» empieza por una palabra con furigana")
 
     prepare_page(page, pc.texts()["largo (informativo)"])
     cursor_on_page(page, 2)

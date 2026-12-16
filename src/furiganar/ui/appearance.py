@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
 from ..texts import t
+from . import actions
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -29,6 +30,7 @@ def apply_theme(window: "MainWindow") -> None:
     window.view.page().setBackgroundColor(QColor(BACKGROUNDS[css_theme]))
     window._editor.apply_theme(css_theme)
     window.settings.setValue("vista/tema", window.theme)
+    actions.refresh_paragraph_icons(window)
 
 
 def concentration_mode(window: "MainWindow", active: bool) -> None:
@@ -39,6 +41,7 @@ def concentration_mode(window: "MainWindow", active: bool) -> None:
         window._estaba_maximizada = window.isMaximized()
         window.menuBar().hide()
         window.format_toolbar.hide()
+        window.paragraph_toolbar.hide()
         window.statusBar().hide()
         window._panel_estaba_abierto = window.analysis_panel.isVisible()
         window.analysis_panel.hide()
@@ -48,6 +51,7 @@ def concentration_mode(window: "MainWindow", active: bool) -> None:
     else:
         window.menuBar().show()
         window.format_toolbar.show()
+        window.paragraph_toolbar.show()
         window.statusBar().show()
         if getattr(window, "_panel_estaba_abierto", False):
             window.analysis_panel.show()

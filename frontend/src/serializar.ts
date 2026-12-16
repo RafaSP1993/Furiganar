@@ -5,18 +5,52 @@
 // viejo); el <br> final de un párrafo (el de Chromium en las líneas vacías) no es contenido.
 // Salida: el mismo marcado de hoy (<ruby>base<rt>lectura</rt></ruby> con el formato por fuera, un solo
 // <span style … data-c> para fuente, tamaño, espaciado y color, y <div><br></div> en las líneas vacías).
+// La entrada se lee en un documento inerte: nada se carga (una <img> de internet no se pide a la red al pegar ni al
+// abrir) y una imagen en data URI no se decodifica. Lo que no va en una celda (otra tabla, una imagen, un salto) se
+// aplana antes de leer: así un archivo editado a mano o lo pegado de una web nunca anidan.
 import { DOMParser as LectorPM, DOMSerializer, Fragment, Slice, type Mark, type Node as NodoPM } from "@tiptap/pm/model";
-import { esquema } from "./esquema";
+import { clasesDeParrafo, esquema, pideParrafoDetras } from "./esquema";
 
-const IGNORAR = ["rt", "rp", "style", "script", "title", "meta", "head"].map((tag) => ({ tag, ignore: true }));
+const IGNORAR = ["rt", "rp", "style", "script", "title", "meta", "head", "caption", "colgroup"].map((tag) => ({ tag, ignore: true }));
 export const lector = new LectorPM(esquema, [...IGNORAR, ...LectorPM.fromSchema(esquema).rules]);
 const escritor = DOMSerializer.fromSchema(esquema);
 
-const esBloque = (n: Node): n is HTMLElement => n.nodeName === "DIV" || n.nodeName === "P";
+const esBloque = (n: Node): n is HTMLElement => n.nodeName === "DIV" || n.nodeName === "P" || n.nodeName === "TABLE";
+
+/** Las celdas de una tabla, fila a fila (las filas de thead, tbody y tfoot, en orden). */
+function celdasPorFilas(tabla: Element): Element[][] {
+  const filas = tabla.querySelectorAll(":scope > tr, :scope > thead > tr, :scope > tbody > tr, :scope > tfoot > tr");
+  return Array.from(filas).map((f) => Array.from(f.children).filter((c) => c.nodeName === "TD" || c.nodeName === "TH"));
+}
+
+/**
+ * Lo que no va en una celda: una tabla dentro de otra pasa a ser sus párrafos, fila a fila (una celda sin bloques es un
+ * párrafo; una vacía no deja nada), y la imagen y el salto se quitan. Se hace de dentro afuera.
+ */
+function aplanarCeldas(caja: HTMLElement): void {
+  const doc = caja.ownerDocument;
+  for (const tabla of Array.from(caja.querySelectorAll("td table, th table")).reverse()) {
+    const nodos: Node[] = [];
+    for (const fila of celdasPorFilas(tabla)) {
+      for (const celda of fila) {
+        if (!celda.textContent && !celda.querySelector("br")) continue;
+        if (Array.from(celda.children).some(esBloque)) nodos.push(...Array.from(celda.childNodes));
+        else {
+          const div = doc.createElement("div");
+          div.append(...Array.from(celda.childNodes));
+          nodos.push(div);
+        }
+      }
+    }
+    tabla.replaceWith(...nodos);
+  }
+  caja.querySelectorAll("td .imagen, th .imagen, td .salto, th .salto").forEach((e) => e.remove());
+}
 
 /** El HTML de entrada, listo para el parser: sin anclas viejas, con el texto suelto en párrafos. */
 export function prepararEntrada(html: string, enLineas = true): HTMLElement {
-  const caja = document.createElement("div");
+  const inerte = new DOMParser().parseFromString("<!DOCTYPE html><body><div></div></body>", "text/html");
+  const caja = inerte.body.firstChild as HTMLElement;
   caja.innerHTML = html.replaceAll("\u200b", "");
   let linea: HTMLElement | null = null;
   for (const n of Array.from(caja.childNodes)) {
@@ -31,7 +65,7 @@ export function prepararEntrada(html: string, enLineas = true): HTMLElement {
     }
     if (n.nodeType === Node.COMMENT_NODE || !enLineas) continue;
     if (!linea) {
-      linea = document.createElement("div");
+      linea = inerte.createElement("div");
       caja.insertBefore(linea, n);
     }
     if (n.nodeName === "BR") {
@@ -50,15 +84,18 @@ export function prepararEntrada(html: string, enLineas = true): HTMLElement {
     if (/^\s*$/.test(d) && /[\r\n]/.test(d)) sobran.push(w.currentNode);
   }
   sobran.forEach((n) => n.parentNode?.removeChild(n));
+  aplanarCeldas(caja);
   caja.querySelectorAll("div, p").forEach((b) => {
     if (b.lastChild && b.lastChild.nodeName === "BR") b.lastChild.remove();
   });
   return caja;
 }
 
-/** El documento de un HTML de hoy. */
+/** El documento de un HTML de hoy. Si acaba en una imagen o en una tabla, se le añade un párrafo vacío detrás para seguir escribiendo. */
 export function docDeHtml(html: string): NodoPM {
-  return normalizarRubies(lector.parse(prepararEntrada(html), { preserveWhitespace: true }));
+  const doc = normalizarRubies(lector.parse(prepararEntrada(html), { preserveWhitespace: true }));
+  if (!pideParrafoDetras(doc.lastChild)) return doc;
+  return doc.copy(doc.content.addToEnd(esquema.nodes.paragraph.create()));
 }
 
 /** Un trozo de HTML (lo que da Python para la selección o una palabra, o lo pegado) como Slice. */
@@ -69,10 +106,34 @@ export function sliceDeHtml(html: string): Slice {
 
 /** El HTML del documento, con el marcado de hoy. */
 export function htmlDe(doc: NodoPM): string {
-  // Un documento vacío (una sola línea vacía y sin estilo) se guarda vacío, como el editor viejo.
+  // Un documento vacío (una sola línea vacía, sin estilo ni formato de párrafo) se guarda vacío, como el editor viejo.
   const unico = doc.childCount === 1 ? doc.firstChild! : null;
-  if (unico && unico.type.name === "paragraph" && !unico.content.size && !unico.attrs.estilo) return "";
+  const sinFormato = (n: NodoPM) => !clasesDeParrafo(n.attrs) && !n.attrs.sombreado;
+  if (unico && unico.type.name === "paragraph" && !unico.content.size && sinFormato(unico)) return "";
   return htmlDeFragmento(doc.content);
+}
+
+/** El HTML del documento sin las imágenes (recuento, estadísticas y usos de los datos: no son texto). */
+export function htmlSinImagenes(doc: NodoPM): string {
+  return htmlDeFragmento(sinImagenes(doc.content));
+}
+
+/** El fragmento sin los bloques de imagen. */
+export function sinImagenes(fragmento: Fragment): Fragment {
+  const hijos: NodoPM[] = [];
+  fragmento.forEach((n) => {
+    if (n.type !== esquema.nodes.imagen) hijos.push(n);
+  });
+  return hijos.length === fragmento.childCount ? fragmento : Fragment.from(hijos);
+}
+
+/**
+ * El contenido de una selección de celdas (`CellSelection.content()`), siempre dentro de una tabla: prosemirror-tables da
+ * las filas sueltas salvo que estén elegidas todas las celdas.
+ */
+export function contenidoDeCeldas(trozo: Slice): Fragment {
+  const c = trozo.content;
+  return c.firstChild?.type === esquema.nodes.fila ? Fragment.from(esquema.nodes.tabla.create(null, c)) : c;
 }
 
 export function htmlDeFragmento(fragmento: Fragment): string {
@@ -94,11 +155,34 @@ export function normalizarRubies(doc: NodoPM): NodoPM {
   return doc.copy(normalizarFragmento(doc.content));
 }
 
+/**
+ * Normaliza las palabras con furigana de cada párrafo, también los de las celdas de una tabla, y completa con celdas
+ * vacías, por el final, las filas más cortas de una tabla (una tabla de Word con celdas combinadas, de las que no se
+ * lee colspan). fixTables (tableEditing) las completaría por el principio.
+ */
 function normalizarFragmento(fragmento: Fragment): Fragment {
   if (fragmento.firstChild?.isInline) return normalizarLinea(fragmento);
   const hijos: NodoPM[] = [];
-  fragmento.forEach((n) => hijos.push(n.isTextblock ? n.copy(normalizarLinea(n.content)) : n));
+  fragmento.forEach((n) => {
+    if (n.isTextblock) hijos.push(n.copy(normalizarLinea(n.content)));
+    else if (n.isLeaf) hijos.push(n);
+    else hijos.push(n.type === esquema.nodes.tabla ? completarFilas(n.copy(normalizarFragmento(n.content))) : n.copy(normalizarFragmento(n.content)));
+  });
   return Fragment.from(hijos);
+}
+
+function completarFilas(tabla: NodoPM): NodoPM {
+  let ancho = 0;
+  tabla.forEach((f) => (ancho = Math.max(ancho, f.childCount)));
+  const filas: NodoPM[] = [];
+  let cambia = false;
+  tabla.forEach((f) => {
+    if (f.childCount === ancho) return filas.push(f);
+    cambia = true;
+    const vacias = Array.from({ length: ancho - f.childCount }, () => esquema.nodes.celda.createAndFill()!);
+    filas.push(f.copy(f.content.append(Fragment.from(vacias))));
+  });
+  return cambia ? tabla.copy(Fragment.from(filas)) : tabla;
 }
 
 function normalizarLinea(contenido: Fragment): Fragment {
@@ -142,8 +226,8 @@ function pulirSalida(caja: HTMLElement): void {
     }
     rehacerEstilo(span);
   }
-  // Una línea vacía lleva su <br> (si no, no se ve); un párrafo que acaba en <br>, otro más.
-  caja.querySelectorAll(":scope > div:not(.salto)").forEach((d) => {
+  // Una línea vacía lleva su <br> (si no, no se ve), también en una celda; un párrafo que acaba en <br>, otro más.
+  caja.querySelectorAll(":scope > div:not(.salto):not(.imagen), td > div").forEach((d) => {
     if (!d.firstChild || d.lastChild?.nodeName === "BR") d.appendChild(document.createElement("br"));
   });
 }

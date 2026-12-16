@@ -10,6 +10,14 @@
 //   existen): relleno arriba del párrafo si la hoja empieza con él; si empieza dentro de un párrafo, una «franja»
 //   (un ::before flotante del ancho del texto cuya forma, shape-outside, es solo una franja). Como van en una hoja de
 //   estilo, ProseMirror no las borra al redibujar un párrafo.
+// - Un párrafo con borde o sombreado se empuja con margen y no con relleno (el borde de arriba y el fondo caen en la hoja
+//   nueva); si la hoja empieza dentro de él, su franja lleva una máscara que pinta el margen de las hojas y el hueco por
+//   encima del borde y del fondo, como el PDF (el trozo llega al final del área útil y no lleva borde en el corte).
+// - Los números de página van en otra capa (#numeros), encima del editor, para que la máscara no los tape.
+// - Una tabla es una unidad por fila, de una sola línea: una fila nunca se parte. Si una hoja empieza con la fila 0, se
+//   empuja la tabla con margen (como un párrafo con borde); si empieza con otra fila, relleno arriba en sus celdas y una
+//   máscara en td::before que tapa los bordes en el hueco y pinta la línea de arriba de la fila en la hoja nueva, como
+//   la pone Chromium al imprimir.
 // - Las reglas se cambian una a una (CSSOM) y solo las que cambian (reescribir la hoja entera rehace el estilo de todo
 //   el documento: ≈ 65 ms con 130 páginas; una regla, ≈ 0,5 ms).
 // - Se atan al párrafo por su posición: :nth-child si está antes del cursor, :nth-last-child si está en él o detrás.
@@ -20,12 +28,13 @@
 // párrafo que ha cambiado (lo dice un MutationObserver, como en el editor viejo) pierde antes sus reglas y se mide de
 // nuevo. Se recalcula PAUSA_PAGINAS después del último cambio, nunca mientras el IME compone, y la vista no se mueve.
 //
-// Las funciones puras (repartir, agruparLineas, planDeEmpujes, reglaFranjas y la numeración) las prueba Vitest.
+// Las funciones puras (repartir, agruparLineas, planDeEmpujes, reglaFranjas, reglaFila y la numeración) las prueba
+// Vitest.
 import { Selection } from "@tiptap/pm/state";
 import { pedirMarcas } from "./analisis";
 import { ctx, pedir } from "./contexto";
 import { htmlDeLaSeleccion } from "./furigana";
-import { htmlDe } from "./serializar";
+import { htmlSinImagenes } from "./serializar";
 
 export const PX_POR_MM = 96 / 25.4;
 export const HUECO_HOJAS = 24; // = --hueco-hojas del CSS
@@ -112,7 +121,7 @@ export interface Linea {
   texto: string;
   nodo: Node | null;
   ini: number;
-  /** La unidad (párrafo o texto suelto) a la que pertenece y su índice dentro de ella, de n. */
+  /** La unidad (párrafo, imagen, salto o fila de una tabla) a la que pertenece y su índice dentro de ella, de n. */
   bloque: number;
   i: number;
   n: number;
@@ -122,17 +131,20 @@ export interface Linea {
   forzado: boolean;
   /** El margen de arriba del párrafo (solo en su primera línea). */
   margen: number;
+  /** Borde y relleno de arriba del párrafo (solo en su primera línea): empieza hoja con ella. */
+  cabecera?: number;
   huerfanas: number;
   viudas: number;
 }
 
-export type LineaReparto = Pick<Linea, "i" | "n" | "arriba" | "abajo" | "forzado" | "margen" | "huerfanas" | "viudas">;
+export type LineaReparto = Pick<Linea, "i" | "n" | "arriba" | "abajo" | "forzado" | "margen" | "huerfanas" | "viudas" | "cabecera">;
 
 /**
  * El reparto en páginas (6h.1, reglas de §10.5): paginas = índice de la primera línea de cada hoja y p0 = dónde
  * empieza su texto. Tras un salto natural la hoja empieza arriba de la caja de línea (se pierde el margen de antes
  * del párrafo); en la primera hoja y tras un salto manual se conserva. Huérfanas primero; las viudas, solo si no
- * dejan una huérfana. Un documento sin líneas tiene una hoja.
+ * dejan una huérfana. Un documento sin líneas tiene una hoja. La primera línea de un párrafo empieza hoja con el borde y el
+ * relleno de arriba del párrafo (su cabecera), como al imprimir.
  */
 export function repartir(lineas: readonly LineaReparto[], alto: number): { paginas: number[]; p0: number[] } {
   const paginas: number[] = [], p0: number[] = [];
@@ -140,7 +152,7 @@ export function repartir(lineas: readonly LineaReparto[], alto: number): { pagin
   for (let k = 0; k < lineas.length; k++) {
     const l = lineas[k];
     if (inicio === null || l.forzado) {
-      inicio = l.arriba - l.margen;
+      inicio = l.arriba - (l.cabecera || 0) - l.margen;
       paginas.push(k);
       p0.push(inicio);
     } else if (l.abajo - inicio > alto + EPS_PAGINA) {
@@ -152,7 +164,7 @@ export function repartir(lineas: readonly LineaReparto[], alto: number): { pagin
         if (quedan === 0 && paginas[paginas.length - 1] === primera) quedan = l.i;
       }
       k = primera + quedan;
-      inicio = lineas[k].arriba;
+      inicio = lineas[k].arriba - (lineas[k].cabecera || 0);
       paginas.push(k);
       p0.push(inicio);
     }
@@ -161,18 +173,40 @@ export function repartir(lineas: readonly LineaReparto[], alto: number): { pagin
   return { paginas, p0 };
 }
 
-/** Lo que pide una unidad: relleno arriba (si una hoja empieza con ella) y franjas (si empieza dentro). */
+/**
+ * Lo que pide una unidad: relleno arriba (si una hoja empieza con ella), o margen si tiene borde o sombreado, y franjas
+ * (si empieza dentro), con su máscara si tiene borde o sombreado.
+ */
 export interface Quiere {
   relleno: number | null;
   empujeRelleno: number;
+  margen?: number | null;
+  empujeMargen?: number;
   franjas: Array<{ y: number; alto: number }>;
+  mascara?: Mascara | null;
+  /** Una fila (no la 0) que empieza hoja: el relleno va en sus celdas, con la máscara de reglaFila. */
+  fila?: { margen: number; hueco: number } | null;
 }
 
-/** Lo que necesita el plan de cada unidad: si es un párrafo (o texto suelto), arriba (T) y su relleno propio. */
+/**
+ * Lo que necesita el plan de cada unidad: arriba (T) y su relleno propio; con borde o sombreado (caja), el hueco que
+ * tiene encima (de la caja de antes a su borde, con los márgenes ya fundidos). La fila 0 de una tabla es una caja (su
+ * relleno es lo que hay del borde de arriba de la tabla al de la fila); las demás filas, como un párrafo, con el relleno
+ * de arriba de sus celdas.
+ */
 export interface UnidadPlan {
-  esParrafo: boolean;
   T: number;
   relleno: number;
+  caja?: boolean;
+  hueco?: number;
+}
+
+/** La máscara de las franjas de un párrafo con borde o sombreado: cuánto sale a cada lado y las medidas de la hoja. */
+export interface Mascara {
+  izquierda: number;
+  derecha: number;
+  margen: number;
+  hueco: number;
 }
 
 /**
@@ -180,7 +214,8 @@ export interface UnidadPlan {
  * k huecos por debajo del de la primera; lo que falta es lo que se empuja la línea que la empieza. Una línea empujada
  * por una franja cae en el píxel entero siguiente al final de la franja (medido en Chromium), así que la franja acaba
  * en un píxel entero; el redondeo (menos de 1 px) lo absorbe el hueco y no se acumula. Clave del mapa: el índice de la
- * unidad, o −1 para el texto suelto (sus franjas van todas en #editor::before).
+ * unidad. Un párrafo con borde o sombreado (o la fila 0 de una tabla) que empieza hoja se empuja con margen: el hueco
+ * que ya tiene encima (los márgenes se funden) más el empuje.
  */
 export function planDeEmpujes(
   lineas: readonly Pick<Linea, "bloque" | "i" | "arriba">[],
@@ -196,17 +231,25 @@ export function planDeEmpujes(
     let empuje = Math.max(0, objetivo - (p0[k] + acumulado[k - 1]));
     const l = lineas[paginas[k]];
     const u = unidades[l.bloque];
-    const clave = u.esParrafo ? l.bloque : -1;
-    if (!quiere.has(clave)) quiere.set(clave, { relleno: null, empujeRelleno: 0, franjas: [] });
+    const clave = l.bloque;
+    if (!quiere.has(clave)) quiere.set(clave, { relleno: null, empujeRelleno: 0, margen: null, empujeMargen: 0, franjas: [] });
     const q = quiere.get(clave)!;
-    if (u.esParrafo && l.i === 0) {
+    // Un empuje con relleno o margen va en 1/64 de px, la unidad de maquetación de Chromium: así el que se pone es el que
+    // se resta al medir con las reglas puestas, y no se acumula un error de redondeo de hoja en hoja (con una fila, cuyo
+    // relleno propio es de 0,2 em, se notaba: 0,004 px por hoja).
+    if (l.i === 0) empuje = Math.round(empuje / EPS_PAGINA) * EPS_PAGINA;
+    if (l.i === 0 && u.caja) {
+      // Hoja que empieza con un párrafo con borde o sombreado: margen arriba (con relleno, el borde y el fondo se
+      // quedarían en la hoja de antes y en el hueco).
+      q.margen = (u.hueco || 0) + empuje;
+      q.empujeMargen = empuje;
+    } else if (l.i === 0) {
       // Hoja que empieza con un párrafo: relleno arriba.
       q.relleno = u.relleno + empuje;
       q.empujeRelleno = empuje;
     } else {
-      // El ::before de un párrafo empieza arriba de su contenido y lo mueven las franjas de antes del mismo párrafo;
-      // el de #editor (texto suelto), arriba del editor, y lo mueven todos los empujes de antes.
-      const y = u.esParrafo ? l.arriba - u.T + q.franjas.reduce((s, f) => s + f.alto, 0) : l.arriba + acumulado[k - 1];
+      // El ::before de un párrafo empieza arriba de su contenido y lo mueven las franjas de antes del mismo párrafo.
+      const y = l.arriba - u.T + q.franjas.reduce((s, f) => s + f.alto, 0);
       empuje = Math.ceil(y + empuje - 1e-6) - y;
       q.franjas.push({ y, alto: empuje });
     }
@@ -219,24 +262,80 @@ export function planDeEmpujes(
  * Un ::before flotante del ancho del texto cuya forma son solo las franjas (cada una de y a y + alto). La franja
  * empieza medio píxel por debajo de la línea que empieza hoja: la de antes no la toca y esa sí, y baja entera hasta
  * debajo. Sin pointer-events: un clic en el hueco va a la línea más cercana.
+ *
+ * Con máscara (párrafo con borde o sombreado), el ::before sale por los lados hasta cubrir el relleno y el borde (con
+ * márgenes negativos: su caja de margen, a la que se refiere la forma, sigue siendo la del texto) y pinta, al final de
+ * cada franja, el margen de abajo de la hoja (--papel), el hueco (--fondo) y el margen de arriba de la siguiente
+ * (--papel). Lo de antes (el final del área útil) se queda con el fondo y los bordes del párrafo, como en el PDF.
  */
-export function reglaFranjas(lista: ReadonlyArray<{ y: number; alto: number }>): string {
+export function reglaFranjas(lista: ReadonlyArray<{ y: number; alto: number }>, mascara?: Mascara | null): string {
   const px = (v: number) => v.toFixed(3) + "px";
   const puntos: string[] = [];
   for (const f of lista) {
     puntos.push(`0 ${px(f.y + 0.5)}`, `100% ${px(f.y + 0.5)}`, `100% ${px(f.y + f.alto)}`, `0 ${px(f.y + f.alto)}`);
   }
   const ultima = lista[lista.length - 1];
-  return (
+  let regla =
     `content: ""; float: left; inline-size: 100%; block-size: ${px(ultima.y + ultima.alto)}; ` +
-    `pointer-events: none; shape-outside: polygon(${puntos.join(", ")});`
+    `pointer-events: none; shape-outside: polygon(${puntos.join(", ")});`;
+  if (mascara) {
+    const paradas: string[] = [];
+    for (const f of lista) {
+      const fin = f.y + f.alto;
+      const hueco = Math.max(f.y, fin - mascara.margen - mascara.hueco);
+      const papel = Math.max(f.y, hueco - mascara.margen);
+      paradas.push(
+        `transparent ${px(papel)}`, `var(--papel) ${px(papel)} ${px(hueco)}`,
+        `var(--fondo) ${px(hueco)} ${px(Math.max(f.y, fin - mascara.margen))}`,
+        `var(--papel) ${px(Math.max(f.y, fin - mascara.margen))} ${px(fin)}`, `transparent ${px(fin)}`,
+      );
+    }
+    regla =
+      regla.replace("inline-size: 100%;", `inline-size: calc(100% + ${px(mascara.izquierda + mascara.derecha)});`) +
+      ` margin-inline-start: ${px(-mascara.izquierda)}; margin-inline-end: ${px(-mascara.derecha)};` +
+      ` background: linear-gradient(to bottom, ${paradas.join(", ")});`;
+  }
+  return regla;
+}
+
+/**
+ * Si la máscara de una fila pinta la línea de arriba de la fila en la hoja nueva. Chromium la pone al imprimir cuando
+ * parte una tabla entre dos filas; si el Chromium de Qt no la pusiera, basta con apagarla aquí.
+ */
+export const LINEA_ARRIBA_FILA = true;
+
+/**
+ * La máscara de una fila que empieza hoja (no la 0): un td::before absoluto, arriba de la celda y del alto del empuje,
+ * que sale 1 px por cada lado para tapar los bordes verticales. De arriba abajo pinta el papel hasta el final de la hoja
+ * (margen de abajo incluido, --papel), el hueco (--fondo), el margen de arriba de la hoja nueva (--papel) y, como borde
+ * de abajo de 1 px, la línea de arriba de la fila (LINEA_ARRIBA_FILA). La línea va como borde y no en el degradado:
+ * Chromium ajusta un borde al píxel, y en el degradado podía caer en medio píxel y salir gris.
+ */
+export function reglaFila(empuje: number, margen: number, hueco: number): string {
+  const px = (v: number) => v.toFixed(3) + "px";
+  const linea = LINEA_ARRIBA_FILA ? 1 : 0;
+  const fin = Math.max(0, empuje - linea);
+  const arriba = Math.max(0, fin - margen); // empieza el margen de arriba de la hoja nueva
+  const huecoIni = Math.max(0, arriba - hueco); // empieza el hueco
+  return (
+    `content: ""; position: absolute; inset-block-start: 0; inset-inline: -1px; block-size: ${px(empuje)}; ` +
+    `box-sizing: border-box; pointer-events: none; ` +
+    `background: linear-gradient(to bottom, var(--papel) 0 ${px(huecoIni)}, var(--fondo) ${px(huecoIni)} ${px(arriba)}, ` +
+    `var(--papel) ${px(arriba)} ${px(fin)});` +
+    (linea ? ` border-block-end: 1px solid var(--tinta, #1f1f1f);` : "")
   );
 }
 
 /** La clave de lo que pide una unidad: si es la misma que ya tiene, no se toca (cambiarla obliga a maquetar). */
 export function claveReglas(q: Quiere): string {
   const fmt = (v: number) => v.toFixed(3);
-  return (q.relleno === null ? "" : fmt(q.relleno)) + "|" + q.franjas.map((f) => fmt(f.y) + "+" + fmt(f.alto)).join(",");
+  const m = q.mascara;
+  return (
+    (q.relleno === null ? "" : fmt(q.relleno)) + "|" + (q.margen === null || q.margen === undefined ? "" : fmt(q.margen)) +
+    "|" + q.franjas.map((f) => fmt(f.y) + "+" + fmt(f.alto)).join(",") +
+    (m ? `|${fmt(m.izquierda)},${fmt(m.derecha)},${fmt(m.margen)},${fmt(m.hueco)}` : "") +
+    (q.fila ? `|fila ${fmt(q.fila.margen)},${fmt(q.fila.hueco)}` : "")
+  );
 }
 
 // --- Numeración (RF-41): la clave numeracion de los datos del documento ---
@@ -292,12 +391,17 @@ let PAGINA: Pagina = { anchoMm: 210, altoMm: 297, margenMm: 15 }; // hasta que l
 let paginaDePython: Record<string, unknown> = { ...PAGINA }; // tal como llegó (con altoUtilPx…), para las pruebas
 let NUMERACION: Numeracion = { ...NUMERACION_INICIAL };
 
-interface Bordes {
+export interface Bordes {
   relleno: number;
   bordeArriba: number;
   abajo: number;
+  /** Relleno más borde a la izquierda y a la derecha (la máscara de las franjas los cubre). */
+  izquierda: number;
+  derecha: number;
+  /** En una fila: el relleno de arriba de sus celdas, sin el empuje. */
+  celda?: number;
 }
-interface DatosParrafo {
+export interface DatosParrafo {
   alto: number;
   lineas: LineaLocal[];
   margen: number;
@@ -306,22 +410,31 @@ interface DatosParrafo {
   viudas: number;
   bordes: Bordes;
 }
-interface Unidad {
-  el: HTMLElement | null;
-  nodos: Node[];
+export interface Unidad {
+  /** El párrafo (o la imagen, o el salto) o, en una tabla, la fila (tr). */
+  el: HTMLElement;
+  /** En una tabla: la tabla, el índice de la fila y cuántas filas tiene. */
+  tabla?: HTMLElement;
+  fila?: number;
+  filas?: number;
   empujado: number;
   T: number;
   B: number;
   relleno: number;
   bordeArriba: number;
   abajo: number;
+  /** Con borde o sombreado: se empuja con margen y sus franjas llevan máscara. */
+  caja: boolean;
   datos: DatosParrafo | null;
 }
 interface Regla {
   base: string;
+  /** El selector que tiene que seguir cumpliendo el elemento (el de la fila, sin «> td»; si no, el mismo que base). */
+  prueba: string;
   clave: string;
   selectores: string[];
   empujeRelleno: number;
+  empujeMargen: number;
   empujeFranjas: number;
 }
 
@@ -344,7 +457,7 @@ const BLOQUES = new Set(["DIV", "P"]);
 let modoPaginaPedido = false; // lo que dice el menú
 let modoPaginaActivo = false; // lo que se ve (en vertical, nunca)
 let cacheLineas = new WeakMap<Element, DatosParrafo>(); // párrafo → sus líneas medidas, sin empujes
-let reglasPagina = new Map<HTMLElement, Regla>(); // párrafo (o editor) → sus reglas
+let reglasPagina = new Map<HTMLElement, Regla>(); // párrafo, tabla (fila 0) o fila → sus reglas
 let resultadoPaginas: Calculo | null = null;
 let paginasAvisadas = 0; // las hojas que sabe Python (aviso «pag», RF-42)
 let temporizadorPaginas = 0;
@@ -352,9 +465,12 @@ let fotogramaPaginas = 0;
 let invalidaciones = 0; // cuántas veces se ha olvidado todo (para las pruebas)
 let zoomPagina = 1;
 let estiloFranjas: HTMLStyleElement | null = null;
+/** Lo que lleva borde o sombreado (b-caja, b-abajo, data-s): se empuja con margen y sus franjas llevan máscara. */
+const CON_CAJA = ".b-caja, .b-abajo, [data-s]";
 
 const editor = (): HTMLElement => ctx.view.dom as HTMLElement;
 const capaHojas = (): HTMLElement => document.getElementById("hojas") as HTMLElement;
+const capaNumeros = (): HTMLElement => document.getElementById("numeros") as HTMLElement;
 const hojaFranjas = (): CSSStyleSheet => estiloFranjas!.sheet as CSSStyleSheet;
 const esSalto = (n: Node | null): boolean =>
   !!n && n.nodeType === Node.ELEMENT_NODE && n.nodeName === "DIV" && (n as Element).classList.contains("salto");
@@ -377,21 +493,66 @@ export function iniciarPaginas(): void {
   estiloFranjas.id = "franjas";
   estiloFranjas.media = "screen";
   document.head.appendChild(estiloFranjas);
-  // Qué párrafos han cambiado. Solo cuenta lo que mueve las líneas: el texto, los nodos y las clases o estilos.
+  // Qué párrafos han cambiado. Solo cuenta lo que mueve las líneas: el texto, los nodos y las clases o estilos. El
+  // borde de un párrafo depende de sus vecinos (párrafos seguidos con el mismo borde comparten recuadro): si cambia su
+  // clase o su sombreado, o un párrafo entra o sale, sus vecinos también pierden la caché. En una tabla, un cambio en
+  // una celda olvida su fila; una fila que entra o sale, o un cambio en la propia tabla, todas las filas de la tabla.
+  const olvidar = (n: Node | null) => {
+    if (!n || n.nodeType !== Node.ELEMENT_NODE) return;
+    cacheLineas.delete(n as Element);
+    if (n.nodeName === "TABLE") filasDe(n as Element).forEach((f) => cacheLineas.delete(f));
+  };
+  const conVecinos = (el: Element) => {
+    olvidar(el);
+    olvidar(el.previousElementSibling);
+    olvidar(el.nextElementSibling);
+  };
   new MutationObserver((registros) => {
     if (!modoPaginaActivo) return;
     const ed = editor();
     for (const r of registros) {
-      if (r.target === ed) continue; // párrafos que entran o salen: ya no tienen caché
+      if (r.target === ed) {
+        // párrafos que entran o salen: los nuevos no tienen caché; los de al lado, la pierden
+        olvidar(r.previousSibling);
+        olvidar(r.nextSibling);
+        r.addedNodes.forEach((n) => n.nodeType === Node.ELEMENT_NODE && conVecinos(n as Element));
+        continue;
+      }
       let n: Node | null = r.target;
       while (n && n.parentNode !== ed) n = n.parentNode;
-      if (n && n.nodeType === Node.ELEMENT_NODE) cacheLineas.delete(n as Element);
+      if (!n || n.nodeType !== Node.ELEMENT_NODE) continue;
+      if (n.nodeName === "TABLE") {
+        const dentro = (r.target.nodeType === Node.ELEMENT_NODE ? r.target : r.target.parentNode) as Element;
+        const fila = dentro.closest("tr");
+        if (fila && fila.parentNode?.parentNode === n) cacheLineas.delete(fila);
+        else olvidar(n);
+        continue;
+      }
+      if (r.type === "attributes" && r.target === n && (r.attributeName === "class" || r.attributeName === "data-s")) {
+        conVecinos(n as Element);
+      } else {
+        cacheLineas.delete(n as Element);
+      }
     }
     pedirPaginas(false);
   }).observe(editor(), {
-    childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "lang"],
+    childList: true, characterData: true, subtree: true, attributes: true,
+    attributeFilter: ["class", "style", "lang", "data-s"],
   });
   editor().addEventListener("compositionend", () => pedirPaginas(false));
+  // Una imagen que acaba de cargar cambia el alto de su bloque, y eso no lo ve el MutationObserver.
+  editor().addEventListener(
+    "load",
+    (e) => {
+      const img = e.target as Element;
+      if (img.nodeName !== "IMG") return;
+      let bloque: Node | null = img;
+      while (bloque && bloque.parentNode !== editor()) bloque = bloque.parentNode;
+      if (bloque) cacheLineas.delete(bloque as Element);
+      pedirPaginas(true);
+    },
+    true,
+  );
   window.addEventListener("resize", () => invalidarPaginas()); // también el zoom de Qt
   document.fonts?.addEventListener("loadingdone", () => invalidarPaginas(true));
 }
@@ -456,6 +617,7 @@ function ajustarModoPagina(): { activo: boolean; paginas: number } {
   document.documentElement.classList.toggle("modo-pagina", activo);
   quitarTodasLasReglas();
   capaHojas().replaceChildren();
+  capaNumeros().replaceChildren();
   resultadoPaginas = null;
   paginasAvisadas = 0;
   cacheLineas = new WeakMap();
@@ -615,18 +777,56 @@ function selectorDe(el: Element, cursor: number): string {
   return i < cursor ? `#editor > :nth-child(${i + 1})` : `#editor > :nth-last-child(${hijos.length - i})`;
 }
 
-/** Índice del párrafo del cursor (cada nodo de la raíz de ProseMirror es un hijo de #editor). */
-function indiceCursor(): number {
-  return ctx.view.state.selection.$head.index(0);
+/** Las filas de una tabla del editor, en orden. */
+function filasDe(tabla: Element): HTMLElement[] {
+  return Array.from(tabla.querySelectorAll<HTMLElement>(":scope > tbody > tr"));
 }
 
-/** Pone las reglas de un párrafo; si son las mismas que ya tiene, no hace nada. */
-function ponerReglas(el: HTMLElement, quiere: Quiere, cursor: number): void {
-  const fmt = (v: number) => v.toFixed(3);
+/**
+ * Selectores de una fila: el de sus celdas (donde van las reglas) y el de la fila (lo que tiene que seguir cumpliendo).
+ * La tabla se elige como un párrafo y la fila igual respecto a la fila del cursor: desde delante las de antes y desde
+ * detrás la suya y las de después. Así añadir una fila donde está el cursor no mueve las reglas de las otras filas.
+ */
+function selectoresFila(tr: HTMLElement, cursor: Cursor): { base: string; prueba: string } {
+  const tabla = tr.parentElement!.parentElement!;
+  const hijos = editor().children;
+  let i = 0;
+  while (hijos[i] !== tabla) i++;
+  const filas = tr.parentElement!.children;
+  let j = 0;
+  while (filas[j] !== tr) j++;
+  const filaCursor = i === cursor.bloque ? cursor.fila : i < cursor.bloque ? Infinity : -1;
+  const fila = j < filaCursor ? `tr:nth-child(${j + 1})` : `tr:nth-last-child(${filas.length - j})`;
+  const prueba = `${selectorDe(tabla, cursor.bloque)} > tbody > ${fila}`;
+  return { base: prueba + " > td", prueba };
+}
+
+interface Cursor {
+  bloque: number;
+  fila: number;
+}
+
+/** Dónde está el cursor: el índice de su bloque de la raíz (cada uno es un hijo de #editor) y, en una tabla, su fila. */
+function indiceCursor(): Cursor {
+  const $h = ctx.view.state.selection.$head;
+  return { bloque: $h.index(0), fila: $h.depth >= 2 && $h.node(1).type.spec.tableRole === "table" ? $h.index(1) : -1 };
+}
+
+/**
+ * Pone las reglas de un párrafo, de una tabla (su fila 0) o de una fila (en sus celdas); si son las mismas que ya tiene,
+ * no hace nada.
+ */
+function ponerReglas(el: HTMLElement, quiere: Quiere, cursor: Cursor): void {
+  const fmt = (v: number) => v.toFixed(6); // exacto en 1/64 de px (ver planDeEmpujes)
   const clave = claveReglas(quiere);
   const antes = reglasPagina.get(el);
   if (antes && antes.clave === clave) return;
-  const base = antes ? antes.base : el === editor() ? "#editor" : selectorDe(el, cursor);
+  const sel = antes
+    ? { base: antes.base, prueba: antes.prueba }
+    : el.nodeName === "TR"
+      ? selectoresFila(el, cursor)
+      : { base: selectorDe(el, cursor.bloque), prueba: selectorDe(el, cursor.bloque) };
+  const base = sel.base;
   quitarReglas(el);
   const hoja = hojaFranjas();
   const selectores: string[] = [];
@@ -634,33 +834,40 @@ function ponerReglas(el: HTMLElement, quiere: Quiere, cursor: number): void {
     const i = hoja.insertRule(`${selector} { ${cuerpo} }`, hoja.cssRules.length);
     selectores.push((hoja.cssRules[i] as CSSStyleRule).selectorText);
   };
-  if (quiere.relleno !== null) meter(base, `padding-block-start: ${fmt(quiere.relleno)}px !important;`);
-  if (quiere.franjas.length) meter(base + "::before", reglaFranjas(quiere.franjas));
+  const bloque: string[] = [];
+  if (quiere.relleno !== null) bloque.push(`padding-block-start: ${fmt(quiere.relleno)}px !important;`);
+  if (quiere.margen !== null && quiere.margen !== undefined) bloque.push(`margin-block-start: ${fmt(quiere.margen)}px !important;`);
+  if (bloque.length) meter(base, bloque.join(" "));
+  if (quiere.franjas.length) meter(base + "::before", reglaFranjas(quiere.franjas, quiere.mascara));
+  if (quiere.fila && quiere.empujeRelleno > 0) {
+    meter(base + "::before", reglaFila(quiere.empujeRelleno, quiere.fila.margen, quiere.fila.hueco));
+  }
   reglasPagina.set(el, {
-    base, clave, selectores,
+    base, prueba: sel.prueba, clave, selectores,
     empujeRelleno: quiere.empujeRelleno,
+    empujeMargen: quiere.empujeMargen || 0,
     empujeFranjas: quiere.franjas.reduce((s, f) => s + f.alto, 0),
   });
 }
 
 // --- Medir ---
 
-/** Las unidades del flujo: cada párrafo y cada grupo de texto suelto entre párrafos (un bloque anónimo). */
-function unidadesDelFlujo(): Unidad[] {
+/**
+ * Las unidades del flujo: cada párrafo (también la imagen y el salto, que son <div>) y, en una tabla, cada fila. El
+ * editor mete el texto suelto en un párrafo, así que no hay más.
+ */
+export function unidadesDelFlujo(): Unidad[] {
   const out: Unidad[] = [];
-  let suelta: Unidad | null = null;
-  const nueva = (el: HTMLElement | null): Unidad =>
-    ({ el, nodos: [], empujado: 0, T: 0, B: 0, relleno: 0, bordeArriba: 0, abajo: 0, datos: null });
-  for (const n of Array.from(editor().childNodes)) {
-    if (BLOQUES.has(n.nodeName)) {
-      out.push(nueva(n as HTMLElement));
-      suelta = null;
-    } else if (n.nodeType === Node.TEXT_NODE || n.nodeType === Node.ELEMENT_NODE) {
-      if (!suelta) {
-        suelta = nueva(null);
-        out.push(suelta);
-      }
-      suelta.nodos.push(n);
+  const nueva = (el: HTMLElement, tabla?: HTMLElement, fila?: number, filas?: number): Unidad =>
+    ({ el, tabla, fila, filas, empujado: 0, T: 0, B: 0, relleno: 0, bordeArriba: 0, abajo: 0, caja: false, datos: null });
+  for (const n of Array.from(editor().children) as HTMLElement[]) {
+    // El gapcursor de ProseMirror es un <div> dentro del editor, pero no ocupa sitio.
+    if (n.classList.contains("ProseMirror-gapcursor")) continue;
+    if (n.nodeName === "TABLE") {
+      const filas = filasDe(n);
+      filas.forEach((tr, j) => out.push(nueva(tr, n, j, filas.length)));
+    } else if (BLOQUES.has(n.nodeName)) {
+      out.push(nueva(n));
     }
   }
   return out;
@@ -726,26 +933,94 @@ export function trozosDe(raices: readonly Node[]): Trozo[] {
 }
 
 /**
- * Lo que es suyo de un párrafo y no cambia mientras no cambie: borde y relleno de arriba (sin el del modo página) y
- * de abajo. Se guarda en la caché: leer el estilo calculado de cientos de párrafos en cada recálculo cuesta.
+ * Lo que es suyo de un párrafo y no cambia mientras no cambie: borde y relleno de arriba (sin el del modo página), de
+ * abajo y de los lados. Se guarda en la caché: leer el estilo calculado de cientos de párrafos en cada recálculo cuesta.
  */
 function bordesDe(el: Element, empujeRelleno: number): Bordes {
   const s = getComputedStyle(el);
+  const n = (v: string) => parseFloat(v) || 0;
   return {
-    relleno: (parseFloat(s.paddingTop) || 0) - empujeRelleno,
-    bordeArriba: parseFloat(s.borderTopWidth) || 0,
-    abajo: (parseFloat(s.borderBottomWidth) || 0) + (parseFloat(s.paddingBottom) || 0),
+    relleno: n(s.paddingTop) - empujeRelleno,
+    bordeArriba: n(s.borderTopWidth),
+    abajo: n(s.borderBottomWidth) + n(s.paddingBottom),
+    izquierda: n(s.paddingLeft) + n(s.borderLeftWidth),
+    derecha: n(s.paddingRight) + n(s.borderRightWidth),
   };
+}
+
+/**
+ * Lo que es suyo de una fila y no cambia mientras no cambie: todo 0 salvo `celda`, el relleno de arriba de sus celdas
+ * (sin el del modo página). Lo de arriba de la fila 0 y lo de abajo de la última se miden con la tabla (calcularPaginas).
+ */
+function bordesFila(tr: Element, empujeRelleno: number): Bordes {
+  const td = tr.firstElementChild;
+  const relleno = td ? parseFloat(getComputedStyle(td).paddingTop) || 0 : 0;
+  return { relleno: 0, bordeArriba: 0, abajo: 0, izquierda: 0, derecha: 0, celda: relleno - empujeRelleno };
+}
+
+/** El primer texto de una fila (sin las lecturas), para Ir a página; null si está vacía. */
+function primerTexto(tr: Element): Text | null {
+  const paseo = document.createTreeWalker(tr, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => ((n.parentNode as Element).closest("rt") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  for (let n = paseo.nextNode(); n; n = paseo.nextNode()) if ((n as Text).length) return n as Text;
+  return null;
+}
+
+/** Si las reglas de un elemento siguen valiendo: sigue en su sitio y no ha cambiado (está en la caché). */
+function reglasVigentes(el: HTMLElement, r: Regla): boolean {
+  const ed = editor();
+  if (!el.isConnected || !el.matches(r.prueba)) return false;
+  if (el.nodeName === "TR") return el.parentNode?.parentNode?.parentNode === ed && cacheLineas.has(el);
+  if (el.parentNode !== ed) return false;
+  // La regla de una tabla es la de su fila 0.
+  return el.nodeName === "TABLE" ? !!filasDe(el)[0] && cacheLineas.has(filasDe(el)[0]) : cacheLineas.has(el);
+}
+
+/**
+ * Mide una fila de una tabla, con las reglas puestas, y deja en la unidad su caja sin empujes; devuelve lo que empujan
+ * sus reglas (el margen de la tabla en la fila 0 y el relleno de sus celdas en las demás), para las de debajo. Es una
+ * sola línea de su alto: una fila nunca se parte. La fila 0 es una caja (se empuja con margen, como un párrafo con
+ * borde) y lleva el margen de arriba de la tabla; la última, lo que hay de su borde de abajo al de la tabla.
+ */
+function medirFila(u: Unidad, origen: number, empujado: number): number {
+  const tr = u.el, tabla = u.tabla!, j = u.fila!, ultima = j === u.filas! - 1;
+  const rFila = reglasPagina.get(tr);
+  const rTabla = j === 0 ? reglasPagina.get(tabla) : undefined;
+  const relleno = rFila ? rFila.empujeRelleno : 0;
+  const margen = rTabla ? rTabla.empujeMargen : 0;
+  let d = cacheLineas.get(tr) || null;
+  const b = (d && d.bordes) || bordesFila(tr, relleno);
+  const cf = tr.getBoundingClientRect();
+  const ct = j === 0 || ultima ? tabla.getBoundingClientRect() : null;
+  u.caja = j === 0;
+  u.relleno = j === 0 ? cf.top - ct!.top : b.celda || 0;
+  u.bordeArriba = 0;
+  u.abajo = ultima ? ct!.bottom - cf.bottom : 0;
+  u.T = cf.top - origen - empujado - margen;
+  u.B = cf.bottom - origen - empujado - margen - relleno;
+  if (!d) {
+    const s = getComputedStyle(tabla);
+    d = {
+      alto: 0, lineas: [],
+      margen: j === 0 ? parseFloat(s.marginTop) || 0 : 0,
+      margenAbajo: ultima ? parseFloat(s.marginBottom) || 0 : 0,
+      huerfanas: 1, viudas: 1, bordes: b,
+    };
+    cacheLineas.set(tr, d);
+  }
+  d.alto = u.B - u.T;
+  d.lineas = [{ a: 0, b: d.alto, texto: "", nodo: primerTexto(tr), ini: 0 }];
+  u.datos = d;
+  return margen + relleno;
 }
 
 /** Todas las líneas del documento (en px desde arriba del editor y sin empujes) y el reparto en páginas. */
 function calcularPaginas(repetir: boolean): Calculo {
   const ed = editor();
-  // Fuera las reglas que ya no valen: las del texto suelto, las de los párrafos que han cambiado o se han ido, y las
-  // que ahora caen en otro párrafo (cambió el número de párrafos lejos del cursor).
-  for (const [el, r] of Array.from(reglasPagina)) {
-    if (el === ed || !el.isConnected || el.parentNode !== ed || !cacheLineas.has(el) || !el.matches(r.base)) quitarReglas(el);
-  }
+  // Fuera las reglas que ya no valen: las de los párrafos y filas que han cambiado o se han ido, y las que ahora caen en
+  // otro párrafo o en otra fila (cambió el número de párrafos lejos del cursor, o el de filas lejos de su fila).
+  for (const [el, r] of Array.from(reglasPagina)) if (!reglasVigentes(el, r)) quitarReglas(el);
   const caja = ed.getBoundingClientRect();
   const origen = caja.top;
   const unidades = unidadesDelFlujo();
@@ -758,9 +1033,14 @@ function calcularPaginas(repetir: boolean): Calculo {
   const dudosos: HTMLElement[] = [];
   for (const u of unidades) {
     u.empujado = empujado; // lo que empujan las reglas de encima
-    if (!u.el) continue;
+    if (u.tabla) {
+      if (!cacheLineas.has(u.el)) medidos++;
+      empujado += medirFila(u, origen, empujado);
+      continue;
+    }
     const r = reglasPagina.get(u.el);
     const relleno = r ? r.empujeRelleno : 0;
+    const margen = r ? r.empujeMargen : 0;
     let d = cacheLineas.get(u.el) || null;
     const b = (d && d.bordes) || bordesDe(u.el, relleno);
     const cajaU = u.el.getBoundingClientRect();
@@ -768,13 +1048,14 @@ function calcularPaginas(repetir: boolean): Calculo {
     u.relleno = b.relleno; // el suyo, sin el del modo página
     u.bordeArriba = b.bordeArriba;
     u.abajo = b.abajo;
-    u.T = c.T - origen - empujado - relleno;
+    u.caja = u.el.matches(CON_CAJA);
+    u.T = c.T - origen - empujado - margen - relleno;
     if (r && d) {
       // Lo que empujan sus franjas es lo que ha crecido (si tiene reglas, no ha cambiado: sus líneas están guardadas).
       const franjas = c.B - c.T - d.alto;
       if (Math.abs(franjas - r.empujeFranjas) > 0.5) dudosos.push(u.el);
-      u.B = c.B - origen - empujado - relleno - franjas;
-      empujado += relleno + franjas;
+      u.B = c.B - origen - empujado - margen - relleno - franjas;
+      empujado += margen + relleno + franjas;
     } else {
       u.B = c.B - origen - empujado;
       if (!esSalto(u.el) && (!d || Math.abs(d.alto - (c.B - c.T)) > 0.5)) {
@@ -806,35 +1087,22 @@ function calcularPaginas(repetir: boolean): Calculo {
 
   const lineas: Linea[] = [];
   let forzado = false;
-  const datosDe = (x: Unidad | undefined) => (x && x.datos ? x.datos : { margen: 0, margenAbajo: 0 });
   unidades.forEach((u, iu) => {
-    if (u.el && esSalto(u.el)) {
+    if (esSalto(u.el)) {
       forzado = true;
       return;
     }
-    let ls: LineaLocal[];
-    let margen = 0;
-    let reglas: { huerfanas: number; viudas: number } = reglasRaiz;
-    if (u.el) {
-      ls = u.datos ? u.datos.lineas : [];
-      margen = u.datos ? u.datos.margen : 0;
-      if (u.datos) reglas = u.datos;
-    } else {
-      // Texto suelto (no tiene reglas: se acaban de quitar): de debajo del párrafo de antes (y su margen) a encima del
-      // de después (y el suyo); sin vecinos, los bordes del editor. Se mide donde está ahora.
-      const antes = unidades[iu - 1], despues = unidades[iu + 1];
-      const T = antes ? antes.B + antes.abajo + datosDe(antes).margenAbajo : 0;
-      const B = despues ? despues.T - despues.relleno - despues.bordeArriba - datosDe(despues).margen : caja.bottom - origen - empujado;
-      const desplaza = origen + u.empujado;
-      u.T = T;
-      u.B = B;
-      ls = agruparLineas(trozosDe(u.nodos), T + desplaza, B + desplaza);
-    }
+    // La cabecera (empieza hoja con la primera línea): borde y relleno de arriba del párrafo; en la fila 0, lo que hay
+    // del borde de arriba de la tabla al de la fila; las demás filas empiezan hoja en su propio borde.
+    const cabecera = u.tabla ? (u.fila === 0 ? u.relleno : 0) : u.relleno + u.bordeArriba;
+    const ls = u.datos ? u.datos.lineas : [];
+    const margen = u.datos ? u.datos.margen : 0;
+    const reglas: { huerfanas: number; viudas: number } = u.datos || reglasRaiz;
     ls.forEach((l, i) =>
       lineas.push({
         texto: l.texto, nodo: l.nodo, ini: l.ini, bloque: iu, i, n: ls.length,
         arriba: u.T + l.a, abajo: u.T + l.b,
-        forzado: forzado && i === 0, margen: i === 0 ? margen : 0,
+        forzado: forzado && i === 0, margen: i === 0 ? margen : 0, cabecera: i === 0 ? cabecera : 0,
         huerfanas: reglas.huerfanas, viudas: reglas.viudas,
       }),
     );
@@ -847,18 +1115,38 @@ function calcularPaginas(repetir: boolean): Calculo {
   return { lineas, paginas, p0, unidades, desde, medidos, ms: 0 };
 }
 
+/**
+ * Lo que el plan necesita de la unidad i. Con borde o sombreado, el hueco que tiene encima: de la caja de antes (sin
+ * contar los saltos, por los que se funden los márgenes) a su borde de arriba, sin empujes.
+ */
+function unidadPlan(unidades: readonly Unidad[], i: number): UnidadPlan {
+  const u = unidades[i];
+  const plan: UnidadPlan = { T: u.T, relleno: u.relleno, caja: u.caja };
+  if (u.caja) {
+    let j = i - 1;
+    while (j >= 0 && esSalto(unidades[j].el)) j--;
+    const arribaCaja = u.T - u.relleno - u.bordeArriba;
+    plan.hueco = Math.max(0, arribaCaja - (j >= 0 ? unidades[j].B + unidades[j].abajo : 0));
+  }
+  return plan;
+}
+
 /** Las reglas que abren el hueco entre hojas y la capa con las hojas (se aprovechan las que ya hay). */
 function dibujarPaginas(calc: Calculo): void {
   const hoja = medidasHoja();
-  const ed = editor();
   const { lineas, paginas, p0, unidades } = calc;
-  const plan = planDeEmpujes(
-    lineas, paginas, p0,
-    unidades.map((u) => ({ esParrafo: !!u.el, T: u.T, relleno: u.relleno })),
-    hoja,
-  );
+  const plan = planDeEmpujes(lineas, paginas, p0, unidades.map((_u, i) => unidadPlan(unidades, i)), hoja);
   const quiere = new Map<HTMLElement, Quiere>();
-  for (const [clave, q] of plan.quiere) quiere.set(clave < 0 ? ed : (unidades[clave].el as HTMLElement), q);
+  for (const [clave, q] of plan.quiere) {
+    const u = unidades[clave];
+    if (u.caja && q.franjas.length && u.datos) {
+      const b = u.datos.bordes;
+      q.mascara = { izquierda: b.izquierda, derecha: b.derecha, margen: hoja.margen, hueco: HUECO_HOJAS };
+    }
+    // La fila 0 empuja la tabla (margen); las demás filas, sus celdas (relleno y máscara).
+    if (u.tabla && u.fila) q.fila = { margen: hoja.margen, hueco: HUECO_HOJAS };
+    quiere.set(u.tabla && u.fila === 0 ? u.tabla : u.el, q);
+  }
   const acumulado = plan.acumulado;
   const t0 = performance.now();
   for (const el of Array.from(reglasPagina.keys())) if (!quiere.has(el)) quitarReglas(el);
@@ -869,8 +1157,16 @@ function dibujarPaginas(calc: Calculo): void {
   const t3 = performance.now();
 
   // Las hojas: arriba de la hoja k = donde empieza su texto (con los empujes) menos el margen de la página. Solo se
-  // cambia lo que cambia (rehacerlas todas obliga a maquetar la capa).
+  // cambia lo que cambia (rehacerlas todas obliga a maquetar la capa). Los números van en su capa, con las mismas cajas.
   const capa = capaHojas();
+  const capaN = capaNumeros();
+  const cajasN = capaN.children;
+  while (cajasN.length > p0.length) (capaN.lastElementChild as Element).remove();
+  while (cajasN.length < p0.length) {
+    const div = document.createElement("div");
+    div.className = "hoja";
+    capaN.appendChild(div);
+  }
   const hojas = capa.children;
   let fin = capa.querySelector(".fin") as HTMLElement | null;
   if (!fin) {
@@ -888,19 +1184,21 @@ function dibujarPaginas(calc: Calculo): void {
   let fondo = 0;
   for (let k = 0; k < p0.length; k++) {
     const div = hojas[k] as HTMLElement;
+    const caja = cajasN[k] as HTMLElement;
     const arriba = calc.desde + p0[k] + acumulado[k] - hoja.margen;
     const top = arriba.toFixed(3) + "px";
     if (div.style.top !== top) div.style.top = top;
+    if (caja.style.top !== top) caja.style.top = top;
     const numero = textoNumeroPagina(k, p0.length, NUMERACION);
     const clase = "numero " + NUMERACION.posicion.replace("-", " ");
-    const s = div.firstElementChild;
+    const s = caja.firstElementChild;
     if (!numero) {
       if (s) s.remove();
     } else if (!s) {
       const n = document.createElement("span");
       n.className = clase;
       n.textContent = numero;
-      div.appendChild(n);
+      caja.appendChild(n);
     } else {
       if (s.className !== clase) s.className = clase;
       if (s.textContent !== numero) s.textContent = numero;
@@ -951,7 +1249,10 @@ export function infoPaginas(): { activo: boolean; paginas: number; ms: number; a
   };
 }
 
-/** La posición de ProseMirror donde empieza una línea medida (su primera letra, su <br> o su párrafo). */
+/**
+ * La posición de ProseMirror donde empieza una línea medida: su primera letra, su <br> o su párrafo; en una fila, su
+ * primer texto o, si está vacía, la fila.
+ */
 function posDeLinea(l: Linea | undefined, calc: Calculo): number {
   const v = ctx.view;
   try {
@@ -995,8 +1296,9 @@ export function irAPagina(n: number): number {
 }
 
 /** Lo que necesita Python para el recuento de la barra de estado y para Estadísticas: el documento y la selección. */
+/** El HTML del documento y el de la selección para el recuento y las estadísticas, sin las imágenes. */
 export function datosEstadisticas(): { documento: string; seleccion: string } {
-  return { documento: htmlDe(ctx.view.state.doc), seleccion: htmlDeLaSeleccion() };
+  return { documento: htmlSinImagenes(ctx.view.state.doc), seleccion: htmlDeLaSeleccion() };
 }
 
 export function estadisticasConPaginas(): { documento: string; seleccion: string; paginas: ReturnType<typeof infoPaginas> } {

@@ -1,13 +1,14 @@
 // El furigana: la palabra con ruby como bloque para el cursor (RF-03, el plugin de la palabra), la edición manual
 // (F2, Quitar furigana, el menú contextual), Añadir furigana a la selección y las lecturas pendientes que pide
 // Python por el aviso «furi» (al escribir con el IME y al borrar un carácter de un kanji con furigana).
-import type { Mark, Node as NodoPM } from "@tiptap/pm/model";
-import { Plugin, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import type { Fragment, Mark, Node as NodoPM } from "@tiptap/pm/model";
+import { AllSelection, Plugin, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { CellSelection } from "@tiptap/pm/tables";
 import type { EditorView } from "@tiptap/pm/view";
-import { aplicar, componiendo, ctx, pedir, ponerClase } from "./contexto";
+import { aplicar, componiendo, ctx, enTabla, pedir, ponerClase } from "./contexto";
 import { esquema } from "./esquema";
 import { ampliarARubies, palabraEn, rubyDe, tramoDeRuby } from "./ruby";
-import { htmlDeFragmento, sliceDeHtml } from "./serializar";
+import { contenidoDeCeldas, htmlDeFragmento, sinImagenes, sliceDeHtml } from "./serializar";
 import { texto as textoDeLaInterfaz } from "./textos";
 
 export const HAY_KANJI = /[㐀-䶿一-鿿々〆ヶ]/;
@@ -73,8 +74,8 @@ function rubyActual(): Tramo | null {
   return null;
 }
 
-export function estadoMenu(): { ruby: boolean; seleccion: boolean } {
-  return { ruby: !!rubyActual(), seleccion: !ctx.view.state.selection.empty };
+export function estadoMenu(): { ruby: boolean; seleccion: boolean; tabla: boolean } {
+  return { ruby: !!rubyActual(), seleccion: !ctx.view.state.selection.empty, tabla: enTabla() };
 }
 
 /** Los datos de la palabra a editar (F2); se recuerda para aplicar el cambio después (Python enseña un diálogo). */
@@ -138,51 +139,115 @@ export function mostrarFurigana(visible: boolean): void {
 
 // --- Añadir furigana a la selección, en segundo plano (Fase 2) ---
 
-let pedidoFurigana: { version: number; from: number; to: number } | null = null;
+type Rango = { from: number; to: number };
+let pedidoFurigana: { version: number; from: number; to: number; rangos: Rango[] } | null = null;
 
-/** El HTML de la selección (o de todo, sin selección: entonces se selecciona todo, como antes). */
+/**
+ * Los rangos de la selección, en el orden del documento: uno por celda elegida en una selección de celdas (sus `from`
+ * y `to` abarcan también las celdas de en medio que no están elegidas) y uno solo en las demás.
+ */
+function rangosDe(s: Selection): Rango[] {
+  return s.ranges.map((r) => ({ from: r.$from.pos, to: r.$to.pos })).sort((a, b) => a.from - b.from);
+}
+
+/**
+ * El HTML de la selección. Sin selección se elige todo el documento con `AllSelection`, que queda seleccionado, como
+ * antes: un `TextSelection` del principio al final lo recortaría `tableEditing` a la primera celda si el documento
+ * empieza por una tabla. Una selección de celdas da una tabla con esas celdas.
+ */
 export function htmlSeleccion(): string {
   let s = ctx.view.state.selection;
   if (s.empty) {
-    s = TextSelection.create(doc(), Selection.atStart(doc()).from, Selection.atEnd(doc()).to);
+    s = new AllSelection(doc());
     ctx.view.dispatch(ctx.view.state.tr.setSelection(s));
   }
+  if (s instanceof CellSelection) return htmlDeFragmento(contenidoDeCeldas(s.content()));
   return htmlDeRango(s.from, s.to);
 }
 
 /** El HTML de [from, to); dentro de un solo párrafo, sin el <div> (como el cloneContents de antes). */
-function htmlDeRango(from: number, to: number): string {
+function htmlDeRango(from: number, to: number, conImagenes = true): string {
   const trozo = doc().slice(from, to);
   const contenido = trozo.openStart > 0 && trozo.content.childCount === 1 && trozo.content.firstChild!.isTextblock
     ? trozo.content.firstChild!.content
     : trozo.content;
-  return htmlDeFragmento(contenido);
+  return htmlDeFragmento(conImagenes ? contenido : sinImagenes(contenido));
 }
 
-/** El HTML de la selección sin tocarla (sin selección, ""): las palabras con furigana entran enteras (Estadísticas). */
+/**
+ * El HTML de la selección sin tocarla (sin selección, ""), para las estadísticas: las palabras con furigana entran
+ * enteras y las imágenes no entran (no son texto y pesarían megas en cada recuento). Una selección de celdas da solo
+ * las celdas elegidas.
+ */
 export function htmlDeLaSeleccion(): string {
   const s = ctx.view.state.selection;
   if (s.empty) return "";
+  if (s instanceof CellSelection) return htmlDeFragmento(contenidoDeCeldas(s.content()));
   const r = ampliarARubies(doc(), s.from, s.to);
-  return htmlDeRango(r.from, r.to);
+  return htmlDeRango(r.from, r.to, false);
 }
 
 export function pedirSeleccionFurigana(): { html: string; version: number } {
   const html = htmlSeleccion();
   const s = ctx.view.state.selection;
-  pedidoFurigana = { version: ctx.cambios, from: s.from, to: s.to };
+  pedidoFurigana = { version: ctx.cambios, from: s.from, to: s.to, rangos: rangosDe(s) };
   return { html, version: ctx.cambios };
 }
 
-/** html null: no hay nada que cambiar (solo se quita la selección). false si el documento o la selección cambiaron. */
+/** Los párrafos de un fragmento o de [from, to) del documento, en orden, también los de las celdas de una tabla. */
+function parrafosDe(recorrer: (f: (n: NodoPM, pos: number) => boolean) => void): Array<{ n: NodoPM; pos: number }> {
+  const out: Array<{ n: NodoPM; pos: number }> = [];
+  recorrer((n, pos) => {
+    if (n.type === esquema.nodes.paragraph) {
+      out.push({ n, pos });
+      return false;
+    }
+    return !n.isInline;
+  });
+  return out;
+}
+
+/**
+ * Pone el resultado de Python párrafo a párrafo, en la transacción. Python solo añade <ruby>, así que su HTML trae los
+ * mismos párrafos que se le mandaron, en el mismo orden (también los de las celdas): cada uno sustituye el trozo de su
+ * párrafo que estaba elegido, y las tablas, celdas, imágenes y saltos no se tocan. Así el estilo y el formato de cada
+ * párrafo se quedan, y una tabla al principio del documento no se rompe (con un solo `replaceRange`, sí). Si el número de
+ * párrafos no coincide, no cambia nada y devuelve false.
+ */
+export function reemplazarPorParrafos(tr: Transaction, rangos: Rango[], html: string): boolean {
+  const trozo = sliceDeHtml(html).content;
+  // Una selección dentro de un solo párrafo va sin su <div>: el trozo es el texto de ese párrafo.
+  const nuevos: Fragment[] = trozo.firstChild?.isInline
+    ? [trozo]
+    : parrafosDe((f) => trozo.descendants(f)).map(({ n }) => n.content);
+  const destino: Array<{ from: number; to: number }> = [];
+  for (const r of rangos) {
+    for (const { n, pos } of parrafosDe((f) => tr.doc.nodesBetween(r.from, r.to, f))) {
+      destino.push({ from: Math.max(r.from, pos + 1), to: Math.min(r.to, pos + n.nodeSize - 1) });
+    }
+  }
+  if (!destino.length || destino.length !== nuevos.length) return false;
+  // De atrás adelante: así no se mueven las posiciones de los párrafos de delante.
+  for (let i = destino.length - 1; i >= 0; i--) tr.replaceWith(destino[i].from, destino[i].to, nuevos[i]);
+  return true;
+}
+
+/**
+ * html null: no hay nada que cambiar (solo se quita la selección). false si el documento o la selección cambiaron, o si
+ * el HTML no trae los mismos párrafos. Lo nuevo es un paso de deshacer y el cursor queda detrás.
+ */
 export function terminarPedidoFurigana(version: number, html: string | null): boolean {
   const p = pedidoFurigana;
   pedidoFurigana = null;
   const s = ctx.view.state.selection;
   if (componiendo() || !p || p.version !== version || ctx.cambios !== version) return false;
   if (s.from !== p.from || s.to !== p.to) return false;
-  if (html === null) ctx.view.dispatch(ctx.view.state.tr.setSelection(TextSelection.create(doc(), s.to)));
-  else reemplazarSeleccion(html);
+  const tr = ctx.view.state.tr;
+  if (html !== null && !reemplazarPorParrafos(tr, p.rangos, html)) return false;
+  const fin = tr.mapping.map(p.rangos[p.rangos.length - 1].to, 1);
+  tr.setSelection(Selection.near(tr.doc.resolve(Math.min(fin, tr.doc.content.size)), -1));
+  if (html === null) ctx.view.dispatch(tr);
+  else aplicar(tr);
   return true;
 }
 

@@ -32,6 +32,14 @@ _WELL_FORMED = re.compile(
 )
 
 
+def _parser() -> lxml.html.HTMLParser:
+    """Return a new parser that reads values over 10 MB, such as an image data URI.
+
+    Without ``huge_tree``, libxml2 cuts those values and gives no error."""
+    # A new parser on each call: lxml does not share a parser between threads.
+    return lxml.html.HTMLParser(huge_tree=True)
+
+
 class HtmlError(ValueError):
     """An HTML reading error with a text key, so the view translates it (RF-43)."""
 
@@ -55,7 +63,7 @@ def tags_well_formed(html: str) -> bool:
 
 def parse_fragment(html: str) -> HtmlElement:
     """Return the ``<body>`` containing an HTML fragment (with its leading text as-is)."""
-    doc = lxml.html.document_fromstring(f"<html><body>{html}</body></html>")
+    doc = lxml.html.document_fromstring(f"<html><body>{html}</body></html>", parser=_parser())
     body = doc.find("body")
     if body is None:
         raise HtmlError("error.leer_html")
@@ -65,7 +73,7 @@ def parse_fragment(html: str) -> HtmlElement:
 def parse_document(text: str) -> HtmlElement:
     """Return the ``<html>`` element of a full HTML document."""
     try:
-        return lxml.html.document_fromstring(text)
+        return lxml.html.document_fromstring(text, parser=_parser())
     except (etree.ParserError, ValueError) as err:
         raise HtmlError("error.leer_html") from err
 

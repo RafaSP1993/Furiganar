@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QFile, QIODevice, QPoint, QTimer, QUrl, Signal
 from PySide6.QtWebChannel import QWebChannel
-from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
+from PySide6.QtWebEngineCore import QWebEngineLoadingInfo, QWebEnginePage, QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from ..log import get_logger
@@ -17,8 +17,24 @@ QWEBCHANNEL_JS_URL = "qrc:///qtwebchannel/qwebchannel.js"
 WATCHDOG_MS = 5000
 
 
+def _is_editor(url: QUrl) -> bool:
+    """Return whether the address is the editor page itself."""
+    return url.isLocalFile() and Path(url.toLocalFile()).resolve() == EDITOR_HTML_PATH_PATH.resolve()
+
+
 class _EditorPage(QWebEnginePage):
-    """Web page that forwards JS console messages to the Python logger."""
+    """Web page that forwards JS console messages to the Python logger and never leaves the editor."""
+
+    def acceptNavigationRequest(self, url, navigation_type, is_main_frame) -> bool:
+        """Load only ``editor.html``: a link, a dropped file or a script never navigates."""
+        if _is_editor(url):
+            return True
+        logger.warning("Blocked navigation away from the editor: %s", url.toString()[:200])
+        return False
+
+    def createWindow(self, window_type):
+        """No new windows (a link with target or window.open)."""
+        return None
 
     def triggerAction(self, action, checked=False) -> None:
         view = self.parent()
@@ -72,7 +88,9 @@ class EditorView(QWebEngineView):
         self.page().setWebChannel(self._channel)
         self.page().scripts().insert(_qwebchannel_script())
         self.bridge.connected.connect(self._check_ready)
-        self.loadStarted.connect(self._on_load_started)
+        # Only a load of the editor itself restarts the bridge. A blocked navigation (a link, a dropped file) also
+        # starts a load, but the page stays: disconnecting then would leave the bridge waiting forever.
+        self.page().loadingChanged.connect(self._on_loading_changed)
         self.loadFinished.connect(self._on_load_finished)
         self._watchdog = QTimer(self)
         self._watchdog.setSingleShot(True)
@@ -84,6 +102,10 @@ class EditorView(QWebEngineView):
 
     def contextMenuEvent(self, event) -> None:
         self.menu_requested.emit(event.pos())
+
+    def _on_loading_changed(self, info: QWebEngineLoadingInfo) -> None:
+        if info.status() == QWebEngineLoadingInfo.LoadStatus.LoadStartedStatus and _is_editor(info.url()):
+            self._on_load_started()
 
     def _on_load_started(self) -> None:
         self.loaded = False

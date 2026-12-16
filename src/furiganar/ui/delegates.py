@@ -8,7 +8,15 @@ from ..presenters.texts import count_text
 from . import actions, appearance, help, translations
 
 if TYPE_CHECKING:
-    from ..presenters import AnalysisPresenter, DocumentState, FilePresenter, MainPresenter, StylePresenter
+    from ..presenters import (
+        AnalysisPresenter,
+        DocumentState,
+        FilePresenter,
+        ImagePresenter,
+        MainPresenter,
+        StylePresenter,
+        TablePresenter,
+    )
     from ..services.autorecovery import AutoRecoveryService
     from .adapters import EditorAdapter
     from .editor_view import EditorView
@@ -28,6 +36,8 @@ class Delegates:
     _state: "DocumentState"
     _main: "MainPresenter"
     _style: "StylePresenter"
+    _image: "ImagePresenter"
+    _table: "TablePresenter"
     _analysis: "AnalysisPresenter"
     _file: "FilePresenter"
     _copies: "AutoRecoveryService"
@@ -116,6 +126,11 @@ class Delegates:
         bridge.selection_moved.connect(main.on_selection_moved)
         bridge.pages_changed.connect(main.update_page)
         bridge.marks_requested.connect(main.on_marks_requested)
+        # The dialog and the browser open outside the bridge call, as with F2.
+        bridge.link_dialog_requested.connect(lambda: main.schedule(0, self._style.edit_link))
+        bridge.link_open_requested.connect(lambda: main.schedule(0, self._style.open_link))
+        bridge.image_paste_requested.connect(lambda: main.schedule(0, self._image.paste_from_clipboard))
+        bridge.image_dialog_requested.connect(lambda: main.schedule(0, self._image.edit_image))
 
     def _update_title(self) -> None:
         self._main.update_title()
@@ -156,6 +171,24 @@ class Delegates:
     def edit_reading(self) -> None:
         self._main.edit_reading()
 
+    def edit_link(self) -> None:
+        self._style.edit_link()
+
+    def remove_link(self) -> None:
+        self._style.remove_link()
+
+    def insert_image(self) -> None:
+        self._image.insert_from_file()
+
+    def edit_image(self) -> None:
+        self._image.edit_image()
+
+    def insert_table(self) -> None:
+        self._table.insert_table()
+
+    def edit_table(self, action: str) -> None:
+        self._table.edit_table(action)
+
     def manual_furigana(self) -> None:
         self._main.manual_furigana()
 
@@ -167,6 +200,33 @@ class Delegates:
 
     def clear_format(self) -> None:
         self._style.remove_format()
+
+    def align(self, value: str) -> None:
+        self._style.align(value)
+
+    def indent(self, step: int) -> None:
+        self._style.indent(step)
+
+    def toggle_first_line(self) -> None:
+        self._style.toggle_first_line()
+
+    def set_line_spacing(self, value: str) -> None:
+        self._style.set_line_spacing(value)
+
+    def set_list(self, value: str) -> None:
+        self._style.set_list(value)
+
+    def toggle_bullets(self) -> None:
+        self._style.toggle_bullets()
+
+    def toggle_numbering(self) -> None:
+        self._style.toggle_numbering()
+
+    def set_border(self, value: str) -> None:
+        self._style.set_border(value)
+
+    def set_shading(self, ident: str) -> None:
+        self._style.set_shading(ident)
 
     def highlight(self, ident: str) -> None:
         self._style.highlight(ident)

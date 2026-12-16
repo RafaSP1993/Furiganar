@@ -26,6 +26,25 @@ ALIGNMENTS = {
     "justificado": "justify",
 }
 
+# Direct paragraph format (classes "a-centro", "s-2", "p-1", "il-23"): line spacing by class suffix, indent in em.
+LINE_SPACINGS = {"18": 1.8, "20": 2.0, "23": 2.3, "25": 2.5, "30": 3.0}
+INDENT_MAX = 10
+# Lists (classes "l-disco" for bullets, "n-cifras" for numbering) and borders ("b-caja"); shading is data-s.
+BULLETS = ("disco", "punto")
+NUMBERINGS = ("cifras", "circulo", "kanji")
+BORDERS = ("caja", "abajo")
+# Images (block <div class="imagen a-centro"><img class="w-50">): width in % of the line and alignment.
+IMAGE_WIDTHS = ("25", "50", "75", "100")
+IMAGE_ALIGNMENTS = ("izquierda", "centro", "derecha")
+IMAGE_ALT_MAX = 300
+# Tables: at most 50 rows and 10 columns when inserted (Tab and "insert row" can go past 50 rows), and the actions of
+# "Edit table". The same names as FILAS_MAX, COLUMNAS_MAX and ACCIONES_TABLA in the editor (esquema.ts).
+TABLE_MAX_ROWS = 50
+TABLE_MAX_COLUMNS = 10
+TABLE_ACTIONS = (
+    "fila-antes", "fila-despues", "columna-antes", "columna-despues", "borrar-fila", "borrar-columna", "borrar-tabla",
+)
+
 VALID_ID = re.compile(r"^[A-Za-z0-9_-]{1,32}\Z")
 VALID_COLOR = re.compile(r"^#[0-9A-Fa-f]{3,8}\Z")
 _FORBIDDEN_FONT = re.compile(r'["\'\\{};<>]')
@@ -452,6 +471,9 @@ EditorCommand = Literal[
     "formatear", "quitarFormato", "resaltar", "colorear", "aplicarEstilo", "formatoSeleccion", "estadoYUsos",
     "usosDatos", "formatoParaEstilo", "cifrasEnHorizontal", "textosParaConvertir", "aplicarConversion",
     "insertarSimbolo", "insertarSalto",
+    "alinear", "sangrar", "primeraLinea", "interlinear", "listar", "bordear", "sombrear",
+    "infoEnlace", "ponerEnlace", "quitarEnlace", "insertarImagen", "infoImagen", "ponerImagen",
+    "insertarTabla", "editarTabla",
     "aplicarCSSDatos", "configurarNumeracion", "olvidarDatos",
     "buscar", "reemplazar", "reemplazarTodo",
     "analisisDisponible", "aplicarCSSAnalisis", "modoAnalisis", "mostrarCategorias", "datosAnalisis",

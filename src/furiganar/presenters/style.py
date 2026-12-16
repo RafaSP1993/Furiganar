@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from .. import conversion, document
+from ..links import valid_link
+from ..schemas import BULLETS, NUMBERINGS
 from ..texts import t
 from .ports import EditorStyle, StyleView
 from .state import DocumentState
@@ -73,6 +75,42 @@ class FormatState:
         """Return the style id."""
         return self.raw.get("estilo", BASE_STYLE)
 
+    @property
+    def _paragraph(self) -> dict[str, Any]:
+        paragraph = self.raw.get("parrafo")
+        return paragraph if isinstance(paragraph, dict) else {}
+
+    @property
+    def alignment(self) -> str:
+        """Return the visible alignment ("izquierda"…), or "" when the paragraphs differ."""
+        return str(self._paragraph.get("alineacion") or "")
+
+    @property
+    def first_line(self) -> bool:
+        """Return whether every selected paragraph shows a first-line indent (字下げ)."""
+        return self._paragraph.get("primera") == 1
+
+    @property
+    def line_spacing(self) -> str | None:
+        """Return the direct line spacing ("23"), "" for the style's, or None when the paragraphs differ."""
+        value = self._paragraph.get("interlineado", "")
+        return None if value is None else str(value)
+
+    @property
+    def list_kind(self) -> str:
+        """Return the list ("disco"…, "cifras"…), or "" when there is none or the paragraphs differ."""
+        return str(self._paragraph.get("lista") or "")
+
+    @property
+    def border(self) -> str:
+        """Return the border ("caja" or "abajo"), or "" when there is none or the paragraphs differ."""
+        return str(self._paragraph.get("borde") or "")
+
+    @property
+    def shading(self) -> str:
+        """Return the shading highlight id, or "" when there is none or the paragraphs differ."""
+        return str(self._paragraph.get("sombreado") or "")
+
 
 class StylePresenter:
     def __init__(
@@ -85,6 +123,8 @@ class StylePresenter:
         """``on_modified`` marks the document as changed (the window wires it to ``MainPresenter``)."""
         self.editor, self.view, self.state = editor, view, state
         self._on_modified = on_modified
+        self._format = FormatState({})
+        self._bullet, self._numbering = BULLETS[0], NUMBERINGS[0]
 
 
     def apply_format(self, key: str) -> None:
@@ -137,13 +177,116 @@ class StylePresenter:
         self.view.focus_editor()
         self.editor.set_size(points, self._after_format)
 
+    def align(self, value: str) -> None:
+        """Alignment for the selected paragraphs; pressing the active one toggles it off."""
+        self.view.focus_editor()
+        self.editor.align(value, self._after_paragraph)
+
+    def indent(self, step: int) -> None:
+        """Increase (1) or decrease (-1) the indent of the selected paragraphs by 1 em."""
+        self.view.focus_editor()
+        self.editor.indent(step, self._after_paragraph)
+
+    def toggle_first_line(self) -> None:
+        self.view.focus_editor()
+        self.editor.toggle_first_line(self._after_paragraph)
+
+    def set_line_spacing(self, value: str) -> None:
+        """Line spacing for the selected paragraphs ("" means the style's)."""
+        self.view.focus_editor()
+        self.editor.set_line_spacing(value, self._after_paragraph)
+
+    def set_list(self, value: str) -> None:
+        """Bullets or numbering for the selected paragraphs ("" removes it); the active one toggles off."""
+        if value in BULLETS:
+            self._bullet = value
+        elif value in NUMBERINGS:
+            self._numbering = value
+        self.view.focus_editor()
+        self.editor.set_list(value, self._after_paragraph)
+
+    def toggle_bullets(self) -> None:
+        """The bullets button: removes the bullets shown, or puts the last bullet chosen."""
+        current = self._format.list_kind
+        self.set_list(current if current in BULLETS else self._bullet)
+
+    def toggle_numbering(self) -> None:
+        """The numbering button: removes the numbering shown, or puts the last format chosen."""
+        current = self._format.list_kind
+        self.set_list(current if current in NUMBERINGS else self._numbering)
+
+    def set_border(self, value: str) -> None:
+        """Border for the selected paragraphs ("caja", "abajo"; "" removes it)."""
+        self.view.focus_editor()
+        self.editor.set_border(value, self._after_paragraph)
+
+    def set_shading(self, ident: str) -> None:
+        """Shading with a highlight color for the selected paragraphs ("" removes it)."""
+        self.view.focus_editor()
+        self.editor.set_shading(ident, self._after_paragraph)
+
+    def edit_link(self) -> None:
+        """Insert → Link… or Ctrl+K: the dialog with the selection or the link at the cursor, then put the link."""
+
+        def on_info(info: Any) -> None:
+            info = info or {}
+            text = str(info.get("texto") or "")
+            answer = self.view.ask_link(text, str(info.get("href") or ""), not info.get("varios"))
+            if answer is None:
+                self.view.focus_editor()
+                return
+            new_text, address = answer
+            self.view.focus_editor()
+            self.editor.set_link(new_text, address, self._after_link)
+
+        self.editor.link_info(on_info)
+
+    def remove_link(self) -> None:
+        """Insert → Remove Link: from the selection or the link at the cursor."""
+
+        def after(result: Any) -> None:
+            if result == "sin-enlace":
+                self.view.show_notice(t("aviso.sin_enlace"))
+            self._after_link(result)
+
+        self.view.focus_editor()
+        self.editor.remove_link(after)
+
+    def open_link(self) -> None:
+        """Ctrl+click on a link: open its address, only if it is one the app accepts."""
+
+        def on_info(info: Any) -> None:
+            address = str((info or {}).get("href") or "")
+            if valid_link(address):
+                self.view.open_link(address)
+            elif address:
+                self.view.show_notice(t("aviso.enlace_no_valido"))
+
+        self.editor.link_info(on_info)
+
+    def _after_link(self, result: Any) -> None:
+        if result == "componiendo":
+            self.view.show_notice(t("aviso.termina_ime"))
+        elif result == "no-valida":
+            self.view.show_notice(t("aviso.enlace_no_valido"))
+        self.request_format()
+
+    def _after_paragraph(self, result: Any) -> None:
+        if result == "componiendo":
+            self.view.show_notice(t("aviso.termina_ime"))
+        self.request_format()
+
     def _after_format(self, result: Any) -> None:
         if result == "sin-seleccion":
             self.view.show_notice(t("aviso.selecciona_para_formato"))
         self.request_format()
 
     def request_format(self) -> None:
-        self.editor.format_state(lambda state: self.view.show_format(FormatState(state or {})))
+        self.editor.format_state(self._show_format)
+
+    def _show_format(self, state: Any) -> None:
+        self._format = FormatState(state or {})
+        self.view.show_format(self._format)
 
 
     def convert_characters(self, character_type: str) -> None:
@@ -201,6 +344,8 @@ class StylePresenter:
         def after(result: Any) -> None:
             if result == "sin-cursor":
                 self.view.show_notice(t("aviso.salto_sin_cursor"))
+            elif result == "en-tabla":
+                self.view.show_notice(t("aviso.salto_en_tabla"))
 
         self.editor.insert_break(after)
 
