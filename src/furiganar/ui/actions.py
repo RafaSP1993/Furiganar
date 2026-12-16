@@ -3,15 +3,16 @@
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QActionGroup, QFontDatabase, QIntValidator, QKeySequence
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QFontDatabase, QIntValidator, QKeySequence, QPalette
 from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWidgets import QComboBox, QFontComboBox, QLabel, QMenu, QToolBar, QToolButton
 
 from .. import document
 from ..presenters.style import MAX_FONT_SIZE_PT, MIN_FONT_SIZE_PT
+from ..schemas import ALIGNMENTS, BORDERS, BULLETS, LINE_SPACINGS, NUMBERINGS, TABLE_ACTIONS
 from ..texts import LANGUAGES, language, t
-from .icons import color_icon, letter_icon
+from .icons import color_icon, letter_icon, paragraph_icon
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -51,6 +52,8 @@ SYMBOLS = [
 ]
 CIRCLED_NUMBERS = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
 ARROWS_AND_SHAPES = "→←↑↓○●◎△▲□■◇◆☆★♪"
+ALIGNMENT_KEYS = {"izquierda": "Ctrl+L", "centro": "Ctrl+E", "derecha": "Ctrl+R", "justificado": "Ctrl+J"}
+VERTICAL_ALIGNMENTS = {"izquierda", "derecha"}
 THEMES = [
     ("sistema", "tema.sistema"),
     ("claro", "tema.claro"),
@@ -194,6 +197,28 @@ def _insert_menu(window: "MainWindow") -> None:
     action.triggered.connect(lambda _=False: window.insert_page_break())
     menu.addAction(action)
     menu.addSeparator()
+    # Ctrl+K is caught by the editor (it asks for the dialog); the key is only shown in the text.
+    window.action_link = _action(window, "accion.enlace")
+    window.labels.tooltip(window.action_link, "pista.enlace")
+    window.action_link.triggered.connect(lambda _=False: window.edit_link())
+    menu.addAction(window.action_link)
+    action = _action(window, "accion.quitar_enlace")
+    window.labels.tooltip(action, "pista.quitar_enlace")
+    action.triggered.connect(lambda _=False: window.remove_link())
+    menu.addAction(action)
+    menu.addSeparator()
+    # Images: no shortcut (Word has none to insert a picture); a double click on an image opens its properties.
+    window.action_image = _action(window, "accion.imagen")
+    window.labels.tooltip(window.action_image, "pista.imagen")
+    window.action_image.triggered.connect(lambda _=False: window.insert_image())
+    menu.addAction(window.action_image)
+    action = _action(window, "accion.propiedades_imagen")
+    window.labels.tooltip(action, "pista.propiedades_imagen")
+    action.triggered.connect(lambda _=False: window.edit_image())
+    menu.addAction(action)
+    menu.addSeparator()
+    _table_menus(window, menu)
+    menu.addSeparator()
     for item in SYMBOLS:
         if item is None:
             menu.addSeparator()
@@ -211,6 +236,25 @@ def _insert_menu(window: "MainWindow") -> None:
             action = QAction(symbol, window)
             action.triggered.connect(lambda _=False, a=symbol: window.insert_symbol(a, ""))
             submenu.addAction(action)
+
+
+def _table_menus(window: "MainWindow", menu: QMenu) -> None:
+    """Insert → Table… and the Edit Table submenu, always active: outside a table its actions give a notice."""
+    # No shortcut to insert a table: Word has none either.
+    window.action_table = _action(window, "accion.tabla")
+    window.labels.tooltip(window.action_table, "pista.tabla")
+    window.action_table.triggered.connect(lambda _=False: window.insert_table())
+    menu.addAction(window.action_table)
+    window.table_menu = _menu(window, menu, "menu.editar_tabla")
+    window.labels.tooltip(window.table_menu.menuAction(), "pista.editar_tabla")
+    window.table_actions = []
+    for value in TABLE_ACTIONS:
+        if value == "borrar-fila":
+            window.table_menu.addSeparator()
+        action = _action(window, f"accion.tabla.{value}")
+        action.triggered.connect(lambda _=False, v=value: window.edit_table(v))
+        window.table_menu.addAction(action)
+        window.table_actions.append(action)
 
 
 def _format_menu(window: "MainWindow") -> None:
@@ -247,6 +291,9 @@ def _format_menu(window: "MainWindow") -> None:
     window.labels.tooltip(window.action_tcy, "pista.horizontal_digits")
     window.action_tcy.triggered.connect(lambda _=False: window.set_tcy())
     menu.addAction(window.action_tcy)
+    menu.addSeparator()
+    _paragraph_menus(window, menu)
+    menu.addSeparator()
     furigana_menu = _menu(window, menu, "menu.tamano_furigana")
     furigana_group = QActionGroup(window)
     furigana_group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
@@ -283,6 +330,231 @@ def _format_menu(window: "MainWindow") -> None:
         action = _action(window, key)
         action.triggered.connect(lambda _=False, f=function: f())
         menu.addAction(action)
+
+
+def alignment_key(window: "MainWindow", value: str) -> str:
+    """Return the text key of an alignment: in vertical text, left and right read as top and bottom."""
+    vertical = getattr(window, "action_vertical", None) is not None and window.is_vertical()
+    return f"accion.alinear.{value}" + (".vertical" if vertical and value in VERTICAL_ALIGNMENTS else "")
+
+
+def line_spacing_text(value: float) -> str:
+    """Return 1.8 as "1,8" in Spanish and "1.8" otherwise."""
+    text = f"{value:.1f}"
+    return text.replace(".", ",") if language() == "es" else text
+
+
+def _paragraph_menus(window: "MainWindow", menu: QMenu) -> None:
+    """Format → Alignment, Indentation, Line spacing, Bullets, Numbering, Border and Shading (reused by the toolbar)."""
+    alignment_menu = _menu(window, menu, "menu.alineacion")
+    alignment_menu.setToolTipsVisible(True)
+    window.alignment_actions = []
+    for value in ALIGNMENTS:
+        action = QAction(window)
+        action.setCheckable(True)
+        window.labels.add(lambda a=action, v=value: a.setText(t(alignment_key(window, v))))
+        window.labels.add(lambda a=action, v=value: a.setToolTip(
+            t("pista.formato", nombre=t(alignment_key(window, v)).split("\t")[0].replace("&", ""),
+              teclas=ALIGNMENT_KEYS[v])))
+        action.triggered.connect(lambda _=False, v=value: window.align(v))
+        alignment_menu.addAction(action)
+        window.alignment_actions.append((action, value))
+
+    indent_menu = _menu(window, menu, "menu.sangria")
+    indent_menu.setToolTipsVisible(True)
+    window.action_indent_more = _action(window, "accion.aumentar_sangria")
+    window.labels.tooltip(window.action_indent_more, "pista.aumentar_sangria")
+    window.action_indent_more.triggered.connect(lambda _=False: window.indent(1))
+    window.action_indent_less = _action(window, "accion.reducir_sangria")
+    window.labels.tooltip(window.action_indent_less, "pista.reducir_sangria")
+    window.action_indent_less.triggered.connect(lambda _=False: window.indent(-1))
+    window.action_first_line = _action(window, "accion.primera_linea")
+    window.action_first_line.setCheckable(True)
+    window.labels.tooltip(window.action_first_line, "pista.primera_linea")
+    window.action_first_line.triggered.connect(lambda _=False: window.toggle_first_line())
+    indent_menu.addAction(window.action_indent_more)
+    indent_menu.addAction(window.action_indent_less)
+    indent_menu.addSeparator()
+    indent_menu.addAction(window.action_first_line)
+
+    window.line_spacing_menu = _menu(window, menu, "menu.interlineado")
+    group = QActionGroup(window)
+    group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
+    window.line_spacing_actions = []
+    for suffix in ["", *LINE_SPACINGS]:
+        action = QAction(window)
+        action.setCheckable(True)
+        if suffix:
+            window.labels.add(lambda a=action, v=LINE_SPACINGS[suffix]: a.setText(line_spacing_text(v)))
+        else:
+            window.labels.text(action, "accion.interlineado_estilo")
+        action.triggered.connect(lambda _=False, v=suffix: window.set_line_spacing(v))
+        group.addAction(action)
+        window.line_spacing_menu.addAction(action)
+        window.line_spacing_actions.append((action, suffix))
+    _list_menus(window, menu)
+    _border_menus(window, menu)
+
+
+def _checkable_menu(
+    window: "MainWindow", menu: QMenu, values: tuple[str, ...], key: str, on_choose, none_key: str
+) -> list[tuple[QAction, str]]:
+    """Fill ``menu`` with one checkable action per value and a last one that removes it; return the checkable ones."""
+    group = QActionGroup(window)
+    group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
+    out = []
+    for value in values:
+        action = _action(window, f"{key}.{value}")
+        action.setCheckable(True)
+        action.triggered.connect(lambda _=False, v=value: on_choose(v))
+        group.addAction(action)
+        menu.addAction(action)
+        out.append((action, value))
+    menu.addSeparator()
+    action = _action(window, none_key)
+    action.triggered.connect(lambda _=False: on_choose(""))
+    menu.addAction(action)
+    return out
+
+
+def _list_menus(window: "MainWindow", menu: QMenu) -> None:
+    """Format → Bullets and Numbering, and the toolbar actions that switch them on and off."""
+    window.bullets_menu = _menu(window, menu, "menu.vinetas")
+    window.numbering_menu = _menu(window, menu, "menu.lista_numerada")
+    window.list_actions = _checkable_menu(
+        window, window.bullets_menu, BULLETS, "accion.lista", window.set_list, "accion.lista.ninguna"
+    ) + _checkable_menu(
+        window, window.numbering_menu, NUMBERINGS, "accion.lista", window.set_list, "accion.lista.ninguna"
+    )
+    window.action_bullets = _action(window, "menu.vinetas")
+    window.action_bullets.setCheckable(True)
+    window.labels.tooltip(window.action_bullets, "pista.vinetas")
+    window.action_bullets.triggered.connect(lambda _=False: window.toggle_bullets())
+    window.action_numbering = _action(window, "menu.lista_numerada")
+    window.action_numbering.setCheckable(True)
+    window.labels.tooltip(window.action_numbering, "pista.lista_numerada")
+    window.action_numbering.triggered.connect(lambda _=False: window.toggle_numbering())
+
+
+def _border_menus(window: "MainWindow", menu: QMenu) -> None:
+    """Format → Border and Shading (the shading menu is filled with the document highlights)."""
+    window.border_menu = _menu(window, menu, "menu.borde")
+    window.border_actions = _checkable_menu(
+        window, window.border_menu, BORDERS, "accion.borde", window.set_border, "accion.borde.ninguno"
+    )
+    window.shading_menu = _menu(window, menu, "menu.sombreado")
+    window.shading_actions = []
+
+
+def fill_shading_menu(window: "MainWindow") -> None:
+    """Fill the shading menu with the document highlights, each with its color and name."""
+    window.shading_menu.clear()
+    if getattr(window, "shading_group", None) is not None:
+        window.shading_group.deleteLater()
+    group = window.shading_group = QActionGroup(window)
+    group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
+    window.shading_actions = []
+    for highlight in window.data["resaltados"]:
+        action = window.shading_menu.addAction(color_icon(highlight["color"]), highlight["nombre"].replace("&", "&&"))
+        action.setCheckable(True)
+        action.triggered.connect(lambda _=False, i=highlight["id"]: window.set_shading(i))
+        group.addAction(action)
+        window.shading_actions.append((action, highlight["id"]))
+    window.shading_menu.addSeparator()
+    action = window.shading_menu.addAction(t("accion.sombreado.ninguno"))
+    action.triggered.connect(lambda _=False: window.set_shading(""))
+
+
+def paint_paragraph_icons(window: "MainWindow") -> None:
+    """Paint the paragraph icons with the theme's text color, turned for vertical text."""
+    if not hasattr(window, "shading_button"):
+        return
+    color = window.palette().color(QPalette.ColorRole.WindowText)
+    vertical = window.is_vertical()
+    for action, value in window.alignment_actions:
+        action.setIcon(paragraph_icon(value, color, vertical))
+    for action, kind in ((window.action_indent_more, "sangria_mas"), (window.action_indent_less, "sangria_menos"),
+                         (window.action_first_line, "primera")):
+        action.setIcon(paragraph_icon(kind, color, vertical))
+    window.line_spacing_button.setIcon(paragraph_icon("interlineado", color, vertical))
+    window.action_bullets.setIcon(paragraph_icon("vinetas", color, vertical))
+    window.action_numbering.setIcon(paragraph_icon("numeracion", color, vertical))
+    window.border_button.setIcon(paragraph_icon("borde", color, vertical))
+    window.shading_button.setIcon(paragraph_icon("sombreado", color, vertical))
+    window.action_link.setIcon(paragraph_icon("enlace", color, vertical))
+    window.action_image.setIcon(paragraph_icon("imagen", color))
+    window.action_table.setIcon(paragraph_icon("tabla", color))
+
+
+def build_paragraph_toolbar(window: "MainWindow") -> None:
+    """Second toolbar row: the paragraph tools, with icons and tooltips."""
+    window.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
+    toolbar = QToolBar(window)
+    window.labels.title(toolbar, "barra.parrafo")
+    toolbar.setObjectName("paragraph_toolbar")
+    toolbar.setMovable(False)
+    toolbar.setFloatable(False)
+    window.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
+    window.paragraph_toolbar = toolbar
+
+    def button(action: QAction) -> None:
+        tool = QToolButton()
+        tool.setDefaultAction(action)
+        tool.setAutoRaise(True)
+        tool.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        toolbar.addWidget(tool)
+
+    for action, _value in window.alignment_actions:
+        button(action)
+    toolbar.addSeparator()
+    for action in (window.action_indent_less, window.action_indent_more, window.action_first_line):
+        button(action)
+    toolbar.addSeparator()
+
+    def menu_button(menu: QMenu, tooltip: str) -> QToolButton:
+        tool = QToolButton()
+        tool.setMenu(menu)
+        tool.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        tool.setAutoRaise(True)
+        tool.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        window.labels.tooltip(tool, tooltip)
+        toolbar.addWidget(tool)
+        return tool
+
+    def split_button(action: QAction, menu: QMenu) -> None:
+        tool = QToolButton()
+        tool.setDefaultAction(action)
+        tool.setMenu(menu)
+        tool.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        tool.setAutoRaise(True)
+        tool.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        toolbar.addWidget(tool)
+
+    window.line_spacing_button = menu_button(window.line_spacing_menu, "pista.interlineado")
+    toolbar.addSeparator()
+    split_button(window.action_bullets, window.bullets_menu)
+    split_button(window.action_numbering, window.numbering_menu)
+    toolbar.addSeparator()
+    window.border_button = menu_button(window.border_menu, "pista.borde")
+    window.shading_button = menu_button(window.shading_menu, "pista.sombreado")
+    # Insert group.
+    toolbar.addSeparator()
+    toolbar.addAction(window.action_link)
+    toolbar.addAction(window.action_image)
+    split_button(window.action_table, window.table_menu)
+
+    def vertical_changed() -> None:
+        window.labels.retranslate()
+        paint_paragraph_icons(window)
+
+    window.action_vertical.toggled.connect(lambda _checked: vertical_changed())
+    paint_paragraph_icons(window)
+
+
+def refresh_paragraph_icons(window: "MainWindow") -> None:
+    """Repaint the icons now and once Qt has applied the new palette (after a theme change)."""
+    paint_paragraph_icons(window)
+    QTimer.singleShot(0, lambda: paint_paragraph_icons(window))
 
 
 def _view_menu(window: "MainWindow") -> None:
@@ -503,7 +775,12 @@ def build_status_bar(window: "MainWindow") -> None:
     ]:
         button = QToolButton()
         button.setAutoRaise(True)
-        window.labels.tooltip(button, tooltip)
+        if action is window.action_page:
+            # A retranslation (language or vertical change) keeps the vertical-mode hint.
+            window.labels.add(lambda b=button, a=action: b.setToolTip(
+                t("pista.interruptor_pagina") if a.isEnabled() else t("pista.pagina_solo_horizontal")))
+        else:
+            window.labels.tooltip(button, tooltip)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         button.clicked.connect(lambda _=False, a=action: a.toggle())
 
@@ -545,6 +822,7 @@ def fill_highlight_menu(window: "MainWindow") -> None:
     window.current_highlight = current["id"]
     window.highlight_button.setIcon(color_icon(current["color"]))
     window.highlight_button.setToolTip(t("pista.resaltar", nombre=current["nombre"]))
+    fill_shading_menu(window)
 
 
 def fill_color_menu(window: "MainWindow") -> None:
@@ -588,7 +866,7 @@ def fill_recent(window: "MainWindow") -> None:
 
 
 def show_context_menu(window: "MainWindow", pos) -> None:
-    """Right-click: furigana options based on what is under the cursor."""
+    """Right-click: furigana options based on what is under the cursor and, in a table, the Edit Table actions."""
 
     def show(state) -> None:
         state = state or {}
@@ -603,6 +881,10 @@ def show_context_menu(window: "MainWindow", pos) -> None:
             action = menu.addAction(t(key))
             action.setEnabled(enabled)
             action.triggered.connect(lambda _=False, f=function: f())
+        if state.get("tabla"):
+            menu.addSeparator()
+            for action in window.table_actions:
+                menu.addAction(action)
         menu.addSeparator()
         web_action = QWebEnginePage.WebAction
         for key, action_id in (("contextual.cortar", web_action.Cut), ("contextual.copiar", web_action.Copy),

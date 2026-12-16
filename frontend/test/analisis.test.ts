@@ -38,3 +38,14 @@ describe("pintarAnalisis", () => {
     expect(an.analisisDisponible()).toBe(false);
   });
 });
+
+describe("rangoDOM (el rango que se colorea)", () => {
+  it("cubre la letra aunque sea la última de su nodo: un kanji solo con furigana y una partícula delante de un <ruby>", () => {
+    montar("<div><ruby>私<rt>わたし</rt></ruby>たちは<ruby>今日<rt>きょう</rt></ruby></div>");
+    // 私 (posiciones 1–2), たち (2–4), は (4–5), 今日 (5–7)
+    expect(an.rangoDOM(1, 2)?.toString()).toBe("私");
+    expect(an.rangoDOM(2, 4)?.toString()).toBe("たち");
+    expect(an.rangoDOM(4, 5)?.toString()).toBe("は");
+    expect(an.rangoDOM(5, 7)?.toString()).toBe("今日");
+  });
+});

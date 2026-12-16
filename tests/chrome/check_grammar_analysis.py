@@ -78,9 +78,10 @@ def main() -> int:
         return out
 
     def prepare_analysis(page, content=DOC, theme="claro"):
-        """Prepare a new document (comun.prepare) plus the analysis CSS injected by Python."""
+        """Prepare a new document (comun.prepare) plus the analysis CSS injected by Python, in background mode."""
         prepare(page, content, tema=theme)
         page.evaluate("(css) => aplicarCSSAnalisis(css)", grammar.analysis_css())
+        page.evaluate("() => modoAnalisis('fondo')")  # a previous check may have left the underline mode on
         page.wait_for_timeout(30)
 
     def analyze(page, endings=True):
@@ -237,14 +238,21 @@ def main() -> int:
                   "highlight" not in exported and "g-" not in exported)
 
         print("\n== Vertical ==")
+        # Two frames after each change: on a slower PC the screenshot could come before the vertical layout or the paint.
+        next_frames = "() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"
         prepare_analysis(page)
         page.evaluate("() => aplicarVista(true)")
+        page.evaluate(next_frames)
         v_clean = page.screenshot()
-        analyze(page)
+        _, _, v_painted = analyze(page)
+        page.evaluate(next_frames)
         v_background = page.screenshot(path=str(OUTPUT / "vertical_background.png"))
         page.evaluate("() => modoAnalisis('subrayado')")
+        page.evaluate(next_frames)
         v_sub = page.screenshot(path=str(OUTPUT / "vertical_subrayado.png"))
-        res.check("en vertical pinta el background", len(painted(page)) == 7 and v_background != v_clean)
+        n = len(painted(page))
+        res.check("en vertical pinta el background", v_painted and n == 7 and v_background != v_clean,
+                  f"pintarAnalisis={v_painted}, categorías={n}, captura distinta={v_background != v_clean}")
         res.check("en vertical, «subrayado» se ve como background (no desaparece)", v_sub == v_background)
 
         print("\n== Rendimiento (texto largo) ==")

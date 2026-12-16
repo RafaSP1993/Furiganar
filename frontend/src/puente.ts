@@ -9,7 +9,7 @@
 //
 // Este módulo es lógica pura (sin el editor): lo prueba Vitest.
 
-/** Las funciones que Python puede llamar: la misma lista que `schemas.EditorCommand` (las 61). */
+/** Las funciones que Python puede llamar: la misma lista que `schemas.EditorCommand` (las 76). */
 export const COMANDOS_PUENTE = [
   // furigana
   "activarAutoFurigana", "pedirSeleccionFurigana", "terminarPedidoFurigana", "textoPendiente",
@@ -26,6 +26,11 @@ export const COMANDOS_PUENTE = [
   "formatear", "quitarFormato", "resaltar", "colorear", "aplicarEstilo", "formatoSeleccion", "estadoYUsos",
   "usosDatos", "formatoParaEstilo", "cifrasEnHorizontal", "textosParaConvertir", "aplicarConversion",
   "insertarSimbolo", "insertarSalto",
+  // párrafo
+  "alinear", "sangrar", "primeraLinea", "interlinear", "listar", "bordear", "sombrear",
+  // enlaces, imágenes y tablas
+  "infoEnlace", "ponerEnlace", "quitarEnlace", "insertarImagen", "infoImagen", "ponerImagen",
+  "insertarTabla", "editarTabla",
   // datos del documento
   "aplicarCSSDatos", "configurarNumeracion", "olvidarDatos",
   // búsqueda
@@ -44,6 +49,7 @@ const LISTA_BLANCA: ReadonlySet<string> = new Set(COMANDOS_PUENTE);
 /** El tipo de aviso (como en el título de antes) → el slot de Python. */
 export const SLOTS_AVISO = {
   mod: "cambio", furi: "furigana", f2: "lectura", sel: "seleccion", pag: "paginas", marcas: "marcas",
+  enlace: "pedirEnlace", abrir: "abrirEnlace", imagen: "pegarImagen", propImagen: "pedirImagen",
 } as const;
 export type TipoAviso = keyof typeof SLOTS_AVISO;
 
@@ -58,6 +64,10 @@ export interface ObjetoPuente {
   seleccion(): void;
   paginas(): void;
   marcas(): void;
+  pedirEnlace(): void;
+  abrirEnlace(): void;
+  pegarImagen(): void;
+  pedirImagen(): void;
 }
 
 /**

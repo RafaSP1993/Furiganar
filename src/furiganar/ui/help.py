@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from .. import __version__
 from ..texts import t
-from .actions import FORMATS, format_name
+from .actions import ALIGNMENT_KEYS, FORMATS, alignment_key, format_name
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -37,11 +37,20 @@ def show_shortcuts(window: "MainWindow") -> None:
     format_menu = _strip_japanese_shortcut(t("menu.formato").replace("&", ""))
     rows += [(t(f"formato.{key}.teclas"), f"{format_menu}{arrow}{format_name(key)}")
              for key in FORMATS]
+    alignment_menu = _strip_japanese_shortcut(t("menu.alineacion").replace("&", ""))
+    rows += [(keys, f"{format_menu}{arrow}{alignment_menu}{arrow}"
+                    f"{_strip_japanese_shortcut(t(alignment_key(window, value)).split(chr(9))[0].replace('&', ''))}")
+             for value, keys in ALIGNMENT_KEYS.items()]
     rows += [
         (t("atajos.ctrl_espacio"), t("atajos.remove_format")),
         (t("atajos.ctrl_intro"), t("atajos.salto_de_pagina")),
+        (t("atajos.ctrl_k"), t("atajos.enlace")),
+        (t("atajos.ctrl_clic"), t("atajos.abrir_enlace")),
+        (t("atajos.tab"), t("atajos.celda_siguiente")),
+        (t("atajos.mayus_tab"), t("atajos.celda_anterior")),
         (t("atajos.ctrl_mayus_8"), t("atajos.marcas")),
         (t("atajos.doble_clic"), t("atajos.editar_lectura")),
+        (t("atajos.doble_clic"), t("atajos.propiedades_imagen")),
         ("Esc", t("atajos.esc")),
         (t("atajos.alt_mayus"), t("atajos.teclado_japones")),
     ]

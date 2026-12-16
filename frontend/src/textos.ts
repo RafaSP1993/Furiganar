@@ -13,6 +13,8 @@ export const TEXTOS_POR_DEFECTO = {
   sinSeleccionFormato: "Selecciona primero el texto al que quieres dar formato",
   /** Ctrl+Espacio sin selección. */
   sinSeleccionQuitarFormato: "Selecciona primero el texto al que quieres quitar el formato",
+  /** Ctrl+Intro en una celda. */
+  saltoEnTabla: "No se puede poner un salto de página dentro de una tabla",
   /** El rótulo de la raya del salto de página (no sale en el PDF). */
   saltoDePagina: "改ページ · Salto de página",
 };

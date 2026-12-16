@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QFont
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMainWindow, QMessageBox
 
 from .. import recovery, texts
@@ -17,9 +17,12 @@ from ..presenters import (
     DocumentState,
     FilePresenter,
     FormatState,
+    ImagePresenter,
     MainPresenter,
     StylePresenter,
+    TablePresenter,
 )
+from ..schemas import BULLETS, NUMBERINGS
 from ..services.autorecovery import AutoRecoveryService
 from ..services.recent_files import RecentFilesService
 from . import actions, message_boxes, panels, translations
@@ -28,13 +31,17 @@ from .adapters import EditorAdapter, QtSettings
 from .delegates import Delegates
 from .dialogs import (
     HighlightsDialog,
+    ImageDialog,
+    LinkDialog,
     NumberingDialog,
     ReadingDialog,
     StylesDialog,
+    TableDialog,
     TextColorsDialog,
 )
 from .editor_view import EditorView
 from .find_bar import FindBar
+from .images import QtImageCodec
 from .jobs import Jobs
 from .lock import QtLock
 
@@ -92,6 +99,8 @@ class MainWindow(QMainWindow, Delegates):
             panels_up_to_date=lambda: self._analysis.panels_up_to_date(),
         )
         self._style = StylePresenter(editor, self, self._state, self._main.mark_modified)
+        self._image = ImagePresenter(editor, self, QtImageCodec(), self._jobs, lambda: self._style.request_format())
+        self._table = TablePresenter(editor, self, lambda: self._style.request_format())
         self._file = FilePresenter(
             editor, self, self._state, RecentFilesService(settings), self._copies, schedule,
             apply_data=self._apply_data, on_document_change=self._on_document_change,
@@ -104,6 +113,7 @@ class MainWindow(QMainWindow, Delegates):
         panels.build_navigation_panel(self)
         actions.build_menus(self)
         actions.build_toolbar(self)
+        actions.build_paragraph_toolbar(self)
         actions.build_status_bar(self)
         actions.register_shortcuts(self, self.menuBar())
         QApplication.styleHints().colorSchemeChanged.connect(
@@ -271,6 +281,19 @@ class MainWindow(QMainWindow, Delegates):
             self.size_combo.blockSignals(True)
             self.size_combo.setCurrentText(text)
             self.size_combo.blockSignals(False)
+        for action, value in self.alignment_actions:
+            action.setChecked(state.alignment == value)
+        self.action_first_line.setChecked(state.first_line)
+        for action, suffix in self.line_spacing_actions:
+            action.setChecked(state.line_spacing == suffix)
+        for action, value in self.list_actions:
+            action.setChecked(state.list_kind == value)
+        self.action_bullets.setChecked(state.list_kind in BULLETS)
+        self.action_numbering.setChecked(state.list_kind in NUMBERINGS)
+        for action, value in self.border_actions:
+            action.setChecked(state.border == value)
+        for action, ident in self.shading_actions:
+            action.setChecked(state.shading == ident)
         row = self.style_combo.findData(state.style)
         if row != self.style_combo.currentIndex():
             self.style_combo.blockSignals(True)
@@ -288,6 +311,25 @@ class MainWindow(QMainWindow, Delegates):
     def ask_colors(self, rows: list[dict], uses: dict | None) -> list[dict] | None:
         dialog = TextColorsDialog(self, rows, uses)
         return dialog.result() if dialog.exec() else None
+
+    def ask_link(self, text: str, address: str, text_editable: bool) -> tuple[str, str] | None:
+        dialog = LinkDialog(self, text, address, text_editable)
+        return dialog.link() if dialog.exec() else None
+
+    def open_link(self, address: str) -> None:
+        QDesktopServices.openUrl(QUrl(address))
+
+    def ask_image_file(self) -> str | None:
+        title, filter_text = texts.t("dialogo.imagen.abrir"), texts.t("archivo.filtro_imagenes")
+        return QFileDialog.getOpenFileName(self, title, "", filter_text)[0] or None
+
+    def ask_image(self, width: str, alignment: str, alt: str) -> tuple[str, str, str] | None:
+        dialog = ImageDialog(self, width, alignment, alt, self.is_vertical())
+        return dialog.image() if dialog.exec() else None
+
+    def ask_table(self) -> tuple[int, int] | None:
+        dialog = TableDialog(self)
+        return dialog.table() if dialog.exec() else None
 
     def ask_numbering(self, numbering: dict) -> dict | None:
         dialog = NumberingDialog(self, numbering)

@@ -1,7 +1,9 @@
 // Ayudas para las pruebas de Chrome (tests/chrome/): lo que las pruebas viejas leían de las funciones internas
 // del editor, con las mismas coordenadas por «letras» (el texto sin las lecturas). No las usa Python.
 import { redo, undo } from "@tiptap/pm/history";
-import { Selection, TextSelection } from "@tiptap/pm/state";
+import { GapCursor } from "@tiptap/pm/gapcursor";
+import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
+import { CellSelection } from "@tiptap/pm/tables";
 import { avisarCambio, ctx, pedir } from "./contexto";
 import { letraDePos, posDeLetra, rangoDeLetras, totalLetras } from "./posiciones";
 import { finDeLinea } from "./analisis";
@@ -10,7 +12,7 @@ import * as pag from "./paginas";
 import { normalizarTexto } from "./busqueda";
 import { apuntarRango, htmlSeleccion } from "./furigana";
 import { textoPlanoDe } from "./pegado";
-import { htmlDe } from "./serializar";
+import { htmlDe, htmlSinImagenes } from "./serializar";
 
 const doc = () => ctx.view.state.doc;
 
@@ -78,10 +80,10 @@ export const pruebas = {
   formatearVarios,
   /** El estilo de párrafo de la selección (estiloSeleccion del editor viejo). */
   estiloSeleccion,
-  /** El estilo de cada párrafo ("" = Normal; "salto" para un salto de página). */
+  /** El estilo de cada párrafo ("" = Normal; "salto" para un salto de página e "imagen" para una imagen). */
   estilos: () => {
     const out: string[] = [];
-    doc().forEach((n) => out.push(n.type.name === "salto" ? "salto" : (n.attrs.estilo as string)));
+    doc().forEach((n) => out.push(n.type.name === "paragraph" ? (n.attrs.estilo as string) : n.type.name));
     return out;
   },
   /** El HTML de la selección (htmlSeleccion del editor viejo; sin selección, selecciona todo). */
@@ -119,7 +121,77 @@ export const pruebas = {
     return !!ctx.view.someProp("handleKeyDown", (f: (v: unknown, e: KeyboardEvent) => boolean) => f(ctx.view, e));
   },
   /** Los avisos a Python, como los mandaba el editor viejo (pedir y avisarCambio). */
-  pedir: (tipo: "f2" | "sel" | "pag" | "marcas") => pedir(tipo),
+  pedir: (tipo: "f2" | "sel" | "pag" | "marcas" | "enlace" | "abrir" | "imagen" | "propImagen") => pedir(tipo),
+  /** Qué selección hay: "texto", "imagen" (una imagen seleccionada), "hueco" (el gapcursor), "celdas" u "otra". */
+  tipoSeleccion(): string {
+    const s = ctx.view.state.selection;
+    if (s instanceof GapCursor) return "hueco";
+    if (s instanceof CellSelection) return "celdas";
+    if (s instanceof NodeSelection) return s.node.type.name === "imagen" ? "imagen" : "otra";
+    return s instanceof TextSelection && s.$head.parent.inlineContent ? "texto" : "otra";
+  },
+  /** Selecciona el bloque i de la raíz (una imagen) o pone el gapcursor delante de él. */
+  seleccionarBloque(i: number, hueco = false): boolean {
+    const d = doc();
+    if (i < 0 || i > d.childCount) return false;
+    let pos = 0;
+    for (let k = 0; k < i; k++) pos += d.child(k).nodeSize;
+    const sel = hueco ? new GapCursor(d.resolve(pos)) : NodeSelection.create(d, pos);
+    ctx.view.dispatch(ctx.view.state.tr.setSelection(sel));
+    ctx.view.focus();
+    return true;
+  },
+  /** El texto de cada tabla del documento: tablas → filas → celdas, con los párrafos de una celda unidos con «|». */
+  tablas(): string[][][] {
+    const out: string[][][] = [];
+    doc().forEach((t) => {
+      if (t.type.name !== "tabla") return;
+      const filas: string[][] = [];
+      t.forEach((f) => {
+        const celdas: string[] = [];
+        f.forEach((c) => {
+          const parrafos: string[] = [];
+          c.forEach((p) => parrafos.push(p.textContent));
+          celdas.push(parrafos.join("|"));
+        });
+        filas.push(celdas);
+      });
+      out.push(filas);
+    });
+    return out;
+  },
+  /**
+   * El cursor al principio (o al final) del texto de una celda: tabla t, fila f y celda c (desde 0). Sirve en el borde de
+   * dos celdas, donde ponerCursor(n) da el principio de la siguiente.
+   */
+  cursorEnCelda(t: number, f: number, c: number, alFinal = false): boolean {
+    let pos = 0, i = 0, hecho = false;
+    doc().forEach((n, desde) => {
+      if (hecho || n.type.name !== "tabla" || i++ !== t || f >= n.childCount || c >= n.child(f).childCount) return;
+      pos = desde + 1;
+      for (let k = 0; k < f; k++) pos += n.child(k).nodeSize;
+      pos += 1;
+      for (let k = 0; k < c; k++) pos += n.child(f).child(k).nodeSize;
+      pos += alFinal ? n.child(f).child(c).nodeSize - 2 : 2;
+      hecho = true;
+    });
+    if (!hecho) return false;
+    ctx.view.dispatch(ctx.view.state.tr.setSelection(TextSelection.create(doc(), pos)));
+    ctx.view.focus();
+    return true;
+  },
+  /** Qué celda tiene el cursor: [tabla, fila, celda], o null fuera de una tabla. */
+  celdaDelCursor(): [number, number, number] | null {
+    const $h = ctx.view.state.selection.$head;
+    let d = $h.depth;
+    while (d > 0 && $h.node(d).type.name !== "celda") d--;
+    if (!d) return null;
+    let t = 0;
+    for (let k = 0; k < $h.index(0); k++) if (doc().child(k).type.name === "tabla") t++;
+    return [t, $h.index(d - 2), $h.index(d - 1)];
+  },
+  /** El HTML del documento sin imágenes (lo que van a ver el recuento y las estadísticas). */
+  htmlSinImagenes: () => htmlSinImagenes(doc()),
   avisarCambio: () => avisarCambio(),
   /** Apunta las letras [a, b) como texto pendiente de furigana (apuntarRango del editor viejo) y avisa «furi». */
   apuntar(a: number, b: number, kana = ""): void {

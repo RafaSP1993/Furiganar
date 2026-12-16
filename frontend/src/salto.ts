@@ -3,15 +3,19 @@
 // antes) lo borra: lo hace ProseMirror (joinBackward / joinForward borran un bloque atómico vecino).
 import type { Node as NodoPM } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
-import { aplicar, componiendo, ctx } from "./contexto";
+import { aplicar, componiendo, ctx, enTabla } from "./contexto";
 import { esquema } from "./esquema";
 import { ampliarARubies, palabraEn } from "./ruby";
 
 const tieneLetras = (n: NodoPM) => n.textContent.length > 0;
 
-/** Inserta un salto de página en el cursor (con selección, la sustituye). Devuelve "ok" o "sin-cursor". */
+/**
+ * Inserta un salto de página en el cursor (con selección, la sustituye). En una celda no se pone: un salto no va en una
+ * tabla. Devuelve "ok", "sin-cursor" o "en-tabla".
+ */
 export function insertarSalto(): string {
   if (componiendo()) return "sin-cursor";
+  if (enTabla()) return "en-tabla";
   const estado = ctx.view.state;
   const tr = estado.tr;
   const s = estado.selection;

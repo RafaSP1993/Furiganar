@@ -3,14 +3,19 @@ import "./editor.css";
 import { EditorState, type Transaction } from "@tiptap/pm/state";
 import { EditorView } from "@tiptap/pm/view";
 import { history, redo, undo } from "@tiptap/pm/history";
+import { gapCursor } from "@tiptap/pm/gapcursor";
 import { closeHistory } from "@tiptap/pm/history";
 import { atributosEditor, avisarCambio, ctx, pedir } from "./contexto";
 import * as analisis from "./analisis";
 import * as formato from "./formato";
 import * as busqueda from "./busqueda";
+import * as enlace from "./enlace";
 import * as furigana from "./furigana";
 import * as herramientas from "./herramientas";
+import * as imagen from "./imagen";
 import * as paginas from "./paginas";
+import * as parrafo from "./parrafo";
+import * as tabla from "./tabla";
 import { pluginPegado } from "./pegado";
 import { insertarSalto } from "./salto";
 import { pluginsTeclas } from "./teclas";
@@ -21,7 +26,10 @@ import { docDeHtml, htmlDe } from "./serializar";
 import { ponerTextos } from "./textos";
 
 function nuevoEstado(html: string): EditorState {
-  return EditorState.create({ doc: docDeHtml(html || "<div></div>"), plugins: [history(), pluginPegado, furigana.pluginPalabra, ...pluginsTeclas, pluginRt] });
+  return EditorState.create({ doc: docDeHtml(html || "<div></div>"), plugins: [
+    history(), imagen.pluginImagenes, gapCursor(), pluginPegado, furigana.pluginPalabra, enlace.pluginEnlaces,
+    imagen.tecladoImagenes, ...tabla.pluginsTabla, ...pluginsTeclas, pluginRt, tabla.tablaEditable(),
+  ] });
 }
 
 const montaje = document.getElementById("editor") as HTMLElement;
@@ -115,6 +123,11 @@ const comandos: Comandos = {
   colorear: formato.colorear, aplicarEstilo: formato.aplicarEstilo, formatoSeleccion: formato.formatoSeleccion,
   estadoYUsos: formato.estadoYUsos, usosDatos: formato.usosDatos, formatoParaEstilo: formato.formatoParaEstilo,
   cifrasEnHorizontal: formato.cifrasEnHorizontal, olvidarDatos: formato.olvidarDatos, insertarSalto,
+  alinear: parrafo.alinear, sangrar: parrafo.sangrar, primeraLinea: parrafo.primeraLinea, interlinear: parrafo.interlinear,
+  listar: parrafo.listar, bordear: parrafo.bordear, sombrear: parrafo.sombrear,
+  infoEnlace: enlace.infoEnlace, ponerEnlace: enlace.ponerEnlace, quitarEnlace: enlace.quitarEnlace,
+  insertarImagen: imagen.insertarImagen, infoImagen: imagen.infoImagen, ponerImagen: imagen.ponerImagen,
+  insertarTabla: tabla.insertarTabla, editarTabla: tabla.editarTabla,
   activarAutoFurigana: furigana.activarAutoFurigana, pedirSeleccionFurigana: furigana.pedirSeleccionFurigana,
   terminarPedidoFurigana: furigana.terminarPedidoFurigana, textoPendiente: furigana.textoPendiente,
   aplicarPendiente: furigana.aplicarPendiente, infoRuby: furigana.infoRuby, reemplazarRuby: furigana.reemplazarRuby,

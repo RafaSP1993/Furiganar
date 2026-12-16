@@ -13,12 +13,17 @@ export function analisisDisponible(): boolean {
   return typeof CSS !== "undefined" && !!CSS.highlights && typeof Highlight === "function";
 }
 
-/** El texto visible (sin lecturas), dónde empieza cada línea (salvo la primera) y la versión del texto. */
+/**
+ * El texto visible (sin lecturas), dónde empieza cada línea (salvo la primera) y la versión del texto. Cada párrafo
+ * empieza línea, también los de las celdas de una tabla (si no, MeCab leería el texto de dos celdas seguidas como una
+ * sola frase), y un <br> también corta. Las letras son las mismas que las de posiciones.ts.
+ */
 export function datosAnalisis(): { texto: string; cortes: number[]; version: number } {
   const partes: string[] = [];
   const cortes: number[] = [];
   let cuenta = 0;
-  ctx.view.state.doc.forEach((bloque) => {
+  ctx.view.state.doc.descendants((bloque) => {
+    if (!bloque.isTextblock) return true;
     let nuevaLinea = true;
     bloque.forEach((n) => {
       if (n.type === esquema.nodes.br) nuevaLinea = true;
@@ -28,6 +33,7 @@ export function datosAnalisis(): { texto: string; cortes: number[]; version: num
       partes.push(n.text!);
       cuenta += n.text!.length;
     });
+    return false;
   });
   return { texto: partes.join(""), cortes, version: ctx.cambios };
 }
@@ -60,16 +66,24 @@ let temporizador = 0;
 
 /**
  * El rango del DOM de [desde, hasta), que está dentro de un solo nodo de texto de ProseMirror (aPosiciones los parte
- * así): ese nodo es un solo nodo de texto en la pantalla, así que basta con dónde cae su primera letra.
+ * así): ese nodo es un solo nodo de texto en la pantalla, así que basta con dónde cae su primera letra. Se pide el punto
+ * del DOM pegado al contenido de detrás (domAtPos con lado 1) y, si cae entre etiquetas (delante de un <ruby> o de otra
+ * marca), se baja hasta el primer nodo de texto. Pedir el punto de detrás de la primera letra fallaba cuando esa letra
+ * es la última de su nodo de texto: un kanji solo con furigana (私, 食) o una partícula delante de un <ruby> (は).
  */
-function rangoDOM(desde: number, hasta: number): Range | null {
+export function rangoDOM(desde: number, hasta: number): Range | null {
   try {
-    const { node, offset } = ctx.view.domAtPos(desde + 1);
-    if (node.nodeType !== Node.TEXT_NODE) return null;
-    const ini = offset - 1, fin = ini + (hasta - desde);
-    if (ini < 0 || fin > (node as Text).length) return null;
+    let { node, offset } = ctx.view.domAtPos(desde, 1);
+    while (node.nodeType !== Node.TEXT_NODE) {
+      const hijo: Node | undefined = node.childNodes[offset];
+      if (!hijo) return null;
+      node = hijo;
+      offset = 0;
+    }
+    const fin = offset + (hasta - desde);
+    if (fin > (node as Text).length) return null;
     const r = document.createRange();
-    r.setStart(node, ini);
+    r.setStart(node, offset);
     r.setEnd(node, fin);
     return r;
   } catch {
@@ -163,7 +177,7 @@ export function seguirAnalisis(tr: Transaction): void {
   else temporizador = window.setTimeout(pintarTramos, 150);
 }
 
-// --- Marcas de formato (¶ al final de cada párrafo y el espacio de ancho completo), Ctrl+Mayús+8 ---
+// --- Marcas de formato (¶ al final de cada párrafo, también en las celdas, y el espacio de ancho completo), Ctrl+Mayús+8 ---
 
 let marcasVisibles = false;
 let marcasPedidas = 0;
@@ -211,6 +225,19 @@ function pintarMarcas(): number {
   }
 }
 
+/**
+ * Los párrafos de la pantalla que llevan ¶: los hijos de #editor y, en una tabla, cada párrafo de cada celda. El salto,
+ * la imagen y el gapcursor no son líneas de texto.
+ */
+function lineasDeTexto(): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  for (const hijo of Array.from(ctx.view.dom.children) as HTMLElement[]) {
+    if (hijo.nodeName === "TABLE") out.push(...Array.from(hijo.querySelectorAll<HTMLElement>(":scope > tbody > tr > td > div")));
+    else if (!["salto", "imagen", "ProseMirror-gapcursor"].some((c) => hijo.classList.contains(c))) out.push(hijo);
+  }
+  return out;
+}
+
 function pintarMarcasSinZoom(): number {
   const capa = document.getElementById("marcas") as HTMLElement;
   capa.replaceChildren();
@@ -235,8 +262,7 @@ function pintarMarcasSinZoom(): number {
   const origen = capa.getBoundingClientRect();
   const vertical = ctx.view.dom.classList.contains("vertical");
   const marcas = document.createDocumentFragment();
-  for (const linea of Array.from(ctx.view.dom.children) as HTMLElement[]) {
-    if (linea.classList.contains("salto")) continue;
+  for (const linea of lineasDeTexto()) {
     const fin = finDeLinea(linea);
     if (!fin) continue;
     const { rect } = fin;

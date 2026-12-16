@@ -2,6 +2,7 @@
 // y el panel de navegación (RF-37). Cada herramienta que cambia el documento es un paso de deshacer (aplicar).
 import type { Node as NodoPM } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
+import { CellSelection } from "@tiptap/pm/tables";
 import { pedirMarcas } from "./analisis";
 import { aplicar, componiendo, ctx, ponerClase } from "./contexto";
 import { esquema as esq } from "./esquema";
@@ -31,7 +32,14 @@ interface TramoTexto {
   to: number;
   texto: string;
 }
-let conversionPendiente: { ini: number; fin: number; version: number; tramos: TramoTexto[] } | null = null;
+let conversionPendiente: {
+  ini: number;
+  fin: number;
+  version: number;
+  tramos: TramoTexto[];
+  /** Con una selección de celdas: sus celdas de anclaje y de cabeza, para volver a elegirlas. */
+  celdas: { anchor: number; head: number } | null;
+} | null = null;
 
 /** Los trozos de texto de [from, to): letras seguidas del mismo nodo de texto, fuera de las palabras con furigana. */
 export function tramosDeTexto(from: number, to: number): TramoTexto[] {
@@ -46,21 +54,28 @@ export function tramosDeTexto(from: number, to: number): TramoTexto[] {
   return out;
 }
 
+/**
+ * Los trozos de texto de la selección para que Python los convierta. Con una selección de celdas, solo los de las celdas
+ * elegidas (sus `from` y `to` abarcan también las de en medio).
+ */
 export function textosParaConvertir(): { textos: string[]; rubies: number } | null {
   conversionPendiente = null;
   const s = ctx.view.state.selection;
   if (componiendo() || s.empty) return null;
-  const r = ampliarARubies(doc(), s.from, s.to);
-  const ini = letraDePos(doc(), r.from), fin = letraDePos(doc(), r.to);
+  const rangos = s.ranges.map((r) => ampliarARubies(doc(), r.$from.pos, r.$to.pos)).sort((a, b) => a.from - b.from);
+  const ini = letraDePos(doc(), rangos[0].from), fin = letraDePos(doc(), rangos[rangos.length - 1].to);
   if (fin <= ini) return null;
-  const tramos = tramosDeTexto(r.from, r.to);
+  const tramos = rangos.flatMap((r) => tramosDeTexto(r.from, r.to));
   const ids = new Set<string>();
-  doc().nodesBetween(r.from, r.to, (n) => {
-    const m = n.isText ? rubyDe(n) : null;
-    if (m) ids.add(m.attrs.id as string);
-    return true;
-  });
-  conversionPendiente = { ini, fin, version: ctx.cambios, tramos };
+  for (const r of rangos) {
+    doc().nodesBetween(r.from, r.to, (n) => {
+      const m = n.isText ? rubyDe(n) : null;
+      if (m) ids.add(m.attrs.id as string);
+      return true;
+    });
+  }
+  const celdas = s instanceof CellSelection ? { anchor: s.$anchorCell.pos, head: s.$headCell.pos } : null;
+  conversionPendiente = { ini, fin, version: ctx.cambios, tramos, celdas };
   return { textos: tramos.map((t) => t.texto), rubies: ids.size };
 }
 
@@ -86,8 +101,12 @@ export function aplicarConversion(nuevos: string[]): "ok" | "sin-cambio" | "camb
     algo = true;
   }
   if (!algo) return "sin-cambio";
-  const vuelta = rangoDeLetras(tr.doc, p.ini, p.fin + diferencia);
-  if (vuelta) tr.setSelection(TextSelection.create(tr.doc, vuelta.from, vuelta.to));
+  if (p.celdas) {
+    tr.setSelection(CellSelection.create(tr.doc, tr.mapping.map(p.celdas.anchor), tr.mapping.map(p.celdas.head)));
+  } else {
+    const vuelta = rangoDeLetras(tr.doc, p.ini, p.fin + diferencia);
+    if (vuelta) tr.setSelection(TextSelection.create(tr.doc, vuelta.from, vuelta.to));
+  }
   aplicar(tr.scrollIntoView());
   return "ok";
 }

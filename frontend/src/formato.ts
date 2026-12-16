@@ -3,9 +3,11 @@
 // furigana entra entera (RNF-05). Mismos nombres, argumentos y respuestas que en el editor viejo.
 import type { MarkType, Node as NodoPM } from "@tiptap/pm/model";
 import { aplicar, componiendo, ctx } from "./contexto";
-import { ID_DATOS, claseEstilo, esquema, familiaLimpia, TAMANO, ESPACIADO } from "./esquema";
-import { htmlDe } from "./serializar";
+import { ID_DATOS, SIN_FORMATO_DIRECTO, claseEstilo, esquema, familiaLimpia, TAMANO, ESPACIADO } from "./esquema";
+import { htmlSinImagenes } from "./serializar";
+import { imagenSeleccionada } from "./imagen";
 import { ampliarARubies } from "./ruby";
+import { estadoParrafo, parrafosDeSeleccion, quitarFormatoDeParrafos, type EstadoParrafo } from "./parrafo";
 
 type Booleano = "negrita" | "subrayado" | "bouten" | "tachado" | "tcy";
 type ConValor = "fuente" | "tamano" | "espaciado" | "color" | "resaltado";
@@ -34,17 +36,34 @@ function textosEn(doc: NodoPM, from: number, to: number): Array<{ n: NodoPM; pos
   return out;
 }
 
-const tieneTodo = (doc: NodoPM, from: number, to: number, tipo: MarkType) => {
-  const ts = textosEn(doc, from, to);
+type Rango = { from: number; to: number };
+
+/** Las letras de todos los rangos, en orden. */
+const textosDe = (doc: NodoPM, rangos: Rango[]) => rangos.flatMap((r) => textosEn(doc, r.from, r.to));
+
+const tieneTodo = (doc: NodoPM, rangos: Rango[], tipo: MarkType) => {
+  const ts = textosDe(doc, rangos);
   return ts.length > 0 && ts.every(({ n }) => tipo.isInSet(n.marks));
 };
 
-/** La selección ampliada a las palabras con furigana, o null si no hay selección (o el IME compone). */
-function seleccionDeTrabajo(): { from: number; to: number } | null {
+/**
+ * Los rangos de la selección ampliados a las palabras con furigana: uno por celda elegida en una selección de celdas
+ * (sus `from` y `to` abarcan también las celdas de en medio, que no están elegidas) y uno solo en las demás.
+ */
+function rangosDeSeleccion(): Rango[] {
+  const { doc, selection: s } = ctx.view.state;
+  return s.ranges
+    .map((r) => ampliarARubies(doc, r.$from.pos, r.$to.pos))
+    .filter((r) => r.to > r.from)
+    .sort((a, b) => a.from - b.from);
+}
+
+/** Los rangos de trabajo, o null si no hay selección (o el IME compone). */
+function seleccionDeTrabajo(): Rango[] | null {
   if (componiendo()) return null;
-  const s = ctx.view.state.selection;
-  if (s.empty) return null;
-  return ampliarARubies(ctx.view.state.doc, s.from, s.to);
+  if (ctx.view.state.selection.empty) return null;
+  const rangos = rangosDeSeleccion();
+  return rangos.length ? rangos : null;
 }
 
 /**
@@ -53,21 +72,25 @@ function seleccionDeTrabajo(): { from: number; to: number } | null {
  * quitan. Devuelve "ok", "sin-seleccion" o "sin-cambio". La selección se queda donde estaba.
  */
 export function formatearVarios(cambios: Array<[TipoFormato, unknown]>): string {
-  const r = seleccionDeTrabajo();
-  if (!r) return "sin-seleccion";
+  const rangos = seleccionDeTrabajo();
+  if (!rangos) return "sin-seleccion";
   const estado = ctx.view.state;
   const tr = estado.tr;
   for (const [tipo, valor] of cambios) {
     const marca = esquema.marks[tipo];
     if (!marca) continue;
     if (esBooleano(tipo)) {
-      const poner = valor === null || valor === undefined ? !tieneTodo(tr.doc, r.from, r.to, marca) : !!valor;
-      if (poner) tr.addMark(r.from, r.to, marca.create());
-      else tr.removeMark(r.from, r.to, marca);
+      const poner = valor === null || valor === undefined ? !tieneTodo(tr.doc, rangos, marca) : !!valor;
+      for (const r of rangos) {
+        if (poner) tr.addMark(r.from, r.to, marca.create());
+        else tr.removeMark(r.from, r.to, marca);
+      }
     } else {
       const v = valorLimpio(tipo, valor);
-      if (v) tr.addMark(r.from, r.to, marca.create({ [ATRIBUTO[tipo]]: v }));
-      else tr.removeMark(r.from, r.to, marca);
+      for (const r of rangos) {
+        if (v) tr.addMark(r.from, r.to, marca.create({ [ATRIBUTO[tipo]]: v }));
+        else tr.removeMark(r.from, r.to, marca);
+      }
     }
   }
   // addMark no cambia las posiciones: la selección (ampliada a las palabras enteras) sigue sobre las mismas letras.
@@ -78,12 +101,26 @@ export function formatear(tipo: TipoFormato, valor?: unknown): string {
   return formatearVarios([[tipo, valor === undefined ? null : valor]]);
 }
 
-/** Deja la selección sin nada de formato, en un paso de deshacer (el furigana se queda). */
+const MARCAS_DE_FORMATO: TipoFormato[] = [
+  "negrita", "subrayado", "bouten", "tachado", "fuente", "tamano", "espaciado", "color", "resaltado", "tcy",
+];
+
+/**
+ * Quita el formato de la selección y el formato directo de sus párrafos, en un paso de deshacer (el furigana se queda).
+ * Sin selección, quita el formato directo del párrafo del cursor. Devuelve "ok", "sin-seleccion" o "sin-cambio".
+ */
 export function quitarFormato(): string {
-  return formatearVarios([
-    ["negrita", false], ["subrayado", false], ["bouten", false], ["tachado", false],
-    ["fuente", ""], ["tamano", ""], ["espaciado", ""], ["color", ""], ["resaltado", ""], ["tcy", false],
-  ]);
+  if (componiendo()) return "sin-seleccion";
+  const s = ctx.view.state.selection;
+  const tr = ctx.view.state.tr;
+  if (!s.empty) {
+    for (const r of rangosDeSeleccion()) {
+      for (const tipo of MARCAS_DE_FORMATO) tr.removeMark(r.from, r.to, esquema.marks[tipo]);
+    }
+  }
+  for (const r of s.ranges) quitarFormatoDeParrafos(tr, r.$from.pos, r.$to.pos);
+  if (aplicar(tr)) return "ok";
+  return s.empty ? "sin-seleccion" : "sin-cambio";
 }
 
 const CIFRAS_TCY = /^[0-9０-９]{2,4}$/;
@@ -92,8 +129,8 @@ export function cifrasEnHorizontal(): string {
   const est = formatoSeleccion();
   if (componiendo() || !est || !est.seleccion) return "sin-seleccion";
   if (est.tcy) return formatear("tcy", false);
-  const s = ctx.view.state.selection;
-  if (!CIFRAS_TCY.test(ctx.view.state.doc.textBetween(s.from, s.to))) return "no-cifras";
+  const doc = ctx.view.state.doc;
+  if (!CIFRAS_TCY.test(rangosDeSeleccion().map((r) => doc.textBetween(r.from, r.to)).join(""))) return "no-cifras";
   return formatear("tcy", true);
 }
 
@@ -152,18 +189,6 @@ function boutenVisible(el: HTMLElement | null): boolean {
   return (s.webkitTextEmphasisStyle || s.textEmphasisStyle || "none") !== "none";
 }
 
-/** Los párrafos (sin los saltos) que toca la selección, con su posición. */
-function parrafosDeSeleccion(): Array<{ n: NodoPM; pos: number }> {
-  const { doc, selection: s } = ctx.view.state;
-  const out: Array<{ n: NodoPM; pos: number }> = [];
-  doc.nodesBetween(s.from, s.to, (n, pos) => {
-    if (n.type === esquema.nodes.paragraph) out.push({ n, pos });
-    return n.type === esquema.nodes.doc;
-  });
-  if (!out.length && s.$from.parent.type === esquema.nodes.paragraph) out.push({ n: s.$from.parent, pos: s.$from.before() });
-  return out;
-}
-
 /** El estilo de las líneas de la selección: "normal" por defecto, "" si no es el mismo en todas. */
 export function estiloSeleccion(): string {
   const ids = new Set(parrafosDeSeleccion().map(({ n }) => (n.attrs.estilo as string) || "normal"));
@@ -176,16 +201,22 @@ export interface EstadoFormato {
   estilo: string;
   negrita: boolean; subrayado: boolean; bouten: boolean; tachado: boolean; tcy: boolean;
   resaltado: string; color: string; fuente: string; tamano: number; espaciado: number | null;
+  parrafo: EstadoParrafo;
+  /** La imagen seleccionada (su alineación es la que marca la barra), o null. */
+  imagen: { ancho: string; alineacion: string } | null;
 }
 
 /** El estado de la selección para la barra de formato (como en Word: puesto si lo está en todas las letras). */
 export function formatoSeleccion(): EstadoFormato | null {
   const estado = ctx.view.state;
   const s = estado.selection;
-  const r = s.empty ? { from: s.from, to: s.to } : ampliarARubies(estado.doc, s.from, s.to);
-  const textos = s.empty ? [] : textosEn(estado.doc, r.from, r.to);
+  const rangos = s.empty ? [] : rangosDeSeleccion();
+  const textos = textosDe(estado.doc, rangos);
   const marcas = s.empty ? [estado.storedMarks || s.$from.marks()] : textos.map(({ n }) => n.marks);
-  const out = { seleccion: !s.empty, estilo: estiloSeleccion() } as EstadoFormato;
+  const out = { seleccion: !s.empty, estilo: estiloSeleccion(), parrafo: estadoParrafo() } as EstadoFormato;
+  const imagen = imagenSeleccionada(estado);
+  out.imagen = imagen ? { ancho: imagen.node.attrs.ancho, alineacion: imagen.node.attrs.alineacion } : null;
+  if (imagen) out.parrafo = { ...out.parrafo, alineacion: imagen.node.attrs.alineacion };
   for (const tipo of BOOLEANOS) out[tipo] = marcas.length > 0 && marcas.every((ms) => esquema.marks[tipo].isInSet(ms) !== undefined);
   const unico = (tipo: "resaltado" | "color") => {
     const vals = new Set(marcas.map((ms) => (esquema.marks[tipo].isInSet(ms)?.attrs.id as string) || ""));
@@ -196,7 +227,10 @@ export function formatoSeleccion(): EstadoFormato | null {
   const extremos = s.empty
     ? [elementoDeLetra(Math.max(s.from - 1, s.$from.start()))]
     : textos.length
-      ? [elementoDeLetra(Math.max(textos[0].pos, r.from)), elementoDeLetra(Math.min(textos[textos.length - 1].pos + textos[textos.length - 1].n.nodeSize, r.to) - 1)]
+      ? [
+          elementoDeLetra(Math.max(textos[0].pos, rangos[0].from)),
+          elementoDeLetra(Math.min(textos[textos.length - 1].pos + textos[textos.length - 1].n.nodeSize, rangos[rangos.length - 1].to) - 1),
+        ]
       : [];
   const fuentes = new Set(extremos.map(fuenteVisible));
   const tamanos = new Set(extremos.map(tamanoVisible));
@@ -209,25 +243,30 @@ export function formatoSeleccion(): EstadoFormato | null {
 
 // --- Estilos de párrafo ---
 
-/** Pone el estilo a las líneas de la selección (o a la del cursor). "normal" quita la clase. */
+/**
+ * Pone el estilo a las líneas de la selección (o a la del cursor) y les quita el formato directo de párrafo.
+ * "normal" quita la clase.
+ */
 export function aplicarEstilo(id: string): string {
   if (componiendo()) return "sin-seleccion";
   if (id !== "normal" && !ID_DATOS.test(id)) return "sin-cambio";
   const estilo = id === "normal" ? "" : id;
   const tr = ctx.view.state.tr;
   for (const { n, pos } of parrafosDeSeleccion()) {
-    if (n.attrs.estilo !== estilo) tr.setNodeMarkup(pos, undefined, { ...n.attrs, estilo });
+    const nuevos: Record<string, unknown> = { ...n.attrs, ...SIN_FORMATO_DIRECTO, estilo };
+    if (Object.keys(nuevos).some((k) => nuevos[k] !== n.attrs[k])) tr.setNodeMarkup(pos, undefined, nuevos);
   }
   return aplicar(tr) ? "ok" : "sin-cambio";
 }
 
 /**
- * Cuántas veces se usa cada id en el texto: los <mark data-r>, los <span data-c> y los párrafos con clase del HTML
- * que se guarda (se cuentan los elementos, como en el editor viejo).
+ * Cuántas veces se usa cada id en el texto: los <mark data-r> y los párrafos sombreados (data-s) cuentan para su
+ * resaltado, los <span data-c> para su color y los párrafos con clase para su estilo, en el HTML que se guarda (se
+ * cuentan los elementos, como en el editor viejo). Los párrafos de las celdas cuentan como los demás.
  */
 export function usosDatos(): { resaltados: Record<string, number>; colores: Record<string, number>; estilos: Record<string, number> } {
   const caja = document.createElement("div");
-  caja.innerHTML = htmlDe(ctx.view.state.doc);
+  caja.innerHTML = htmlSinImagenes(ctx.view.state.doc); // las imágenes no usan datos y pesarían megas
   const contar = (selector: string, leer: (el: HTMLElement) => string) => {
     const out: Record<string, number> = {};
     caja.querySelectorAll<HTMLElement>(selector).forEach((el) => {
@@ -236,14 +275,23 @@ export function usosDatos(): { resaltados: Record<string, number>; colores: Reco
     });
     return out;
   };
+  const resaltados = contar("mark[data-r]", (el) => el.dataset.r || "");
+  // Los párrafos: los de la raíz y los de las celdas de una tabla.
+  const parrafos = ":scope > div, :scope > table > tbody > tr > td > div";
+  for (const [id, n] of Object.entries(contar(parrafos.replace(/div/g, "div[data-s]"), (el) => el.dataset.s || ""))) {
+    resaltados[id] = (resaltados[id] || 0) + n;
+  }
   return {
-    resaltados: contar("mark[data-r]", (el) => el.dataset.r || ""),
+    resaltados,
     colores: contar("span[data-c]", (el) => el.dataset.c || ""),
-    estilos: contar(":scope > div", (el) => claseEstilo(el)),
+    estilos: contar(parrafos, (el) => claseEstilo(el)),
   };
 }
 
-/** Quita del texto los resaltados, colores y estilos con esos ids, en un paso de deshacer. Da cuántos quitó. */
+/**
+ * Quita del texto los resaltados (también el sombreado de los párrafos), colores y estilos con esos ids, en un paso de
+ * deshacer. Da cuántos quitó.
+ */
 export function olvidarDatos(resaltados: string[], colores: string[], estilos: string[]): number {
   const usos = usosDatos();
   let n = 0;
@@ -254,8 +302,11 @@ export function olvidarDatos(resaltados: string[], colores: string[], estilos: s
   const doc = ctx.view.state.doc;
   const tr = ctx.view.state.tr;
   doc.descendants((nodo, pos) => {
-    if (nodo.type === esquema.nodes.paragraph && estilos.includes(nodo.attrs.estilo)) {
-      tr.setNodeMarkup(pos, undefined, { ...nodo.attrs, estilo: "" });
+    if (nodo.type === esquema.nodes.paragraph) {
+      const cambios: Record<string, unknown> = {};
+      if (estilos.includes(nodo.attrs.estilo)) cambios.estilo = "";
+      if (resaltados.includes(nodo.attrs.sombreado)) cambios.sombreado = "";
+      if (Object.keys(cambios).length) tr.setNodeMarkup(pos, undefined, { ...nodo.attrs, ...cambios });
     }
     if (nodo.isText) {
       for (const m of nodo.marks) {
@@ -287,7 +338,8 @@ export function formatoParaEstilo(): { estilo: string; cambios?: Record<string, 
   const els = textos.map(({ pos }) => elementoDeLetra(Math.max(pos, r.from)));
   const extremos = [els[0], els[els.length - 1]];
   const unico = <T,>(vs: T[]) => (new Set(vs).size === 1 ? vs[0] : null);
-  const bloque = ctx.view.nodeDOM(s.$from.before(1)) as HTMLElement | null;
+  // El párrafo de la selección (en una celda, el de la celda, no la tabla).
+  const bloque = (s.$from.parent.isTextblock ? ctx.view.nodeDOM(s.$from.before()) : null) as HTMLElement | null;
   const visto: Record<string, unknown> = {
     fuente: unico(extremos.map(fuenteVisible)),
     tamano: unico(extremos.map(tamanoVisible)),

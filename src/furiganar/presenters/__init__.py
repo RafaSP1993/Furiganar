@@ -2,9 +2,11 @@
 
 from .analysis import PANEL_LIMIT, AnalysisPresenter
 from .file import FilePresenter, document_filter, text_filter
+from .image import ImagePresenter
 from .main import WAIT_LIMIT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, MainPresenter
 from .state import DocumentState
 from .style import FormatState, StylePresenter
+from .table import TablePresenter
 
 __all__ = [
     "PANEL_LIMIT",
@@ -16,8 +18,10 @@ __all__ = [
     "DocumentState",
     "FilePresenter",
     "FormatState",
+    "ImagePresenter",
     "MainPresenter",
     "StylePresenter",
+    "TablePresenter",
     "document_filter",
     "text_filter",
 ]

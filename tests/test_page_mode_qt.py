@@ -2,6 +2,7 @@
 import json
 import pathlib
 import random
+import re
 import shutil
 import tempfile
 import time
@@ -254,6 +255,35 @@ def test_pages_match_pdf(window):
     assert ok
 
 
+def test_table_rows_match_pdf(window):
+    """A 50-row table that crosses sheets: each sheet starts with the same row as its page of the app's PDF."""
+    v = window
+    REPORT_PATH.append("\n## Tabla de 50 filas: pantalla frente al PDF (printToPdf)\n")
+    REPORT_PATH.append("| Párrafos delante | Hojas | Páginas | Fila que empieza cada hoja | Primera fila de cada página | Coincide |")
+    REPORT_PATH.append("|---|---|---|---|---|---|")
+    rows = "".join(f"<tr><td><div>R{r}</div></td><td><div>{r}-1</div></td>"
+                   f"<td><div>{'二行<br>目' if r % 13 == 5 else r}</div></td></tr>" for r in range(50))
+    paragraph = "<div>" + "日本語の文章をここに書きます。" * 6 + "</div>"
+    page_mode(v, True)
+    ok = True
+    for n in (0, 3, 7, 14):
+        set_html(v, paragraph * n + f"<table><tbody>{rows}</tbody></table><div>後</div>")
+        screen = js(v, """(() => { const c = resultadoPaginas; return c.paginas.map((k) => {
+            const u = c.unidades[c.lineas[k].bloque]; return u.tabla ? u.fila : null; }); })()""")
+        pdf = pdf_texts(v, f"tabla_{n}.pdf")
+        first = [int(m.group(1)) if (m := re.search(r"R(\d+)", t)) else None for t in pdf]
+        same = len(screen) == len(pdf) and all(f is None or f == p for f, p in zip(screen, first, strict=False))
+        REPORT_PATH.append(f"| {n} | {len(screen)} | {len(pdf)} | {screen} | {first} | {'sí' if same else 'NO'} |")
+        ok &= same
+        view = js(v, f"({pp.JS_VIEW})()")
+        ok &= check(f"tabla tras {n} párrafos: cada línea en la caja de su hoja", view["malas"] == 0 and view["huecos"],
+                    f"{view['hojas']} hojas, {view['malas']} fuera")
+    REPORT_PATH.append("")
+    ok &= check("una tabla que cruza hojas: cada hoja empieza con la misma fila que su página del PDF", ok)
+    page_mode(v, False)
+    assert ok
+
+
 def test_zoom(window):
     v = window
     set_html(v, pp.texts()["largo (informativo)"])
@@ -428,10 +458,10 @@ def test_numbering(window, monkeypatch):
     ok &= check("cambiar la numeración marca el documento como cambiado", v.dirty)
     ok &= check("cambiar la numeración no toca el texto", js(v, "htmlDocumento()") == before)
     total = js(v, "resultadoPaginas.p0.length")
-    numbers = js(v, "[...document.querySelectorAll('#hojas .hoja')].map((h) => h.textContent)")
+    numbers = js(v, "[...document.querySelectorAll('#numeros .hoja')].map((h) => h.textContent)")
     ok &= check("las hojas llevan los números de los datos",
                 numbers == [document.number_text(expected, k, total) for k in range(total)], f"{numbers[:3]} …")
-    css_class = js(v, "document.querySelector('#hojas .numero').className")
+    css_class = js(v, "document.querySelector('#numeros .numero').className")
     ok &= check("en la posición elegida", css_class == "numero abajo derecha", css_class)
 
     path = TEMPORAL / "numerado.html"
@@ -441,11 +471,11 @@ def test_numbering(window, monkeypatch):
     v._set_content("", None)
     _pause(300)
     ok &= check("un documento nuevo no tiene numeración",
-                not v.data["numeracion"]["activa"] and js(v, "document.querySelectorAll('#hojas .numero').length") == 0)
+                not v.data["numeracion"]["activa"] and js(v, "document.querySelectorAll('#numeros .numero').length") == 0)
     v._set_content(html, path, data)
     _pause(300)
     _wait_pages(v)
-    numbers = js(v, "[...document.querySelectorAll('#hojas .hoja')].map((h) => h.textContent)")
+    numbers = js(v, "[...document.querySelectorAll('#numeros .hoja')].map((h) => h.textContent)")
     ok &= check("al abrirlo, las hojas vuelven a llevar sus números",
                 numbers == [document.number_text(expected, k, total) for k in range(total)], f"{numbers[:3]} …")
     Dialog.answer = None
@@ -455,7 +485,7 @@ def test_numbering(window, monkeypatch):
     _pause(200)
     ok &= check("desmarcar la casilla quita los números (y marca el documento como cambiado)",
                 not v.data["numeracion"]["activa"] and v.dirty
-                and js(v, "document.querySelectorAll('#hojas .numero').length") == 0)
+                and js(v, "document.querySelectorAll('#numeros .numero').length") == 0)
     v.dirty = False
     page_mode(v, False)
     assert ok

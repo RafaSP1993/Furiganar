@@ -1,6 +1,7 @@
 // Lo que comparten los módulos del editor: la vista de ProseMirror, el puente y el contador de cambios.
 import { closeHistory } from "@tiptap/pm/history";
-import type { Transaction } from "@tiptap/pm/state";
+import type { ResolvedPos } from "@tiptap/pm/model";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import type { Puente } from "./puente";
 
@@ -16,6 +17,17 @@ export const ctx = {
 /** true mientras el IME compone: las funciones que escriben no hacen nada (RF-02). */
 export function componiendo(): boolean {
   return ctx.view.composing;
+}
+
+/** Si la posición está dentro de una celda de tabla. */
+export function enCelda($pos: ResolvedPos): boolean {
+  for (let d = $pos.depth; d > 0; d--) if ($pos.node(d).type.spec.tableRole === "cell") return true;
+  return false;
+}
+
+/** Si el cursor o la selección (un extremo o una selección de celdas) están en una tabla. */
+export function enTabla(estado: EditorState = ctx.view.state): boolean {
+  return enCelda(estado.selection.$from) || enCelda(estado.selection.$to);
 }
 
 /** Avisa a Python de que el documento ha cambiado (aviso «mod»). */
@@ -36,8 +48,8 @@ export function ponerClase(nombre: string, activa: boolean): void {
 }
 
 let pedidos = 0;
-/** Avisos a Python fuera del flujo de cambios («f2», «sel», «pag», «marcas»). */
-export function pedir(tipo: "f2" | "sel" | "pag" | "marcas"): void {
+/** Avisos a Python fuera del flujo de cambios («f2», «sel», «pag», «marcas», «enlace», «abrir», «imagen» y «propImagen»). */
+export function pedir(tipo: "f2" | "sel" | "pag" | "marcas" | "enlace" | "abrir" | "imagen" | "propImagen"): void {
   ctx.puente.avisar(tipo, ++pedidos);
 }
 

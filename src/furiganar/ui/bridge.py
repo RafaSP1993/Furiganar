@@ -37,6 +37,10 @@ class EditorBridge(QObject):
     selection_moved = Signal()
     pages_changed = Signal()
     marks_requested = Signal()
+    link_dialog_requested = Signal()
+    link_open_requested = Signal()
+    image_paste_requested = Signal()
+    image_dialog_requested = Signal()
     connected = Signal()
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -114,3 +118,19 @@ class EditorBridge(QObject):
     @Slot()
     def marcas(self) -> None:
         self.marks_requested.emit()
+
+    @Slot()
+    def pedirEnlace(self) -> None:
+        self.link_dialog_requested.emit()
+
+    @Slot()
+    def abrirEnlace(self) -> None:
+        self.link_open_requested.emit()
+
+    @Slot()
+    def pegarImagen(self) -> None:
+        self.image_paste_requested.emit()
+
+    @Slot()
+    def pedirImagen(self) -> None:
+        self.image_dialog_requested.emit()

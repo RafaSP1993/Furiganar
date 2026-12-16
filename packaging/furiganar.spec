@@ -31,6 +31,12 @@ for language in ("es", "ja"):
     if qm.exists():
         datas.append((str(qm), "PySide6/translations"))
 
+# Images: JPEG, GIF and WebP need Qt plugins (PNG is built in). The PySide6 hook usually takes them; this makes sure.
+for plugin in ("qjpeg", "qgif", "qwebp"):
+    dll = QT / "plugins" / "imageformats" / f"{plugin}.dll"
+    if dll.exists():
+        binaries.append((str(dll), "PySide6/plugins/imageformats"))
+
 excludes = [
     "PySide6.Qt3DAnimation", "PySide6.Qt3DCore", "PySide6.Qt3DExtras", "PySide6.Qt3DInput",
     "PySide6.Qt3DLogic", "PySide6.Qt3DRender", "PySide6.QtBluetooth", "PySide6.QtCharts",
