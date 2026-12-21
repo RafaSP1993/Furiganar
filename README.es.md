@@ -212,8 +212,8 @@ ruff check src tests ml
 mypy src/furiganar ml
 ```
 
-`pytest -m "not slow"` incluye los tests de Qt; `pytest` ejecuta también los bancos lentos. Los marcadores de pytest
-son `mecab`, `slow`, `data` y `qt`. Los tests del editor son suites de Vitest en `frontend/test/`.
+`pytest -m "not slow"` ejecuta los tests de la aplicación y de Qt; `pytest` ejecuta también la prueba lenta de rendimiento.
+Los marcadores de pytest son `mecab`, `slow`, `data` y `qt`. Los tests del editor son suites de Vitest en `frontend/test/`.
 
 ## Estructura del proyecto
 
@@ -221,7 +221,6 @@ son `mecab`, `slow`, `data` y `qt`. Los tests del editor son suites de Vitest en
 |---|---|
 | `src/furiganar/` | Aplicación Python: modelo del documento, lecturas, presentadores, servicios y vistas Qt |
 | `frontend/` | Editor TypeScript (ProseMirror) compilado a un solo HTML |
-| `ml/` | Entrenamiento y evaluación del modelo de lecturas; no se distribuye con la app |
 | `packaging/` | Spec de PyInstaller, script de Inno Setup y punto de entrada |
 | `tests/` | Suites de pytest, pruebas de Chrome y tests de Qt |
 | `docs/` | Notas públicas de diseño, incluido `docs/design.md` |

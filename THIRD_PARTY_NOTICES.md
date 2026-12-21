@@ -98,7 +98,7 @@ in this repository, not in `Furiganar-Setup.exe` and not in `src/furiganar/model
   Wikipedia documents with morphological annotations, by ku-nlp (Kyoto University), under CC BY-SA 4.0. Furiganar
   cites it and does not redistribute its text.
 
-The corpora were downloaded by the project author into `ml/datos/`, which is excluded from version control.
+The corpora were downloaded by the project author and are not part of this repository.
 
 ## 5. Model weights
 
