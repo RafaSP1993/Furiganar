@@ -15,6 +15,13 @@ if TYPE_CHECKING:
 BACKGROUNDS = {"claro": "#eeece7", "sepia": "#e8dfcc", "oscuro": "#1b1b1d"}
 
 
+def css_theme(window: "MainWindow") -> str:
+    """Return the theme in use: the chosen one, or the one of the system."""
+    if window.theme in BACKGROUNDS:
+        return window.theme
+    return "oscuro" if QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark else "claro"
+
+
 def apply_theme(window: "MainWindow") -> None:
     """Apply the theme to the editor (CSS) and the Qt window, and remember it."""
     scheme = Qt.ColorScheme
@@ -23,12 +30,9 @@ def apply_theme(window: "MainWindow") -> None:
         window.theme, scheme.Unknown
     )
     hints.setColorScheme(outline)
-    if window.theme in BACKGROUNDS:
-        css_theme = window.theme
-    else:
-        css_theme = "oscuro" if hints.colorScheme() == scheme.Dark else "claro"
-    window.view.page().setBackgroundColor(QColor(BACKGROUNDS[css_theme]))
-    window._editor.apply_theme(css_theme)
+    theme = css_theme(window)
+    window.view.page().setBackgroundColor(QColor(BACKGROUNDS[theme]))
+    window._editor.apply_theme(theme)
     window.settings.setValue("vista/tema", window.theme)
     actions.refresh_paragraph_icons(window)
 

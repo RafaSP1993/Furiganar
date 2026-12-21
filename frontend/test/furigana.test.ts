@@ -99,10 +99,17 @@ describe("Retroceso y Supr junto a la palabra (criterio 4)", () => {
 });
 
 describe("edición del furigana", () => {
+  it("infoRuby da la caja de la palabra que se edita, no la de otra", () => {
+    const rubies = [...ctx.view.dom.querySelectorAll("ruby")];
+    rubies.forEach((r, i) => { r.getBoundingClientRect = () => new DOMRect(100 * i, 7, 40, 20); });
+    seleccionPM(8);
+    expect(fg.infoRuby()).toEqual({ base: "元気", lectura: "げんき", caja: { x: 100, y: 7, ancho: 40, alto: 20 } });
+  });
+
   it("infoRuby y reemplazarRuby (F2) conservan el formato de fuera, y el cursor queda detrás", () => {
     montar("<div><b><ruby>今日<rt>きょう</rt></ruby></b>は</div>");
     seleccionPM(3);
-    expect(fg.infoRuby()).toEqual({ base: "今日", lectura: "きょう" });
+    expect(fg.infoRuby()).toMatchObject({ base: "今日", lectura: "きょう" });
     fg.reemplazarRuby("<ruby>今日<rt>こんにち</rt></ruby>");
     expect(html()).toBe("<div><b><ruby>今日<rt>こんにち</rt></ruby></b>は</div>");
     expect(sel().head).toBe(3);

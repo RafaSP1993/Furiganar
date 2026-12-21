@@ -117,19 +117,52 @@ def test_f2_without_word_with_furigana_warns():
     assert "junto a una palabra con furigana" in m.view.notices()[0]
 
 
-def test_f2_offers_known_readings_and_applies_chosen_one_to_word():
-    m = Setup(word_reading={"base": "辛", "lectura": "から"})
-    m.view.reading = "つら"
+BOX = {"x": 10, "y": 20, "ancho": 30, "alto": 40}
+WORD = {"base": "辛", "lectura": "から", "caja": BOX}
+
+
+def test_f2_shows_the_list_with_the_current_reading_first():
+    m = Setup(word_reading=WORD)
     m.main.edit_reading()
-    assert m.view.dialogs == [("lectura", ("Editar lectura", "辛", ["から", "つら"], True))]
+    assert m.view.dialogs == [("lista", (["から", "つら"], "から", BOX))]
+
+
+def test_the_list_has_six_readings_at_most():
+    m = Setup(word_reading=WORD)
+    readings = ["から", "あ", "い", "う", "え", "お", "か"]
+    m.main._candidate_readings = lambda base, current="": readings
+    m.main.edit_reading()
+    assert m.view.dialogs[0][1][0] == readings[:6]
+
+
+def test_choosing_a_reading_applies_it():
+    m = Setup(word_reading=WORD)
+    m.view.listed_reading = "つら"
+    m.main.edit_reading()
+    assert [name for name, _args in m.view.dialogs] == ["lista"]
     assert m.editor.arguments("set_reading") == [("辛", "つら")]
 
 
-def test_f2_cancelled_changes_nothing():
-    m = Setup(word_reading={"base": "辛", "lectura": "から"})
-    m.view.reading = None
+def test_choosing_the_current_reading_changes_nothing():
+    m = Setup(word_reading=WORD)
+    m.view.listed_reading = "から"
     m.main.edit_reading()
     assert "set_reading" not in m.editor.names()
+
+
+def test_cancelling_the_list_changes_nothing():
+    m = Setup(word_reading=WORD)
+    m.main.edit_reading()
+    assert [name for name, _args in m.view.dialogs] == ["lista"]
+    assert "set_reading" not in m.editor.names()
+
+
+def test_a_typed_reading_is_applied_without_opening_the_dialog():
+    m = Setup(word_reading=WORD)
+    m.view.listed_reading = "しん"
+    m.main.edit_reading()
+    assert [name for name, _args in m.view.dialogs] == ["lista"]
+    assert m.editor.arguments("set_reading") == [("辛", "しん")]
 
 
 def test_manual_furigana_without_selection_warns():
@@ -148,7 +181,7 @@ def test_manual_furigana_applies_reading_to_selection_without_trimming_text():
     m = Setup(selected_text={"texto": " 日本 ", "multilinea": False})
     m.view.reading = "にほん"
     m.main.manual_furigana()
-    assert m.view.dialogs[0] == ("lectura", ("Furigana manual", "日本", ["から", "つら"], False))
+    assert m.view.dialogs[0] == ("lectura", ("Furigana manual", "日本", ["から", "つら"]))
     assert m.editor.arguments("set_selection_reading") == [(" 日本 ", "にほん")]
 
 

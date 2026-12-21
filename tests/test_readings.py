@@ -161,6 +161,20 @@ def test_candidate_readings():
     assert candidate_readings("１日") == ["いちにち", "ついたち"]
 
 
+@pytest.mark.mecab
+def test_mecab_adds_readings_only_when_the_chunk_is_one_word():
+    assert candidate_readings("中田", "なかた")[:2] == ["なかた", "なかだ"]
+    assert candidate_readings("工夫", "くふう") == ["くふう", "こうふ"]
+    assert candidate_readings("今後", "こんご") == ["こんご"]
+    assert candidate_readings("東京", "とうきょう") == ["とうきょう"]
+
+
+@pytest.mark.mecab
+def test_mecab_adds_no_readings_for_a_single_kanji():
+    assert candidate_readings("思", "おも") == ["おも"]
+    assert readings.analyzer().dictionary_readings("食べる") == []
+
+
 N = "名詞"
 SUF = "接尾辞"
 

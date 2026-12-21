@@ -11,6 +11,7 @@ from . import model
 Neighbors = tuple[list["Token"], list[int], list[int]]
 
 _KANJI = re.compile(r"[㐀-䶿一-鿿々〆ヶ]")
+_HIRAGANA = re.compile(r"[ぁ-ゖ]+")
 _CHUNKS = re.compile(r"[㐀-䶿一-鿿々〆ヶ]+|[^㐀-䶿一-鿿々〆ヶ]+")
 
 PREFERRED_READINGS = {
@@ -57,6 +58,7 @@ _WITH_COUNTER = re.compile(
 )
 _TRAILING_DIGITS = re.compile(rf"[{_DIGITS}]*$")
 
+DICTIONARY_PATHS = 10
 KANJI_NUMBERS = {model.to_kanji(value): value for value in range(1, 10000)}
 _KANJI_NUMERALS = set("一二三四五六七八九十百千")
 _NUMBER_CHARS = set("0123456789０１２３４５６７８９〇一二三四五六七八九十百千万億兆")
@@ -152,14 +154,18 @@ class ReadingAnalyzer:
     def model_provider(self) -> model.ReadingModelProvider:
         return self._model_provider
 
+    def _loaded_tagger(self) -> Any:
+        """Return the MeCab tagger. The caller holds the lock."""
+        if self._tagger is None:
+            import fugashi
+
+            self._tagger = fugashi.Tagger()
+        return self._tagger
+
     def tokens(self, text: str) -> list[Token]:
         """Analyze ``text`` with MeCab (fugashi + unidic-lite), thread-safely."""
         with self._tagger_lock:
-            if self._tagger is None:
-                import fugashi
-
-                self._tagger = fugashi.Tagger()
-            words = list(self._tagger(text))
+            words = list(self._loaded_tagger()(text))
         out: list[Token] = []
         pos = 0
         for word in words:
@@ -254,11 +260,21 @@ class ReadingAnalyzer:
             pos += len(surface)
         return out
 
+    def dictionary_readings(self, word: str) -> list[str]:
+        """Return the MeCab readings of ``word`` as one single word. A lone kanji has none: its okurigana is unknown."""
+        if len(_KANJI.findall(word)) < 2:
+            return []
+        with self._tagger_lock:
+            paths = [list(path) for path in self._loaded_tagger().nbestToNodeList(word, DICTIONARY_PATHS)]
+            found = [_field(path[0], "kana") or "" for path in paths if len(path) == 1]
+        return [reading for reading in map(kata_to_hira, found) if _HIRAGANA.fullmatch(reading)]
+
     def candidate_readings(self, base: str, current: str = "") -> list[str]:
-        """Readings to offer in F2: current, known, and model lexicon."""
+        """Readings to offer in F2: current, known, model lexicon, and MeCab dictionary."""
         reading_model = self._model_provider.get()
         candidates = [current]
         candidates += ALTERNATIVE_READINGS.get(base, []) + (reading_model.readings(base) if reading_model else [])
+        candidates += self.dictionary_readings(base)
         seen: set[str] = set()
         out: list[str] = []
         for candidate in candidates:
@@ -427,7 +443,7 @@ def _preferred(word: str, following: str) -> str | None:
 
 
 def candidate_readings(base: str, current: str = "") -> list[str]:
-    """Readings to offer in F2: current, known, and model lexicon."""
+    """Readings to offer in F2: current, known, model lexicon, and MeCab dictionary."""
     return _default_analyzer.candidate_readings(base, current)
 
 

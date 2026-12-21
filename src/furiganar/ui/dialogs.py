@@ -38,7 +38,7 @@ NEW_TEXT_COLOR = ("#6a1b9a", "#ce93d8")
 class ReadingDialog(QDialog):
     """Reading for a word: type it or choose among the candidates."""
 
-    def __init__(self, parent, title: str, base: str, candidates: list[str], empty_removes: bool):
+    def __init__(self, parent, title: str, base: str, candidates: list[str]):
         super().__init__(parent)
         self.setWindowTitle(title)
         word_label = QLabel(base)
@@ -56,17 +56,12 @@ class ReadingDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
-        hints = []
-        if len(candidates) > 1:
-            hints.append(t("dialogo.lectura.pista_lista"))
-        if empty_removes:
-            hints.append(t("dialogo.lectura.pista_vacia"))
         layout = QVBoxLayout(self)
         layout.addWidget(word_label)
         layout.addWidget(QLabel(t("dialogo.lectura.lectura")))
         layout.addWidget(self.reading_combo)
-        if hints:
-            help_label = QLabel("\n".join(hints))
+        if len(candidates) > 1:
+            help_label = QLabel(t("dialogo.lectura.pista_lista"))
             help_label.setEnabled(False)
             layout.addWidget(help_label)
         layout.addWidget(buttons)
