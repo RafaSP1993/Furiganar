@@ -25,7 +25,7 @@ from ..presenters import (
 from ..schemas import BULLETS, NUMBERINGS
 from ..services.autorecovery import AutoRecoveryService
 from ..services.recent_files import RecentFilesService
-from . import actions, message_boxes, panels, translations
+from . import actions, message_boxes, panels, reading_menu, translations
 from .actions import FORMATS
 from .adapters import EditorAdapter, QtSettings
 from .delegates import Delegates
@@ -245,10 +245,11 @@ class MainWindow(QMainWindow, Delegates):
     def restart_panels(self) -> None:
         self._panels_timer.start()
 
-    def ask_reading(
-        self, title: str, word: str, candidates: list[str], empty_removes: bool
-    ) -> str | None:
-        dialog = ReadingDialog(self, title, word, candidates, empty_removes)
+    def choose_reading(self, readings: list[str], current: str, box: dict[str, float]) -> str | None:
+        return reading_menu.choose_reading(self, readings, current, box)
+
+    def ask_reading(self, title: str, word: str, candidates: list[str]) -> str | None:
+        dialog = ReadingDialog(self, title, word, candidates)
         return dialog.reading() if dialog.exec() else None
 
     def fill_highlight_menu(self) -> None:

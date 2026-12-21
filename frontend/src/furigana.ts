@@ -78,11 +78,21 @@ export function estadoMenu(): { ruby: boolean; seleccion: boolean; tabla: boolea
   return { ruby: !!rubyActual(), seleccion: !ctx.view.state.selection.empty, tabla: enTabla() };
 }
 
-/** Los datos de la palabra a editar (F2); se recuerda para aplicar el cambio después (Python enseña un diálogo). */
-export function infoRuby(): { base: string; lectura: string } | null {
+type Caja = { x: number; y: number; ancho: number; alto: number };
+
+/** Dónde está la palabra en la ventana del editor, en píxeles de CSS. */
+function cajaDe(t: Tramo): Caja {
+  const { node } = ctx.view.domAtPos(t.ini + 1, -1);
+  const el = node instanceof Element ? node : node.parentElement!;
+  const r = (el.closest("ruby") ?? el).getBoundingClientRect();
+  return { x: r.left, y: r.top, ancho: r.width, alto: r.height };
+}
+
+/** Los datos de la palabra a editar (F2); se recuerda para aplicar el cambio después (Python enseña una lista). */
+export function infoRuby(): { base: string; lectura: string; caja: Caja } | null {
   const t = rubyActual();
   rubyEnEdicion = t ? { tramo: t, base: textoDe(t) } : null;
-  return t ? { base: textoDe(t), lectura: lecturaDe(t) } : null;
+  return t ? { base: textoDe(t), lectura: lecturaDe(t), caja: cajaDe(t) } : null;
 }
 
 /** Sustituye la palabra en edición por el HTML, en un paso de deshacer; el cursor, detrás. */

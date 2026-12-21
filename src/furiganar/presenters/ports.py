@@ -32,7 +32,7 @@ class EditorFurigana(Protocol):
     def set_pending_furigana(self, ident: int, content: str) -> None: ...
 
     def word_reading(self, response: Response) -> None:
-        """Reply ``{base, lectura}`` for the furigana word next to the cursor (or under the click), or None."""
+        """Reply ``{base, lectura, caja}`` for the furigana word next to the cursor (or under the click), or None."""
         ...
 
     def set_reading(self, word: str, reading: str) -> None:
@@ -379,9 +379,11 @@ class MainView(BaseView, ModeView, Protocol):
         """Restart the 600 ms wait before rebuilding the panels."""
         ...
 
-    def ask_reading(
-        self, title: str, word: str, candidates: list[str], empty_removes: bool
-    ) -> str | None:
+    def choose_reading(self, readings: list[str], current: str, box: dict[str, float]) -> str | None:
+        """List readings next to the word. Return the chosen or typed one, or None when closed."""
+        ...
+
+    def ask_reading(self, title: str, word: str, candidates: list[str]) -> str | None:
         """Reading dialog. Return the reading, or None when cancelled."""
         ...
 

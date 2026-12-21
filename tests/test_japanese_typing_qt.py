@@ -75,10 +75,10 @@ def test_menus(window):
     ok &= check("Formato → Cifras en horizontal (縦中横), marcable",
                 v.action_tcy in format_menu.actions() and v.action_tcy.isCheckable())
     insert_menu = menu(v, "Insertar")
-    submenus = [a.menu() for a in insert_menu.actions() if a.menu()]
+    submenus = {a.text().replace("&", ""): a.menu() for a in insert_menu.actions() if a.menu()}
     ok &= check("Insertar: símbolos, números en círculo (20) y flechas",
-                any(t.startswith("「」") for t in menu_texts(insert_menu)) and len(submenus) == 2
-                and len(submenus[0].actions()) == 20, repr(menu_texts(insert_menu)))
+                any(t.startswith("「」") for t in menu_texts(insert_menu)) and "Flechas y figuras" in submenus
+                and len(submenus["Números en círculo"].actions()) == 20, repr(menu_texts(insert_menu)))
     ok &= check("Ver → Estadísticas", any("Estadísticas" in t for t in menu_texts(menu(v, "Ver"))))
     checkboxes = [c.text() for c in v.find_bar.findChildren(QCheckBox)]
     ok &= check("la barra de búsqueda tiene las dos casillas", len(checkboxes) == 2, repr(checkboxes))

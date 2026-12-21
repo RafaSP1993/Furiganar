@@ -74,6 +74,7 @@ class FakeView:
         self.categories = ["a", "b"]
         self.with_endings = True
         self.reading: str | None = None
+        self.listed_reading: str | None = None
         self.page: int | None = None
         self.styles: list[dict[str, Any]] | None = None
         self.highlights: list[dict[str, Any]] | None = None
@@ -164,10 +165,12 @@ class FakeView:
     def restart_panels(self) -> None:
         self._record("restart_panels")
 
-    def ask_reading(
-        self, title: str, word: str, candidates: list[str], empty_removes: bool
-    ) -> str | None:
-        self.dialogs.append(("lectura", (title, word, candidates, empty_removes)))
+    def choose_reading(self, readings: list[str], current: str, box: dict[str, float]) -> str | None:
+        self.dialogs.append(("lista", (readings, current, box)))
+        return self.listed_reading
+
+    def ask_reading(self, title: str, word: str, candidates: list[str]) -> str | None:
+        self.dialogs.append(("lectura", (title, word, candidates)))
         return self.reading
 
     def fill_highlight_menu(self) -> None:

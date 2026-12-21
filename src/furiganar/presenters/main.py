@@ -23,6 +23,7 @@ from .texts import count_text, page_text, saved_text, statistics_table, window_t
 logger = get_logger(__name__)
 
 WAIT_LIMIT = 3000
+MAX_LISTED_READINGS = 6
 ZOOM_MIN, ZOOM_MAX, ZOOM_STEP = 0.5, 3.0, 0.1
 
 
@@ -238,17 +239,16 @@ class MainPresenter:
         self.editor.request_pending_text(ident, on_pending)
 
     def edit_reading(self) -> None:
-        """Change the furigana reading next to the cursor (or under the right-click)."""
+        """List the readings of the word next to the cursor (or under the click). Apply the chosen or typed one."""
 
         def on_info(info: Any) -> None:
             if not info:
                 self.view.show_notice(t("aviso.cursor_junto_a_furigana"))
                 return
-            base = info["base"]
-            reading = self.view.ask_reading(
-                t("dialogo.lectura.titulo_editar"), base, self._candidate_readings(base, info["lectura"]), True
-            )
-            if reading is None:
+            base, current = info["base"], info["lectura"]
+            candidates = self._candidate_readings(base, current)[:MAX_LISTED_READINGS]
+            reading = self.view.choose_reading(candidates, current, info["caja"])
+            if reading is None or reading == current:
                 return
             self.editor.set_reading(base, reading)
 
@@ -266,7 +266,7 @@ class MainPresenter:
                 return
             text = info["texto"].strip()
             title = t("dialogo.lectura.titulo_manual")
-            reading = self.view.ask_reading(title, text, self._candidate_readings(text), False)
+            reading = self.view.ask_reading(title, text, self._candidate_readings(text))
             if not reading:
                 return
             self.editor.set_selection_reading(info["texto"], reading)
