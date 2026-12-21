@@ -11,22 +11,15 @@ pytest-of-*/
 .idea/
 .vscode/
 tests/datos/rendimiento.txt
-ml/datos/
-tests/datos/control_informe.md
-tests/datos/textos_control_prensa.md
-tests/datos/texto_auditoria_noticia.md
-tests/datos/pegado_web_*.html
+# Training and evaluation code, its tests and data: local only. Only the model weights are published.
+ml/
 respaldos/
 to_delete/
 /test*.html
 /test*.pdf
 /prueba_tema_oscuro*.pdf
 tests/datos/*.pdf
-tests/datos/banco/informe_*.md
-tests/datos/banco/resultados_*
-tests/datos/pegado_web_*_anotado.md
 frontend/node_modules/
 packaging/salida/
 Instrucciones/
 tests/datos/test_*.md
-tests/datos/banco/corpus_report*.md

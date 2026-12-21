@@ -208,8 +208,8 @@ ruff check src tests ml
 mypy src/furiganar ml
 ```
 
-`pytest -m "not slow"` includes the Qt tests; `pytest` also runs the slow benchmarks. The pytest markers are
-`mecab`, `slow`, `data` and `qt`. The editor tests are Vitest suites in `frontend/test/`.
+`pytest -m "not slow"` runs the application and Qt tests; `pytest` also runs the slow performance test. The pytest
+markers are `mecab`, `slow`, `data` and `qt`. The editor tests are Vitest suites in `frontend/test/`.
 
 ## Project layout
 
@@ -217,7 +217,6 @@ mypy src/furiganar ml
 |---|---|
 | `src/furiganar/` | Python application: document model, reading pipeline, presenters, services and Qt views |
 | `frontend/` | TypeScript editor (ProseMirror) built into one HTML file |
-| `ml/` | Reading-model training and evaluation; not shipped with the app |
 | `packaging/` | PyInstaller spec, Inno Setup script and entry point |
 | `tests/` | pytest suites, Chrome checks and Qt tests |
 | `docs/` | Public design notes, including `docs/design.md` |

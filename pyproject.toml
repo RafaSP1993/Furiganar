@@ -54,8 +54,8 @@ testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
     "mecab: necesita MeCab de verdad (fugashi + unidic-lite)",
-    "slow: takes a while (comparison benchmark, control set, performance); pytest -m \"not slow\"",
-    "data: needs corpora or texts that are not versioned (ml/datos/, press, news)",
+    "slow: takes a while (autofurigana performance; in ml/tests, the benchmarks and the control set); pytest -m \"not slow\"",
+    "data: needs corpora or texts that are not versioned (ml/datos/, ml/tests/datos/); only in ml/tests",
     "qt: abre la ventana o un QWebEngineView de verdad, oculto (pytest-qt; test_*_qt.py)",
 ]
 
@@ -96,7 +96,7 @@ ignore = [
 [tool.mypy]
 python_version = "3.11"
 files = ["src/furiganar", "ml"]
-exclude = ["^ml/datos/"]
+exclude = ["^ml/datos/", "^ml/tests/"]
 mypy_path = ["src", "."]
 warn_redundant_casts = true
 warn_unused_ignores = true
