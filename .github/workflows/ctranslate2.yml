@@ -1,0 +1,34 @@
+name: Build ctranslate2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/ctranslate2.yml
+      - packaging/build_ctranslate2.py
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: python -m pip install pybind11==2.13.6 setuptools wheel
+      - name: Build the wheel
+        run: python packaging/build_ctranslate2.py C:\ct2 out
+      - name: Import the wheel
+        run: |
+          python -m pip install (Get-Item out\ctranslate2-*.whl).FullName
+          python -c "import ctranslate2; print(ctranslate2.__version__, ctranslate2.get_supported_compute_types('cpu'))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ctranslate2-onednn
+          path: out
+          if-no-files-found: error
