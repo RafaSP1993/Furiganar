@@ -47,8 +47,11 @@ def concentration_mode(window: "MainWindow", active: bool) -> None:
         window.format_toolbar.hide()
         window.paragraph_toolbar.hide()
         window.statusBar().hide()
-        window._panel_estaba_abierto = window.analysis_panel.isVisible()
-        window.analysis_panel.hide()
+        window._open_panels = [
+            panel for panel in (window.analysis_panel, window.translation_panel) if not panel.isHidden()
+        ]
+        for panel in window._open_panels:
+            panel.hide()
         window.find_bar.hide()
         window.showFullScreen()
         window._editor.temporary_notice(t("aviso.salir_concentracion"))
@@ -57,8 +60,8 @@ def concentration_mode(window: "MainWindow", active: bool) -> None:
         window.format_toolbar.show()
         window.paragraph_toolbar.show()
         window.statusBar().show()
-        if getattr(window, "_panel_estaba_abierto", False):
-            window.analysis_panel.show()
+        for panel in getattr(window, "_open_panels", []):
+            panel.show()
         if window._estaba_maximizada:
             window.showMaximized()
         else:

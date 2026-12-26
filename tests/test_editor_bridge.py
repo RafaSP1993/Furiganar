@@ -125,6 +125,7 @@ CASOS = [
     ("clear_analysis", (), "borrarAnalisis", [], False),
     ("outline", (), "esquema", [], True),
     ("go_to_heading", (3, "Capítulo"), "irATitulo", [3, "Capítulo"], True),
+    ("texts_to_translate", (), "textosParaTraducir", [], True),
     ("show_furigana", (False,), "mostrarFurigana", [False], False),
     ("menu_state", (), "estadoMenu", [], True),
     ("apply_theme", ("oscuro",), "aplicarTema", ["oscuro"], False),

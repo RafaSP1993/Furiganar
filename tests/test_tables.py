@@ -153,7 +153,7 @@ def test_table_names_and_limits_are_the_same_as_the_editors():
 
 def test_the_bridge_has_the_two_table_functions():
     assert {"insertarTabla", "editarTabla"} <= set(EDITOR_COMMANDS)
-    assert len(EDITOR_COMMANDS) == 76
+    assert len(EDITOR_COMMANDS) == 77
 
 
 def test_the_page_break_notice_in_a_cell_is_an_editor_text_in_three_languages():

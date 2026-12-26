@@ -16,6 +16,7 @@ if TYPE_CHECKING:
         MainPresenter,
         StylePresenter,
         TablePresenter,
+        TranslationPresenter,
     )
     from ..services.autorecovery import AutoRecoveryService
     from .adapters import EditorAdapter
@@ -38,6 +39,7 @@ class Delegates:
     _style: "StylePresenter"
     _image: "ImagePresenter"
     _table: "TablePresenter"
+    _translation: "TranslationPresenter"
     _analysis: "AnalysisPresenter"
     _file: "FilePresenter"
     _copies: "AutoRecoveryService"
@@ -121,6 +123,7 @@ class Delegates:
         """Editor notices as bridge signals go to ``MainPresenter``."""
         bridge, main = self.view.bridge, self._main
         bridge.document_changed.connect(main.on_document_changed)
+        bridge.document_changed.connect(self._translation.on_document_changed)
         bridge.furigana_requested.connect(main.on_furigana_requested)
         bridge.reading_requested.connect(main.on_read_requested)
         bridge.selection_moved.connect(main.on_selection_moved)
@@ -312,6 +315,15 @@ class Delegates:
     def _update_panels(self) -> None:
         self._analysis.update_panels()
 
+    def translate_to(self, language: str) -> None:
+        self._translation.translate(language)
+
+    def cancel_translation(self) -> None:
+        self._translation.cancel()
+
+    def copy_translation(self) -> None:
+        self._translation.copy()
+
     def new(self) -> None:
         self._file.new()
 
@@ -377,6 +389,7 @@ class Delegates:
     def retranslate(self) -> None:
         """Reapply every window text in the current language (in the view)."""
         self.analysis_panel.retranslate()
+        self.translation_panel.retranslate()
         self.navigation_panel.retranslate()
         self.find_bar.retranslate()
         self.labels.retranslate()

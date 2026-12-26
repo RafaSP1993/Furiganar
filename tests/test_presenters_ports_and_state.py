@@ -134,6 +134,15 @@ def test_zoom_and_analysis_count_are_window_properties(name):
     assert name in _window_methods()
 
 
+def test_translation_panel_implements_its_port():
+    from furiganar.presenters.ports import TranslationView
+
+    methods = _methods([_class_def(UI / "translation_panel.py", "TranslationPanel")])
+    for name in (n for n in dir(TranslationView) if not n.startswith("_")):
+        esperados = list(inspect.signature(getattr(TranslationView, name)).parameters)[1:]
+        assert [a.arg for a in methods[name].args.args[1:]] == esperados, name
+
+
 def test_window_no_longer_opens_or_deletes_files_itself():
     used = {
         f"{n.value.id}.{n.attr}" for file in WINDOW_FILES for n in ast.walk(ast.parse(file.read_text("utf-8")))

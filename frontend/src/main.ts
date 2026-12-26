@@ -16,6 +16,7 @@ import * as imagen from "./imagen";
 import * as paginas from "./paginas";
 import * as parrafo from "./parrafo";
 import * as tabla from "./tabla";
+import { textosParaTraducir } from "./traduccion";
 import { pluginPegado } from "./pegado";
 import { insertarSalto } from "./salto";
 import { pluginsTeclas } from "./teclas";
@@ -141,6 +142,7 @@ const comandos: Comandos = {
   reemplazarTodo: busqueda.reemplazarTodo, aplicarVista: herramientas.aplicarVista,
   textosParaConvertir: herramientas.textosParaConvertir, aplicarConversion: herramientas.aplicarConversion,
   insertarSimbolo: herramientas.insertarSimbolo, esquema: herramientas.esquema, irATitulo: herramientas.irATitulo,
+  textosParaTraducir,
 } as Comandos;
 
 // Las funciones del puente van también en window: las pruebas las llaman directamente, como antes.

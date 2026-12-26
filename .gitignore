@@ -11,8 +11,18 @@ pytest-of-*/
 .idea/
 .vscode/
 tests/datos/rendimiento.txt
-# Training and evaluation code, its tests and data: local only. Only the model weights are published.
-ml/
+# Reading model: its code, tests and own test data are public. Corpora, third-party texts, reports that copy corpus
+# sentences and the translator stay local.
+ml/datos/
+ml/traductor/
+ml/tests/test_translator_*.py
+ml/tests/datos/textos_control_prensa.md
+ml/tests/datos/texto_auditoria_noticia.md
+ml/tests/datos/pegado_web_*
+ml/tests/datos/control_informe.md
+ml/tests/datos/banco/informe_*.md
+ml/tests/datos/banco/corpus_report*.md
+ml/tests/datos/banco/resultados_*
 respaldos/
 to_delete/
 /test*.html
@@ -21,5 +31,8 @@ to_delete/
 tests/datos/*.pdf
 frontend/node_modules/
 packaging/salida/
+# Translation models: packaging/translation_models.json has their SHA-256.
+src/furiganar/translation_models/en/
+src/furiganar/translation_models/es/
 Instrucciones/
 tests/datos/test_*.md

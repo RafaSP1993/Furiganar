@@ -478,6 +478,7 @@ EditorCommand = Literal[
     "buscar", "reemplazar", "reemplazarTodo",
     "analisisDisponible", "aplicarCSSAnalisis", "modoAnalisis", "mostrarCategorias", "datosAnalisis",
     "pintarAnalisis", "borrarAnalisis", "esquema", "irATitulo",
+    "textosParaTraducir",
 ]
 EDITOR_COMMANDS: tuple[str, ...] = get_args(EditorCommand)
 

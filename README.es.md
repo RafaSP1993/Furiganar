@@ -15,8 +15,8 @@ en un libro. Es WYSIWYG: las lecturas aparecen sobre los kanjis mientras escribe
   leen como querías.
 - **Furigana automático para texto existente.** *Furigana → Añadir furigana* analiza la selección (o el documento
   entero) con MeCab/UniDic y un pequeño modelo de lecturas entrenado para la app.
-- **Corrección manual.** Pulsa `F2` sobre una palabra para elegir una lectura del léxico del modelo o escribir la
-  tuya. También puedes quitar el furigana de una selección o de todo el documento.
+- **Corrección manual.** Pulsa `F2` sobre una palabra para elegir una lectura en una lista junto a ella, o escribir ahí
+  la tuya. También puedes quitar el furigana de una selección o de todo el documento.
 - **Formato pensado para japonés.** Estilos de párrafo, resaltados y colores de texto con nombre, negrita,
   subrayado, tachado y puntos de énfasis (傍点), además del tamaño del furigana.
 - **Texto vertical y modo página.** Escribe en 縦書き, pasa a hojas A4 en pantalla, numera las páginas y exporta el
@@ -24,6 +24,8 @@ en un libro. Es WYSIWYG: las lecturas aparecen sobre los kanjis mientras escribe
 - **Ayudas de tipografía japonesa.** Conversión del tipo de carácter, 禁則処理, 縦中横 para cifras en texto
   vertical, símbolos japoneses, buscar y reemplazar sin distinguir ancho ni kana.
 - **Análisis gramatical.** Un panel lateral colorea las categorías gramaticales sin tocar el documento.
+- **Traducción sin conexión.** *Traducir* pasa los párrafos seleccionados, o todo el documento, al español o al inglés en
+  un panel lateral, en tu equipo y sin internet. Sirve para entender un texto, pero comete errores.
 - **Tres idiomas de interfaz.** Español, inglés y japonés, con cambio desde el menú Ver sin reiniciar.
 - **Archivos HTML estándar.** Un documento guardado es HTML normal con `<ruby>`; se abre en cualquier navegador.
 
@@ -60,6 +62,7 @@ python -m furiganar.main
 ```
 
 El editor ya está compilado en `src/furiganar/ui/editor.html`, así que para ejecutar la app no hace falta Node.js.
+Para traducir hacen falta los modelos de traducción, que no están en el repositorio; todo lo demás funciona sin ellos.
 En el primer comando, usa la versión de Python 3.11 o posterior que tengas instalada (por ejemplo `py -3.12`).
 
 ## Compilar el editor y el instalador
@@ -78,10 +81,16 @@ ISCC.exe packaging\installer.iss
 
 - `ISCC.exe` es el compilador de Inno Setup; si no está en el `PATH`, ejecútalo desde
   `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe` o `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`.
+- PyInstaller se para si falta un archivo de los modelos de traducción o si su SHA-256 no es el de
+  `packaging/translation_models.json`. Los modelos van en `src/furiganar/translation_models/en/` y `es/`, no están en el
+  repositorio y no se publican por separado.
+- PyInstaller también se para si `ctranslate2` no es el compilado con `packaging/build_ctranslate2.py`. El paquete de PyPI
+  lleva componentes de Intel y de NVIDIA que no son de código abierto.
 - PyInstaller deja la carpeta de la aplicación en `dist\Furiganar\` (`dist\Furiganar\Furiganar.exe`).
 - Inno Setup deja el instalador en `packaging\salida\Furiganar-Setup.exe`.
 - Con PySide6 6.12, el 2026-12-03 la carpeta ocupaba unos 838 MB y el instalador unos 180 MB; casi todo es
-  Qt WebEngine y el diccionario UniDic.
+  Qt WebEngine y el diccionario UniDic. Los modelos y las librerías de traducción se añadieron después: se estima que el
+  instalador pasará a unos 320 MB.
 
 ## Atajos de teclado
 
@@ -145,6 +154,14 @@ La tabla sale de los menús de `src/furiganar/ui/actions.py` y de las teclas que
 El espaciado, el tipo de carácter, el 縦中横, el tamaño del furigana, la numeración, los resaltados y colores y los
 estilos de párrafo se eligen en el menú Formato y en la barra de formato; no tienen atajo por defecto.
 
+### Traducir
+
+| Acción | Atajo |
+|---|---|
+| Traducir al inglés | — |
+| Traducir al español | — |
+| Panel de traducción | — |
+
 ### Ver
 
 | Acción | Atajo |
@@ -191,6 +208,10 @@ El modelo de lecturas se entrenó con corpus de texto japonés que no se distrib
 del modelo** (`src/furiganar/model_readings.json`, unos 1,6 MB) con la aplicación; los corpus y el procedimiento de
 entrenamiento **no** se distribuyen.
 
+El traductor usa dos modelos OPUS-MT de la Universidad de Helsinki (Helsinki-NLP), con licencia Apache 2.0. Los dos se han
+convertido a int8, y el de español se ha ajustado además con frases de Tatoeba y traducciones generadas por una IA
+(DeepSeek). Solo se distribuyen dentro de la aplicación.
+
 Las licencias y atribuciones del software y los datos de terceros están en
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -212,7 +233,8 @@ ruff check src tests ml
 mypy src/furiganar ml
 ```
 
-`pytest -m "not slow"` ejecuta los tests de la aplicación y de Qt; `pytest` ejecuta también la prueba lenta de rendimiento.
+`pytest -m "not slow"` ejecuta los tests de la aplicación y de Qt; `pytest` ejecuta también las
+pruebas lentas: la de rendimiento y la de traducción con los modelos reales, que necesita sus archivos.
 Los marcadores de pytest son `mecab`, `slow`, `data` y `qt`. Los tests del editor son suites de Vitest en `frontend/test/`.
 
 ## Estructura del proyecto

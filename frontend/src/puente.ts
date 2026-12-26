@@ -9,7 +9,7 @@
 //
 // Este módulo es lógica pura (sin el editor): lo prueba Vitest.
 
-/** Las funciones que Python puede llamar: la misma lista que `schemas.EditorCommand` (las 76). */
+/** Las funciones que Python puede llamar: la misma lista que `schemas.EditorCommand` (las 77). */
 export const COMANDOS_PUENTE = [
   // furigana
   "activarAutoFurigana", "pedirSeleccionFurigana", "terminarPedidoFurigana", "textoPendiente",
@@ -38,6 +38,8 @@ export const COMANDOS_PUENTE = [
   // análisis y navegación
   "analisisDisponible", "aplicarCSSAnalisis", "modoAnalisis", "mostrarCategorias", "datosAnalisis",
   "pintarAnalisis", "borrarAnalisis", "esquema", "irATitulo",
+  // traducción
+  "textosParaTraducir",
 ] as const;
 
 export type NombreComando = (typeof COMANDOS_PUENTE)[number];

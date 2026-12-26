@@ -1,23 +1,35 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller: Furiganar in folder mode, under ``dist/Furiganar/``."""
 
+import sys
 from pathlib import Path
 
 import PySide6
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_delvewheel_libs_directory, collect_dynamic_libs
 
 ROOT = Path(SPECPATH).parent  # noqa: F821
 SOURCE = ROOT / "src"
 UI = SOURCE / "furiganar" / "ui"
+MODELS = SOURCE / "furiganar" / "translation_models"
+
+sys.path.insert(0, SPECPATH)  # noqa: F821
+from build_checks import check_build  # noqa: E402
+
+check_build(MODELS, ROOT / "packaging" / "translation_models.json")
 
 datas = [
     (str(UI / "editor.html"), "furiganar/ui"),
     (str(UI / "icon.ico"), "furiganar/ui"),
     (str(UI / "icon.png"), "furiganar/ui"),
     (str(SOURCE / "furiganar" / "model_readings.json"), "furiganar"),
+    (str(MODELS), "furiganar/translation_models"),
+    (str(ROOT / "LICENSE"), "."),
+    (str(ROOT / "THIRD_PARTY_NOTICES.md"), "."),
 ]
-binaries = []
-hiddenimports = ["qasync"]
+# ctranslate2 loads the libraries of its own folder; sentencepiece, the ones of sentencepiece.libs.
+binaries = collect_dynamic_libs("ctranslate2")
+hiddenimports = ["qasync", "ctranslate2", "sentencepiece"]
+datas, binaries = collect_delvewheel_libs_directory("sentencepiece", datas=datas, binaries=binaries)
 
 for package in ("unidic_lite", "fugashi"):
     package_data, package_binaries, package_hidden = collect_all(package)
@@ -46,6 +58,8 @@ excludes = [
     "PySide6.QtSensors", "PySide6.QtSerialBus", "PySide6.QtSerialPort", "PySide6.QtSpatialAudio",
     "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtTextToSpeech", "PySide6.QtUiTools",
     "PySide6.QtWebSockets", "PySide6.QtXml",
+    # Only to convert or train models: translating does not load them.
+    "ctranslate2.converters", "numpy", "torch", "transformers", "yaml",
 ]
 
 a = Analysis(

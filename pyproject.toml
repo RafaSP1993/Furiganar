@@ -16,6 +16,8 @@ dependencies = [
     "lxml>=5",               # parseo del HTML del editor y del documento (Fase 2)
     "jinja2>=3",             # plantilla del documento guardado (Fase 2)
     "qasync>=0.27",          # un solo bucle para Qt y asyncio (ADR-22, 6i.3)
+    "ctranslate2==4.9.2",    # traductor; para distribuir, la compilada con packaging/build_ctranslate2.py
+    "sentencepiece>=0.2.1",  # traductor: parte el texto en piezas
 ]
 
 [project.optional-dependencies]
@@ -120,6 +122,7 @@ module = [
     "furiganar.html_utils",
     "furiganar.log",
     "furiganar.texts",
+    "furiganar.translation",
     "furiganar.services.*",
     "furiganar.presenters.*",
 ]
@@ -142,6 +145,7 @@ ignore_errors = true
 [[tool.mypy.overrides]]
 module = [
     "fugashi", "fugashi.*", "unidic_lite", "lxml", "lxml.*", "qasync",
+    "ctranslate2", "sentencepiece",
     # Opcionales (grupo `ml`, solo para entrenar): puede que no estén instaladas.
     "sklearn", "sklearn.*", "scipy", "scipy.*", "numpy", "numpy.*",
 ]

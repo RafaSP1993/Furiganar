@@ -244,6 +244,12 @@ class EditorAnalysis(Protocol):
     def go_to_heading(self, line: int, text: str, response: Response) -> None: ...
 
 
+class EditorTranslation(Protocol):
+    def texts_to_translate(self, response: Response) -> None:
+        """Reply with the text of each selected paragraph, or of all of them without a selection. No readings."""
+        ...
+
+
 class EditorDocument(Protocol):
     """The whole document: open, save, export, and auto-recovery copies."""
 
@@ -274,7 +280,9 @@ class EditorStyle(EditorFormat, EditorParagraph, EditorLink, EditorData, Protoco
     """What ``StylePresenter`` needs."""
 
 
-class Editor(EditorMain, EditorStyle, EditorImage, EditorTable, EditorAnalysis, EditorDocument, Protocol):
+class Editor(
+    EditorMain, EditorStyle, EditorImage, EditorTable, EditorAnalysis, EditorTranslation, EditorDocument, Protocol
+):
     """The whole editor: implemented by one adapter (``ui.adapters.EditorAdapter``)."""
 
 
@@ -494,3 +502,27 @@ class AnalysisView(BaseView, Protocol):
     def disable_analysis(self, reason: str) -> None: ...
 
     def set_outline(self, headings: list[Any]) -> None: ...
+
+
+class TranslationView(Protocol):
+    """The translation panel. It only shows the translation: the document does not change."""
+
+    def start(self, language: str, total: int) -> None:
+        """Open the panel, empty, for a translation of ``total`` paragraphs."""
+        ...
+
+    def add_paragraph(self, text: str) -> None: ...
+
+    def finish(self) -> None:
+        """No more paragraphs will come: the translation is complete, cancelled or failed."""
+        ...
+
+    def mark_outdated(self) -> None:
+        """Say that the document has changed since the translation started."""
+        ...
+
+    def clear(self) -> None: ...
+
+    def copy_text(self, text: str) -> None:
+        """Put plain text on the clipboard."""
+        ...

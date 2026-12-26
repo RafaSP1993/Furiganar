@@ -250,6 +250,10 @@ class EditorAdapter:
         self._request("irATitulo", response, int(line), text)
 
 
+    def texts_to_translate(self, response: Response) -> None:
+        self._request("textosParaTraducir", response)
+
+
     def show_furigana(self, visible: bool) -> None:
         self._send("mostrarFurigana", bool(visible))
 

@@ -82,12 +82,13 @@ def format_name(key: str) -> str:
 
 
 def build_menus(window: "MainWindow") -> None:
-    """Build the whole menu bar in order: File, Edit, Furigana, Insert, Format, View, and Help."""
+    """Build the whole menu bar in order: File, Edit, Furigana, Insert, Format, Translate, View, and Help."""
     _file_menu(window)
     _edit_menu(window)
     _furigana_menu(window)
     _insert_menu(window)
     _format_menu(window)
+    _translate_menu(window)
     _view_menu(window)
     _help_menu(window)
 
@@ -555,6 +556,20 @@ def refresh_paragraph_icons(window: "MainWindow") -> None:
     """Repaint the icons now and once Qt has applied the new palette (after a theme change)."""
     paint_paragraph_icons(window)
     QTimer.singleShot(0, lambda: paint_paragraph_icons(window))
+
+
+def _translate_menu(window: "MainWindow") -> None:
+    menu = _menu(window, window.menuBar(), "menu.traducir")
+    menu.setToolTipsVisible(True)
+    window.translate_actions = []
+    for code in ("en", "es"):
+        action = _action(window, f"accion.traducir.{code}")
+        window.labels.tooltip(action, "pista.traducir")
+        action.triggered.connect(lambda _=False, c=code: window.translate_to(c))
+        menu.addAction(action)
+        window.translate_actions.append((action, code))
+    menu.addSeparator()
+    menu.addAction(window.action_translation)
 
 
 def _view_menu(window: "MainWindow") -> None:

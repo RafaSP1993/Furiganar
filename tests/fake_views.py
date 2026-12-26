@@ -276,6 +276,37 @@ class FakeView:
         self._record("restore_after_pdf")
 
 
+class FakeTranslationPanel:
+    """Implements `ports.TranslationView`: what the panel shows."""
+
+    def __init__(self) -> None:
+        self.language: str | None = None
+        self.total = 0
+        self.paragraphs: list[str] = []
+        self.translating = False
+        self.outdated = False
+        self.copied: str | None = None
+
+    def start(self, language: str, total: int) -> None:
+        self.language, self.total = language, total
+        self.paragraphs, self.translating, self.outdated = [], True, False
+
+    def add_paragraph(self, text: str) -> None:
+        self.paragraphs.append(text)
+
+    def finish(self) -> None:
+        self.translating = False
+
+    def mark_outdated(self) -> None:
+        self.outdated = True
+
+    def clear(self) -> None:
+        self.language, self.paragraphs, self.outdated = None, [], False
+
+    def copy_text(self, text: str) -> None:
+        self.copied = text
+
+
 class FakeCodec:
     """Implements `ports.ImageCodec`: files and clipboard are set by the test; encoding returns marked bytes."""
 
@@ -409,6 +440,12 @@ class Setup:
         from furiganar.presenters import TablePresenter
 
         self.table = TablePresenter(self.editor, self.view, self.style.request_format)
+        from furiganar.presenters import TranslationPresenter
+
+        self.panel = FakeTranslationPanel()
+        self.translation = TranslationPresenter(
+            self.editor, self.view, self.panel, self.jobs, lambda language, text: f"{language}:{text}"
+        )
 
     def with_file(self, folder: Any, busy: set[str] | None = None) -> Setup:
         """Add `FilePresenter` wired as in `MainWindow.__init__`, with copies in `folder`."""
@@ -423,7 +460,7 @@ class Setup:
         self.file = FilePresenter(
             self.editor, self.view, self.state, self.recent_files, self.copies, self.scheduler,
             apply_data=self.style.apply_data,
-            on_document_change=lambda: (self.analysis.clear(), self.main.discard_furigana()),
+            on_document_change=lambda: (self.analysis.clear(), self.main.discard_furigana(), self.translation.clear()),
             after_load=lambda: (self.main.count(), self.analysis.on_document_loaded()),
             update_title=self.main.update_title,
             mark_modified=self.main.mark_modified,

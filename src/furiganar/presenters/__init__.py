@@ -7,6 +7,7 @@ from .main import WAIT_LIMIT, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, MainPresenter
 from .state import DocumentState
 from .style import FormatState, StylePresenter
 from .table import TablePresenter
+from .translation import TranslationPresenter
 
 __all__ = [
     "PANEL_LIMIT",
@@ -22,6 +23,7 @@ __all__ = [
     "MainPresenter",
     "StylePresenter",
     "TablePresenter",
+    "TranslationPresenter",
     "document_filter",
     "text_filter",
 ]

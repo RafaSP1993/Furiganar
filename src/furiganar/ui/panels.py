@@ -1,4 +1,4 @@
-"""The window's two panels: Grammar analysis (right) and Navigation (left)."""
+"""The window's panels: Grammar analysis and Translation (right), and Navigation (left)."""
 
 from typing import TYPE_CHECKING
 
@@ -8,6 +8,7 @@ from .. import grammar
 from . import actions
 from .analysis_panel import AnalysisPanel
 from .navigation_panel import NavigationPanel
+from .translation_panel import TranslationPanel
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -40,6 +41,20 @@ def build_analysis_panel(window: "MainWindow") -> None:
     window.action_analysis = panel.toggleViewAction()
     actions.label_analysis_action(window, window.action_analysis)
     window.action_analysis.toggled.connect(window._analysis.on_analysis_panel_opened)
+
+
+def build_translation_panel(window: "MainWindow") -> None:
+    """Create the translation panel, closed initially, in a tab with the analysis one (Translate → Translation Pane)."""
+    window.translation_panel = TranslationPanel(window)
+    window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, window.translation_panel)
+    window.tabifyDockWidget(window.analysis_panel, window.translation_panel)
+    window.translation_panel.hide()
+    window.translation_panel.copy_requested.connect(window.copy_translation)
+    window.translation_panel.cancel_requested.connect(window.cancel_translation)
+    window.action_translation = window.translation_panel.toggleViewAction()
+    window.action_translation.triggered.connect(lambda opened: opened and window.translation_panel.raise_())
+    window.labels.text(window.action_translation, "accion.panel_traduccion")
+    window.labels.tooltip(window.action_translation, "pista.panel_traduccion")
 
 
 def build_navigation_panel(window: "MainWindow") -> None:

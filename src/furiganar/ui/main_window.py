@@ -21,10 +21,12 @@ from ..presenters import (
     MainPresenter,
     StylePresenter,
     TablePresenter,
+    TranslationPresenter,
 )
 from ..schemas import BULLETS, NUMBERINGS
 from ..services.autorecovery import AutoRecoveryService
 from ..services.recent_files import RecentFilesService
+from ..translation import TranslatorProvider
 from . import actions, message_boxes, panels, reading_menu, translations
 from .actions import FORMATS
 from .adapters import EditorAdapter, QtSettings
@@ -46,7 +48,6 @@ from .jobs import Jobs
 from .lock import QtLock
 
 AUTOSAVE_MS = 60_000
-
 PANELS_PAUSE_MS = 600
 
 
@@ -107,10 +108,13 @@ class MainWindow(QMainWindow, Delegates):
             after_load=self._after_load, update_title=self._update_title,
             mark_modified=self._mark_modified,
         )
-        self._connect_notices()
 
         panels.build_analysis_panel(self)
+        panels.build_translation_panel(self)
         panels.build_navigation_panel(self)
+        translate = TranslatorProvider().translate
+        self._translation = TranslationPresenter(editor, self, self.translation_panel, self._jobs, translate)
+        self._connect_notices()
         actions.build_menus(self)
         actions.build_toolbar(self)
         actions.build_paragraph_toolbar(self)
@@ -154,6 +158,7 @@ class MainWindow(QMainWindow, Delegates):
         self.settings.setValue("ventana/geometria", self._previous_geometry or self.saveGeometry())
         self._copy_timer.stop()
         self._file.on_close()
+        self._translation.cancel()
         self._jobs.wait_for_done()
         event.accept()
 
@@ -164,6 +169,7 @@ class MainWindow(QMainWindow, Delegates):
     def _on_document_change(self) -> None:
         self.clear_analysis()
         self._main.discard_furigana()
+        self._translation.clear()
 
     def _after_load(self) -> None:
         self._count()
