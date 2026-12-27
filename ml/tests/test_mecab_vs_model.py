@@ -1,9 +1,5 @@
 """Benchmark of MeCab alone against MeCab + model for Add furigana."""
-import bisect
-import gzip
 import math
-import os
-import random
 import re
 import time
 from collections import Counter, defaultdict
@@ -25,10 +21,8 @@ reading_at = common.reading_at
 
 DATA = common.DATA
 REPORT_PATH = benchmark.BANCO / "informe_comparacion.md"
-FEATURES_PATH = cand.DATA / "caracteristicas_mecab.tsv.gz"
 NOTICIA = DATA / "texto_auditoria_noticia.md"
 PARRAFOS_WEB = {1: 13, 2: 21, 3: 14, 4: 28}
-TOPE_AOZORA = 50
 MAX_LIST = 50
 CORPUS_TEST = {"kwdlc": "KWDLC test", "wikipedia": "Wikipedia test"}
 CUATRO = ("web1", "web2", "web3", "web4", "noticia", "control")
@@ -41,9 +35,6 @@ EXPECTED_REFERENCE = {
     "Wikipedia test": (4341, 97.0, 98.0, 41, None, 0.950),
     "todo": (21060, 95.8, 96.7, 184, None, 0.926),
 }
-COLUMNAS = ("corpus", "origen", "parte", "pliegue", "frase", "inicio", "fin", "trozo", "lectura", "lectura_mecab",
-            "palabra", "base", "pos1", "pos2", "ant_pos1", "ant_pos2", "sig_pos1", "sig_pos2", "ant_particula",
-            "numero_delante", "sigue_suru")
 _DIGITS = re.compile(r"[0-9０-９]+")
 
 
@@ -293,112 +284,6 @@ def measure_corpus(corpus: str, ambiguous):
     return cases, not_comparable, sentences
 
 
-def _feature_rows(lexicon):
-    """(rows, summary): (corpus, origin, part, fold, sentence, start, end, chunk, reading) of train and dev."""
-    partition = {(c, u): (p, pl) for c, u, _, p, pl in benchmark.load_partition()}
-    aozora_leaks = {f for c, _, f in benchmark.load_leaks() if c == "aozora"}
-    summary = Counter()
-    rows, reserves, seen = [], defaultdict(list), Counter()
-    rng = random.Random(benchmark.SEED)
-    for r in cand.read_examples():
-        c = r["corpus"]
-        part, fold = partition.get((c, r["origen"]), ("", ""))
-        if part not in ("train", "dev") or (c == "aozora" and r["frase"] in aozora_leaks):
-            continue
-        row = (c, r["origen"], part, fold, r["frase"], r["inicio"], r["fin"], r["trozo"], r["lectura"])
-        if c != "aozora":
-            rows.append(row)
-            continue
-        key = (part, r["trozo"], r["lectura"])
-        seen[key] += 1
-        if len(reserves[key]) < TOPE_AOZORA:
-            reserves[key].append(row)
-        else:
-            k = rng.randrange(seen[key])
-            if k < TOPE_AOZORA:
-                reserves[key][k] = row
-    summary["aozora: ejemplos de train y dev"] = sum(seen.values())
-    for key in sorted(reserves):
-        rows += reserves[key]
-    extra, from_knp = defaultdict(set), []
-    for corpus, path in knp.ZIPS.items():
-        if not path.exists():
-            continue
-        for _, doc, _, sentence, ts, _ in knp.read(corpus, path, splits=("train", "dev")):
-            part, fold = partition.get((corpus, doc), ("", ""))
-            if part not in ("train", "dev"):
-                continue
-            for i, j, t, r, num in ts:
-                if "/" in r:
-                    continue
-                reading = cand.normalize(r) or r
-                if num:
-                    matches = [x for x in lexicon.get(num + t, {}) if x.endswith(reading) and len(x) > len(reading)]
-                    k = i
-                    while k > 0 and sentence[k - 1] in knp._NUMERIC:
-                        k -= 1
-                    if len(matches) == 1 and k < i:
-                        t, reading, i = num + t, matches[0], k
-                extra[t].add(reading)
-                from_knp.append((corpus, doc, part, fold, sentence, i, j, t, reading))
-    rows += [x for x in from_knp if len(set(lexicon.get(x[7], {})) | extra[x[7]]) >= 2]
-    return rows, summary
-
-
-def _token_at(starts, ends, pos):
-    k = bisect.bisect_right(starts, pos) - 1
-    return k if k >= 0 and pos < ends[k] else None
-
-
-def write_features(lexicon, path: Path = FEATURES_PATH) -> dict:
-    """Write the MeCab features of train and dev (a compressed TSV) and return their summary."""
-    from furiganar import readings
-
-    t0 = time.time()
-    rows, summary = _feature_rows(lexicon)
-    print(f"   características: {len(rows)} filas que analizar ({time.time() - t0:.0f} s)", flush=True)
-    per_sentence = defaultdict(list)
-    for x in rows:
-        per_sentence[x[4]].append(x)
-    original, cache = readings.tokens, {}
-    readings.tokens = lambda t: cache[t] if t in cache else original(t)
-    per_corpus, mecab_equal, chunks = Counter(), Counter(), set()
-    try:
-        with gzip.open(path, "wt", encoding="utf-8", newline="\n") as out:
-            out.write("\t".join(COLUMNAS) + "\n")
-            for n, (sentence, group) in enumerate(per_sentence.items(), 1):
-                cache.clear()
-                tokens = cache[sentence] = original(sentence)
-                segs = readings.add_furigana(sentence, use_model=False)
-                starts = [tk.start for tk in tokens]
-                ends = [tk.start + len(tk.text) for tk in tokens]
-                for corpus, origin, part, fold, _, i, j, t, reading in group:
-                    k0, k1 = _token_at(starts, ends, i), _token_at(starts, ends, j - 1)
-                    token = tokens[k0] if k0 is not None else None
-                    prev = tokens[k0 - 1] if k0 else None
-                    nxt = tokens[k1 + 1] if k1 is not None and k1 + 1 < len(tokens) else None
-                    kp = _token_at(starts, ends, i - 1) if i > 0 else None
-                    number = i > 0 and (sentence[i - 1] in "0123456789０１２３４５６７８９"
-                                        or (kp is not None and kp != k0 and tokens[kp].pos2 == "数詞"))
-                    mecab = reading_at(sentence, i, j, lambda _: segs)
-                    values = (corpus, origin, part, fold, sentence.replace("\t", " "), i, j, t, reading, mecab,
-                              token.text if token else "", token.base if token else "", token.type if token else "",
-                              token.pos2 if token else "", prev.type if prev else "BOS", prev.pos2 if prev else "",
-                              nxt.type if nxt else "EOS", nxt.pos2 if nxt else "",
-                              int(bool(prev) and prev.type == "助詞"), int(number),
-                              int(bool(nxt) and nxt.base in ("する", "為る")))
-                    out.write("\t".join(map(str, values)) + "\n")
-                    per_corpus[(corpus, part)] += 1
-                    mecab_equal[(corpus, part)] += mecab == reading
-                    chunks.add(t)
-                if n % 50000 == 0:
-                    print(f"   {n} de {len(per_sentence)} frases ({time.time() - t0:.0f} s)", flush=True)
-    finally:
-        readings.tokens = original
-    return {"filas": dict(per_corpus), "mecab igual": dict(mecab_equal), "trozos": len(chunks),
-            "frases": len(per_sentence), "bytes": path.stat().st_size, "segundos": time.time() - t0, **summary}
-
-
 def _pct(a, n):
     return f"{a} ({a / n:.1%})" if n else "—"
 
@@ -478,7 +363,7 @@ def report_section(layers, failures) -> list[str]:
     return L + [""]
 
 
-def report(layers, not_comparable, problems, warnings, others, failures, extra, features=None) -> str:
+def report(layers, not_comparable, problems, warnings, others, failures, extra) -> str:
     L = ["# Banco de pruebas: MeCab solo frente a MeCab + modelo", "",
          f"Generado por `ml/tests/test_mecab_vs_model.py` el {date.today().isoformat()} ({extra['segundos']:.0f} s "
          "hasta el informe). No se versiona (lleva frases de los corpus y de la prensa). **MeCab solo** = "
@@ -560,21 +445,6 @@ def report(layers, not_comparable, problems, warnings, others, failures, extra, 
             f"- **{x.word}** esperada {'|'.join(x.expected)} · MeCab {x.a} · modelo {x.b} — {x.context()}"
             for x in v[:20]] + [""]
 
-    L += ["## Características de MeCab (para retrain el modelo)", ""]
-    if features is None:
-        L += ["No se escriben: hace falta `FURIGANAR_FEATURES_PATH=1` (o se escriben después de este informe y, si no "
-              "aparecen aquí, algo falló al writelas)."]
-    elif "error" in features:
-        L += [f"No se escribieron: {features['error']}"]
-    else:
-        L += [f"- Archivo: `ml/datos/{FEATURES_PATH.name}` ({features['bytes'] / 1e6:.1f} MB), {features['segundos']:.0f} s; "
-              f"columnas: {', '.join(COLUMNAS)}.",
-              f"- Rows: **{sum(features['filas'].values())}** de {features['frases']} frases; trozos distintos: "
-              f"{features['trozos']}. Aozora: tope de {TOPE_AOZORA} por (parte, trozo, lectura), semilla {benchmark.SEED} "
-              f"({features.get('aozora: ejemplos de train y dev', 0)} ejemplos de train y dev antes del tope).", "",
-              "| Corpus | Parte | Rows | Lectura de MeCab = referencia |", "|---|---|---|---|"]
-        for (c, p), n in sorted(features["filas"].items()):
-            L.append(f"| {c} | {p} | {n} | {_pct(features['mecab igual'][(c, p)], n)} |")
     return "\n".join(L) + "\n"
 
 
@@ -594,17 +464,17 @@ def test_comparison_report():
     layers, not_comparable, failures = {}, {}, ([], [])
     extra = {"umbral": m.threshold if m else "— (sin modelo)", "trozos": len(m.lexicon) if m else 0}
 
-    print("1/6 formato…", flush=True)
+    print("1/5 formato…", flush=True)
     pages, problems, warnings = check_pages()
     news = cand.read_texts(NOTICIA) if NOTICIA.exists() else {}
     problems += annotation_errors(NOTICIA.name, news) if news else [f"falta {NOTICIA.name}"]
     control_texts = common.texts()
     problems += annotation_errors("textos de control", control_texts)
 
-    print("2/6 capa 3…", flush=True)
+    print("2/5 capa 3…", flush=True)
     layers["capa 3"], not_comparable["capa 3"], extra["capa3 errores"] = measure_layer3(ambiguous)
 
-    print("3/6 capa 4 y control…", flush=True)
+    print("3/5 capa 4 y control…", flush=True)
     for n, (ps, _) in pages.items():
         layers[f"web{n}"] = measure_texts(f"web{n}", ps, ambiguous)
     layers["noticia"] = measure_texts("noticia", [p for v in news.values() for p in v], ambiguous)
@@ -612,33 +482,19 @@ def test_comparison_report():
     layers["control"] = [x for key, ps in control_texts.items()
                          for x in measure_texts(key, ps, ambiguous, defects, key, failures)]
 
-    print("4/6 test de KWDLC y Wikipedia…", flush=True)
+    print("4/5 test de KWDLC y Wikipedia…", flush=True)
     for corpus, name in CORPUS_TEST.items():
         if knp.ZIPS[corpus].exists():
             layers[name], not_comparable[name], extra[name + " frases"] = measure_corpus(corpus, ambiguous)
 
-    print("5/6 informe…", flush=True)
+    print("5/5 informe…", flush=True)
     extra["segundos"] = time.time() - t0
     others = {n: o for n, (_, o) in pages.items()}
     benchmark.BANCO.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(report(layers, not_comparable, problems, warnings, others, failures, extra), encoding="utf-8")
     print(f"   escrito {REPORT_PATH}", flush=True)
 
-    features = None
-    if os.environ.get("FURIGANAR_FEATURES_PATH") == "1":
-        print("6/6 características de MeCab (para retrain)…", flush=True)
-        if not cand.EXAMPLES_PATH.exists() or not benchmark.PARTICION.exists():
-            features = {"error": "faltan candidatas_ejemplos.tsv.gz o la partición congelada"}
-        else:
-            features = write_features(lexicon)
-        REPORT_PATH.write_text(report(layers, not_comparable, problems, warnings, others, failures, extra, features),
-                               encoding="utf-8")
-        print(f"   escrito {FEATURES_PATH} y rehecho {REPORT_PATH.name} ({time.time() - t0:.0f} s)", flush=True)
-    else:
-        print("6/6 características: no (FURIGANAR_FEATURES_PATH=1 para writelas)", flush=True)
-
     assert not problems, f"{len(problems)} problemas de formato o de texto (ver {REPORT_PATH.name}): {problems[:3]}"
-    assert features is None or "error" not in features, features.get("error")
 
 
 # --- Counters after kanji numbers -------------------------------------------------------------

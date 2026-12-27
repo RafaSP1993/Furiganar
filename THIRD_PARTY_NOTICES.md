@@ -93,40 +93,40 @@ special exception quoted above covers that use.
 
 ## 4. Data
 
-Furiganar's reading model was trained on the corpora below. **None of these corpora is redistributed**: they are not
-in this repository, not in `Furiganar-Setup.exe` and not in `src/furiganar/model_readings.json`.
+Furiganar's reading model was trained on the corpora below. **None of them is redistributed**: they are not in this
+repository, not in `Furiganar-Setup.exe` and not in `src/furiganar/model_readings.json`. [ml/README.md](ml/README.md)
+describes how they were filtered and used.
 
 | Data | Source | Licence | Use |
 |---|---|---|---|
-| Tanaka Corpus | EDRDG / Tatoeba | CC BY (Creative Commons Attribution) | Training and evaluation |
-| Aozora Bunko furigana corpus | NDL Lab | No copyright | Cited; not used by the shipped model |
-| KWDLC (Kyoto University Web Document Leads Corpus) | Kyoto University, ku-nlp | **No explicit licence** (published for natural-language-processing research) | Cited; not redistributed |
-| Wikipedia annotated corpus (`WikipediaAnnotatedCorpus`) | Kyoto University, ku-nlp | CC BY-SA 4.0 | Cited; not redistributed |
+| Tanaka Corpus | EDRDG / Tatoeba | CC BY 2.0 FR | Training |
+| Tatoeba transcriptions | Tatoeba | CC BY 2.0 FR | Training |
+| Aozora Bunko furigana corpus | NDL Lab | No known copyright restrictions | Training |
+| ITA corpus | M. Morise and others | Public domain (Unlicense) | Training |
+| ROHAN | Masanori Morise | CC0 1.0 | Training |
+| KWDLC (Kyoto University Web Document Leads Corpus) | Kyoto University, ku-nlp | No explicit licence | Measuring only |
+| Wikipedia annotated corpus (`WikipediaAnnotatedCorpus`) | Kyoto University, ku-nlp | CC BY-SA 4.0 | Measuring only |
 
-- **Tanaka Corpus.** https://www.edrdg.org/wiki/Tanaka_Corpus.html — a collection of short Japanese–English
-  example sentences. The project uses it for training and evaluation under its CC BY terms.
-- **Aozora Bunko furigana corpus.** https://github.com/ndl-lab/huriganacorpus-aozora — digitised Aozora Bunko
-  texts with ruby annotations, published by NDL Lab. The texts carry no copyright. The corpus is credited here, but
-  the shipped `v0.1.0` model was trained without it; its literary language did not help the modern-text evaluation.
-- **KWDLC.** https://github.com/ku-nlp/KWDLC — the first three sentences of about 5,000 Japanese web documents,
-  with readings annotated by Kyoto University. The corpus is published for NLP research and its upstream project
-  does not specify a licence. Furiganar cites it and does not redistribute its text.
-- **Wikipedia annotated corpus.** https://github.com/ku-nlp/WikipediaAnnotatedCorpus — about 4,000 Japanese
-  Wikipedia documents with morphological annotations, by ku-nlp (Kyoto University), under CC BY-SA 4.0. Furiganar
-  cites it and does not redistribute its text.
+- **Tanaka Corpus.** https://www.edrdg.org/wiki/Tanaka_Corpus.html — compiled by Professor Yasuhito Tanaka and maintained by the
+  Tatoeba Project. Its readings were extracted and filtered.
+- **Tatoeba transcriptions.** https://tatoeba.org/downloads — by the contributors of the Tatoeba Project. Only the
+  transcriptions reviewed by a person are used; their readings were extracted and filtered.
+- **Aozora Bunko furigana corpus.** https://github.com/ndl-lab/huriganacorpus-aozora — by NDL Lab, National Diet Library,
+  Japan. Credited as a courtesy.
+- **ITA corpus.** https://github.com/mmorise/ita-corpus — credited as a courtesy.
+- **ROHAN.** https://github.com/mmorise/rohan4600 — credited as a courtesy.
+- **KWDLC** (https://github.com/ku-nlp/KWDLC) and the **Wikipedia annotated corpus**
+  (https://github.com/ku-nlp/WikipediaAnnotatedCorpus) are used only to measure the model. They are not used to train it.
 
-The corpora were downloaded by the project author and are not part of this repository.
+An AI model, Mistral Large 3 (`mistral-large-2512`), helped to discard doubtful examples. It did not write any of them.
 
 ## 5. Model weights
 
-`src/furiganar/model_readings.json` (about 1.6 MB) contains the weights of the reading model and is distributed as
-part of the Furiganar application.
+`src/furiganar/model_readings.json` contains the weights of the reading model and is distributed as part of the
+Furiganar application, under the licence of the project (see [LICENSE](LICENSE)).
 
-- The **corpora** used to train it and the **training procedure** are not distributed. The repository does not
-  include a data-download or model-reconstruction script, and this notice does not provide one.
-- The weights are part of the application. This notice makes no separate licence claim for them beyond that; the
-  Furiganar source code is MIT-licensed (see [LICENSE](LICENSE)).
-- The file's own `nota` field records the training data and the model type for anyone reading the JSON.
+- The code that trains it is in [ml/](ml/README.md). The corpora are not distributed: each one is downloaded from its source.
+- The file's own `nota` field records the training data and the values it was trained with.
 
 ## 6. Translation model
 

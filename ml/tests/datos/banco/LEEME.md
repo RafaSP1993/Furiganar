@@ -1,6 +1,6 @@
 # Banco de pruebas de la 6i (tarea 6): partición congelada
 
-Congelado el 2026-11-22 con `python ml/banco.py` (semilla 0). **No se rehace**: `tests/test_rf11_banco.py` comprueba que, con los mismos datos, sale exactamente lo mismo. Plan de la 6i, §5.1; ADR-15.
+Congelado el 2026-11-22 con `python ml/benchmark.py` (semilla 0). **No se rehace**: `ml/tests/test_benchmark.py` comprueba que, con los mismos datos, sale exactamente lo mismo. Plan de la 6i, §5.1; ADR-15.
 
 ## Archivos
 
