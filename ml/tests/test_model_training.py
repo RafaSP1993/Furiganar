@@ -28,7 +28,7 @@ def tiny_data(tmp_path, monkeypatch):
     read_rows, load_counts = clean_dataset.read_rows, clean_dataset.load_counts
     monkeypatch.setattr(clean_dataset, "read_rows", lambda path=path: read_rows(path))
     monkeypatch.setattr(clean_dataset, "load_counts", lambda path=counts: load_counts(path))
-    monkeypatch.setattr(clean_dataset, "EXTRA", {"propias": tmp_path / "no.gz"})
+    monkeypatch.setattr(clean_dataset, "EXTRA", {})
     monkeypatch.setattr(choose_variant, "CHOICE", tmp_path / "choice.json")
     return tmp_path
 
@@ -52,7 +52,7 @@ def test_export_writes_a_model_without_the_measured_corpora(tiny_data, monkeypat
     assert trained.threshold == 0.6
     assert trained.decide("方", "ほう", ("D1=は",)) == "かた" and trained.decide("方", "ほう", ("D1=が",)) == "ほう"
     note = json.loads(output.read_text(encoding="utf-8"))["nota"]
-    assert "Tatoeba" in note and "KWDLC" not in note and "Wikipedia" not in note and "propias" not in note
+    assert "Tatoeba" in note and "KWDLC" not in note and "Wikipedia" not in note
 
 
 def test_choice_is_saved_and_read_back(tiny_data):

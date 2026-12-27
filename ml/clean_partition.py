@@ -13,7 +13,7 @@ PARTITION = benchmark.BANCO / "particion_limpia.tsv.gz"
 LEAKS = benchmark.BANCO / "fugas_limpio.tsv"
 EXCLUDED = "excluido"
 GROUPED = ("tanaka", "tatoeba", "tanaka_pd")
-ONLY_TRAIN = {"ita", "rohan", "wikinews", "propias"}
+ONLY_TRAIN = {"ita", "rohan", "wikinews"}
 
 Row = tuple[str, str, str, str]
 

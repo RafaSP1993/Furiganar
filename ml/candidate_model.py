@@ -14,8 +14,8 @@ PRUNE = 0.05
 C_SVM = 0.1
 MAX_BYTES = 2_000_000
 
-# Chunk, reading, MeCab's reading and context features.
-Labelled: TypeAlias = tuple[str, str, str, tuple[str, ...]]
+# Chunk, reading, MeCab's reading, context features and weight.
+Labelled: TypeAlias = tuple[str, str, str, tuple[str, ...], float]
 
 __all__ = ["OUTPUT", "candidates_for", "context", "cutoff_that_fits", "fit", "pair_features", "prune", "write"]
 
@@ -28,9 +28,9 @@ def fit(examples: Iterable[Labelled], lex: dict[str, dict[str, int]], c: float =
     from sklearn.svm import LinearSVC
 
     feature_ids: dict[str, int] = {}
-    indices, indptr, labels = array("i"), [0], []
+    indices, indptr, labels, sample_weights = array("i"), [0], [], []
     used = missing_reference = 0
-    for chunk, reading, mecab, context_values in examples:
+    for chunk, reading, mecab, context_values, weight in examples:
         readings = lex.get(chunk)
         candidates = candidates_for(readings, mecab)
         if readings is None or len(candidates) < 2:
@@ -44,10 +44,12 @@ def fit(examples: Iterable[Labelled], lex: dict[str, dict[str, int]], c: float =
                 indices.append(feature_ids.setdefault(feature, len(feature_ids)))
             indptr.append(len(indices))
             labels.append(int(candidate == reading))
+            sample_weights.append(weight)
     matrix = csr_matrix((np.ones(len(indices)), np.frombuffer(indices, dtype=np.int32), np.array(indptr)),
                         shape=(len(labels), len(feature_ids)))
     del indices, indptr
-    model = LinearSVC(C=c, dual=True, max_iter=5000, random_state=0).fit(matrix, labels)
+    model = LinearSVC(C=c, dual=True, max_iter=5000, random_state=0).fit(
+        matrix, labels, sample_weight=np.array(sample_weights))
     weights = {feature: float(weight) for feature, weight in zip(feature_ids, model.coef_[0])}
     return weights, {"filas": used, "sin referencia entre las candidatas": missing_reference, "pares": len(labels),
                      "rasgos": len(feature_ids)}

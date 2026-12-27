@@ -23,8 +23,8 @@ DOUBTS = corpora.DATA / "mistral_dudas.jsonl"
 DOUBT = "?"
 # What is dropped: nothing, only the examples with another reading, or also those that Mistral doubts about.
 REVIEWS = ("nada", "distintas", "distintas y dudas")
-# The corpora whose readings come from Mistral have their own files.
-EXTRA = {"wikinews": corpora.DATA / "limpio_wikinews.tsv.gz", "propias": corpora.DATA / "limpio_propias.tsv.gz"}
+# The corpora whose readings come from Mistral have their own file.
+EXTRA = {"wikinews": corpora.DATA / "limpio_wikinews.tsv.gz"}
 DISCARDS = corpora.DATA / "limpio_descartes.json"
 CAPPED = ("aozora", "ndl")
 MAXIMUM_CAP = 100
