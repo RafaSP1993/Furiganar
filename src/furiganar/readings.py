@@ -131,6 +131,7 @@ class Token:
     type: str
     pos2: str = ""
     pos3: str = ""
+    pos4: str = ""
 
 
 def _field(word: Any, name: str) -> str | None:
@@ -175,7 +176,7 @@ class ReadingAnalyzer:
             base = _field(word, "orthBase") or (_field(word, "lemma") or surface).split("-")[0]
             out.append(Token(
                 start, surface, _field(word, "kana"), base, _field(word, "pos1") or "",
-                _field(word, "pos2") or "", _field(word, "pos3") or "",
+                _field(word, "pos2") or "", _field(word, "pos3") or "", _field(word, "pos4") or "",
             ))
         return out
 

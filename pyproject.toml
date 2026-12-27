@@ -46,7 +46,7 @@ Issues = "https://github.com/RafaSP1993/Furiganar/issues"
 where = ["src"]
 
 [tool.setuptools.package-data]
-furiganar = ["ui/editor.html", "model_readings.json", "ui/icon.ico", "ui/icon.png"]
+furiganar = ["ui/editor.html", "model_readings.json", "translation_names.tsv", "ui/icon.ico", "ui/icon.png"]
 
 # --- pytest ---------------------------------------------------------------
 
@@ -123,6 +123,7 @@ module = [
     "furiganar.log",
     "furiganar.texts",
     "furiganar.translation",
+    "furiganar.translation_rules",
     "furiganar.services.*",
     "furiganar.presenters.*",
 ]

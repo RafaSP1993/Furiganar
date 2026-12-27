@@ -22,6 +22,7 @@ datas = [
     (str(UI / "icon.ico"), "furiganar/ui"),
     (str(UI / "icon.png"), "furiganar/ui"),
     (str(SOURCE / "furiganar" / "model_readings.json"), "furiganar"),
+    (str(SOURCE / "furiganar" / "translation_names.tsv"), "furiganar"),
     (str(MODELS), "furiganar/translation_models"),
     (str(ROOT / "LICENSE"), "."),
     (str(ROOT / "THIRD_PARTY_NOTICES.md"), "."),

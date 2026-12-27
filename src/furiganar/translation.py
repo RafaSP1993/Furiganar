@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .log import get_logger
+from .readings import tokens
+from .translation_rules import Protected, protect, restore, rewrite
 
 logger = get_logger(__name__)
 
@@ -138,7 +140,28 @@ class Translator:
         )
 
     def _translate(self, sentences: list[str]) -> list[str]:
-        """Return the translations. Only the ones that fail are translated again, with other options."""
+        """Return the translations with the right names.
+
+        A sentence that loses a name is translated again with fewer stand-ins, and then with none.
+        """
+        tries = []
+        for sentence in map(rewrite, sentences):
+            words = tokens(sentence)
+            options = [protect(sentence, words), protect(sentence, words, only_known=True), Protected(sentence, {})]
+            tries.append([option for index, option in enumerate(options) if option not in options[:index]])
+        done: dict[int, str] = {}
+        while len(done) < len(sentences):
+            pending = [index for index in range(len(sentences)) if index not in done]
+            current = [tries[index].pop(0) for index in pending]
+            texts = self._decode([option.text for option in current])
+            for index, option, text in zip(pending, current, texts, strict=True):
+                restored = restore(text, option.stand_ins)
+                if restored is not None:
+                    done[index] = restored
+        return [done[index] for index in range(len(sentences))]
+
+    def _decode(self, sentences: list[str]) -> list[str]:
+        """Return the model translations. Only the ones that fail are translated again, with other options."""
         translations = self._decoder.decode(sentences)
         failed = [index for index, text in enumerate(translations) if self._fails(sentences[index], text)]
         if failed:
