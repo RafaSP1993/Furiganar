@@ -105,3 +105,12 @@ def test_measured_corpora_keep_numbers_without_reading():
     pytest.importorskip("fugashi")
     found = Cleaner(Spelling({})).clean(Sentence("kwdlc", "u", "三人の話が続く", [(3, 4, "はなし")]))
     assert [(item.chunk, item.reading) for item in found] == [("話", "はなし")]
+
+
+def test_model_is_pruned_until_it_fits(monkeypatch):
+    weights = {f"rasgo{n}": n / 1000 for n in range(1000)}
+    assert choose_variant.cm.cutoff_that_fits({}, weights) == 0.05
+    monkeypatch.setattr(choose_variant.cm, "MAX_BYTES", choose_variant.cm.size_of({}, {}) + 9000)
+    cutoff = choose_variant.cm.cutoff_that_fits({}, weights)
+    size = [choose_variant.cm.size_of({}, choose_variant.cm.prune(weights, c)) for c in (cutoff, cutoff - 0.01)]
+    assert size[0] <= choose_variant.cm.MAX_BYTES < size[1]

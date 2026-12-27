@@ -2,12 +2,14 @@
 
 import json
 import math
+import sys
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from typing import NamedTuple
+from concurrent.futures import ProcessPoolExecutor
+from typing import NamedTuple, TypeVar
 
 from furiganar.model import ReadingModel
-from ml import benchmark, clean_dataset, knp
+from ml import benchmark, clean_dataset, knp, own_sentences, review
 from ml import candidate_model as cm
 from ml import clean_corpora as corpora
 from ml.clean import Cleaner, Counts, Spelling, raw_counts
@@ -25,8 +27,26 @@ VARIANTS = {
 }
 AOZORA_CAP = 50
 NDL_CAPS = (20, 50, 100)
-MINIMUMS = (10, 20, 50, 100, 200)
+# Examples in train that a reading seen only in a capped corpus needs to enter the lexicon.
+MINIMUMS = (clean_dataset.MINIMUM_CAPPED, 100, 1000)
 TIE = 0.05
+CHOICE = corpora.DATA / "limpio_eleccion.json"
+# The usual value goes first, so it wins the ties.
+PENALTIES = (cm.C_SVM, 0.03, 0.3)
+THRESHOLDS = (cm.THRESHOLD, 0.4, 0.6)
+CREDITS = {
+    "tanaka": "Tanaka (CC BY 2.0 FR)",
+    "tatoeba": "transcripciones de Tatoeba (CC BY 2.0 FR)",
+    "tanaka_pd": "Tanaka de 2008 (dominio público)",
+    "ita": "ITA corpus (dominio público)",
+    "rohan": "ROHAN (CC0)",
+    "propias": "frases propias escritas por una IA",
+    "aozora": "Aozora del NDL (dominio público)",
+    "ndl": "corpus bibliográfico del NDL (CC BY 4.0)",
+    "wikinews": "Wikinews en japonés (CC BY 2.5)",
+}
+
+Name = TypeVar("Name")
 
 
 class Case(NamedTuple):
@@ -130,51 +150,174 @@ def mcnemar(first: Sequence[bool], second: Sequence[bool]) -> float:
     return min(1.0, 2 * sum(math.comb(total, k) for k in range(min(wins, losses) + 1)) / 2 ** total)
 
 
-def choose(answers: dict[str, list[bool]]) -> str:
+def choose(answers: dict[Name, list[bool]]) -> Name:
     """Return the simplest system that the best one does not beat significantly. The order is from the simplest."""
     best = max(answers, key=lambda name: sum(answers[name]))
     return next(name for name in answers if name == best or mcnemar(answers[best], answers[name]) >= TIE)
 
 
-def build(sources: Sequence[str], parts: Sequence[str], caps: dict[str, int], counts: clean_dataset.PartCounts,
-          c: float = cm.C_SVM, threshold: float = cm.THRESHOLD) -> tuple[ReadingModel, dict[str, int]]:
-    """Train a model that fits in the app's size limit: the minimum of the capped corpora goes up until it does."""
-    for minimum in MINIMUMS:
-        words = lexicon(counts, sources, parts, minimum)
-        weights, summary = cm.fit(examples(sources, parts, caps), words, c)
-        data = {"tipo": cm.MODEL_TYPE, "nota": "", "umbral": threshold, "lexico": words, "pesos": cm.prune(weights)}
-        size = len(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-        if size <= cm.MAX_BYTES:
-            return ReadingModel(data), {**summary, "bytes": size, "minimo": minimum, "palabras": len(words)}
-    raise ValueError(f"{'+'.join(sources)}: el modelo no cabe en {cm.MAX_BYTES} bytes ni con el mínimo más alto")
+class System(NamedTuple):
+    """What a model is trained with."""
+
+    variant: str
+    cap: int = 0
+    minimum: int = clean_dataset.MINIMUM_CAPPED
+    c: float = cm.C_SVM
+    extra: tuple[str, ...] = ()
+
+    @property
+    def sources(self) -> tuple[str, ...]:
+        return VARIANTS[self.variant] + self.extra
+
+    @property
+    def caps(self) -> dict[str, int]:
+        return {"aozora": AOZORA_CAP, "ndl": self.cap}
 
 
-def systems() -> dict[str, tuple[tuple[str, ...], dict[str, int]]]:
-    """Return ``{name: (corpora, caps)}`` for each variant and cap, from the simplest."""
-    out: dict[str, tuple[tuple[str, ...], dict[str, int]]] = {}
-    for name, sources in VARIANTS.items():
+def build(system: System, parts: Sequence[str] = ("train",), threshold: float = cm.THRESHOLD
+          ) -> tuple[ReadingModel, dict[str, float]]:
+    """Train a system and prune it until it fits in the app's size limit."""
+    words = lexicon(clean_dataset.training_counts(), system.sources, parts, system.minimum)
+    weights, summary = cm.fit(examples(system.sources, parts, system.caps), words, system.c)
+    cutoff = cm.cutoff_that_fits(words, weights)
+    pruned = cm.prune(weights, cutoff)
+    model = ReadingModel({"tipo": cm.MODEL_TYPE, "nota": "", "umbral": threshold, "lexico": words, "pesos": pruned})
+    return model, {**summary, "poda": cutoff, "palabras": len(words), "bytes": cm.size_of(words, pruned)}
+
+
+def systems() -> list[System]:
+    """Return every variant with its caps and minimums, from the simplest variant."""
+    out = []
+    for variant, sources in VARIANTS.items():
         for cap in NDL_CAPS if "ndl" in sources else (0,):
-            caps = {"aozora": AOZORA_CAP, "ndl": cap}
-            out[f"{name}, tope {cap}" if cap else name] = (sources, caps)
+            for minimum in MINIMUMS if set(sources) & set(clean_dataset.CAPPED) else MINIMUMS[:1]:
+                out.append(System(variant, cap, minimum))
     return out
 
 
-def compare(names: Iterable[str] | None = None, log: Callable[[str], None] = print) -> dict[str, list[bool]]:
+def _answers(system: System, cases: Sequence[Case]) -> tuple[System, list[bool], dict[str, float]]:
+    model, summary = build(system)
+    return system, right(model, cases), summary
+
+
+def compare(chosen: Sequence[System], cases: Sequence[Case], workers: int = 1, log: Callable[[str], None] = print
+            ) -> dict[System, list[bool]]:
     """Train and measure each system. Print a row of the report for each one."""
-    cases, counts, answers = dev_cases(usual_spelling()), clean_dataset.training_counts(), {}
     log(f"{len(cases)} puntos de decisión; MeCab falla en {sum(c.mecab not in c.expected for c in cases)}")
-    log("| Sistema | Corrige | Estropea | Netas | Palabras | Mínimo | KB |\n|---|---|---|---|---|---|---|")
-    for name, (sources, caps) in systems().items():
-        if names and name not in names:
-            continue
-        model, summary = build(sources, ("train",), caps, counts)
-        answers[name] = right(model, cases)
-        score = measure(cases, answers[name])
-        log(f"| {name} | {score.fixed} | {score.broken} | {score.net} | {summary['palabras']} | {summary['minimo']} | "
-            f"{summary['bytes'] // 1024} |")
+    log("| Variante | Tope NDL | Mínimo | C | Además | Corrige | Estropea | Netas | Palabras | Poda | KB |")
+    log("|---|---|---|---|---|---|---|---|---|---|---|")
+    answers = {}
+    with ProcessPoolExecutor(workers) as pool:
+        for system, found, summary in pool.map(_answers, chosen, [cases] * len(chosen)):
+            answers[system] = found
+            score = measure(cases, found)
+            log(f"| {system.variant} | {system.cap or '—'} | {system.minimum} | {system.c} | "
+                f"{'+'.join(system.extra) or '—'} | {score.fixed} | {score.broken} | {score.net} | "
+                f"{summary['palabras']} | {summary['poda']} | {int(summary['bytes']) // 1024} |")
     return answers
 
 
+def best_of_each_variant(answers: dict[System, list[bool]]) -> dict[System, list[bool]]:
+    """Keep the best system of each variant. The order of the variants does not change."""
+    out: dict[str, System] = {}
+    for system, found in answers.items():
+        if system.variant not in out or sum(found) > sum(answers[out[system.variant]]):
+            out[system.variant] = system
+    return {system: answers[system] for system in out.values()}
+
+
+def save_choice(system: System, threshold: float = cm.THRESHOLD) -> None:
+    CHOICE.write_text(json.dumps({**system._asdict(), "threshold": threshold}, ensure_ascii=False), encoding="utf-8")
+
+
+def load_choice() -> tuple[System, float]:
+    data = json.loads(CHOICE.read_text(encoding="utf-8"))
+    threshold = float(data.pop("threshold"))
+    return System(**{**data, "extra": tuple(data["extra"])}), threshold
+
+
+def choose_variant(cases: Sequence[Case], workers: int, log: Callable[[str], None]) -> None:
+    best = best_of_each_variant(compare(systems(), cases, workers, log))
+    for system, found in best.items():
+        log(f"- Mejor de {system.variant}: {measure(cases, found).net} netas; {system}")
+    winner = choose({system: found for system, found in best.items() if system.variant != "B"})
+    log(f"\nElegida: {winner}")
+    save_choice(winner)
+
+
+def choose_wikinews(cases: Sequence[Case], workers: int, log: Callable[[str], None]) -> None:
+    """Keep Wikinews only if the chosen system does not get worse with it. Then list the words with more failures."""
+    base = load_choice()[0]._replace(extra=())
+    more = base._replace(extra=("wikinews",))
+    answers = compare([base, more], cases, workers, log)
+    winner = more if sum(answers[more]) >= sum(answers[base]) else base
+    log(f"\nWikinews {'se queda' if winner == more else 'no se usa'}")
+    save_choice(winner)
+    known = review.known_readings(clean_dataset.load_counts())
+    words = own_sentences.worst_words([case.chunk for case in cases], answers[winner], known)
+    own_sentences.WORDS.parent.mkdir(exist_ok=True)
+    own_sentences.WORDS.write_text(json.dumps(words, ensure_ascii=False), encoding="utf-8")
+    log(f"Palabras para las frases propias: {' '.join(words)}")
+
+
+def _tuned(system: System, cases: Sequence[Case]) -> dict[tuple[System, float], list[bool]]:
+    model, _ = build(system)
+    out = {}
+    for threshold in THRESHOLDS:
+        model.threshold = threshold
+        out[(system, threshold)] = right(model, cases)
+    return out
+
+
+def tune(cases: Sequence[Case], workers: int, log: Callable[[str], None]) -> None:
+    """Choose C and the threshold. The usual ones stay unless others are significantly better."""
+    base = load_choice()[0]
+    log("| C | Umbral | Corrige | Estropea | Netas |\n|---|---|---|---|---|")
+    answers: dict[tuple[System, float], list[bool]] = {}
+    with ProcessPoolExecutor(workers) as pool:
+        for found in pool.map(_tuned, [base._replace(c=c) for c in PENALTIES], [cases] * len(PENALTIES)):
+            answers.update(found)
+    for (system, threshold), ok in answers.items():
+        score = measure(cases, ok)
+        log(f"| {system.c} | {threshold} | {score.fixed} | {score.broken} | {score.net} |")
+    winner = choose(answers)
+    log(f"\nElegidos: C={winner[0].c}, umbral {winner[1]}")
+    save_choice(*winner)
+
+
+def note_of(system: System, threshold: float, cutoff: float) -> str:
+    """Describe the training data in the app's JSON."""
+    has_own_file = clean_dataset.EXTRA["propias"].exists()
+    names = [CREDITS[corpus] for corpus in system.sources if corpus != "propias" or has_own_file]
+    limits = f"; tope NDL {system.cap}" * ("ndl" in system.sources) + f"; tope Aozora {AOZORA_CAP}" * (
+        "aozora" in system.sources)
+    return (f"SVM lineal de candidatas: LinearSVC(C={system.c}), train + dev de {', '.join(names)}{limits}; "
+            f"mínimo {system.minimum}, umbral {threshold}, poda {cutoff}. Ver ml/README.md")
+
+
+def export(log: Callable[[str], None]) -> None:
+    """Train the chosen system with train and dev, and write the app's model."""
+    system, threshold = load_choice()
+    model, summary = build(system, ("train", "dev"), threshold)
+    size = cm.write(model.lexicon, model.weights, note_of(system, threshold, summary["poda"]), threshold)
+    log(f"{cm.OUTPUT.name}: {size} bytes · {summary}")
+
+
+def main(command: str, workers: int) -> None:
+    def log(text: str) -> None:
+        print(text, flush=True)
+        with REPORT.open("a", encoding="utf-8", newline="\n") as file:
+            file.write(text + "\n")
+
+    log(f"\n## {command}\n")
+    if command == "export":
+        export(log)
+    else:
+        steps = {"variants": choose_variant, "wikinews": choose_wikinews, "tune": tune}
+        steps[command](dev_cases(usual_spelling()), workers, log)
+
+
 if __name__ == "__main__":
-    results = compare()
-    print("Elegida:", choose({name: found for name, found in results.items() if name != "B"}))
+    if len(sys.argv) < 2 or sys.argv[1] not in ("variants", "wikinews", "tune", "export"):
+        sys.exit("Uso: python -m ml.choose_variant variants | wikinews | tune | export [procesos]")
+    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 1)
