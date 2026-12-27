@@ -1,5 +1,6 @@
 """Partition of the openly licensed corpora and build of the training examples."""
 import gzip
+import json
 from collections import Counter
 
 import pytest
@@ -100,12 +101,12 @@ def test_dropped_examples_do_not_train(tmp_path, monkeypatch):
     with gzip.open(path, "wt", encoding="utf-8") as file:
         file.write(clean_dataset.COLUMNS)
         file.writelines(clean_dataset.row("train", 0, example(n, "tatoeba")) for n in range(2))
-    dropped = tmp_path / "d.txt"
-    dropped.write_text(clean_dataset.name_of("tatoeba", "0の方", 2) + "\n")
+    doubts = tmp_path / "d.jsonl"
+    doubts.write_text(json.dumps({"name": clean_dataset.name_of("tatoeba", "0の方", 2), "reading": "ほう"}) + "\n")
     monkeypatch.setattr(clean_dataset, "read_rows", lambda path=path, read=clean_dataset.read_rows: read(path))
-    monkeypatch.setattr(clean_dataset, "DROPPED", dropped)
+    monkeypatch.setattr(clean_dataset, "DOUBTS", doubts)
     monkeypatch.setattr(clean_dataset, "EXTRA", {})
-    assert [row[3] for row in clean_dataset.training_rows()] == ["1の方"]
+    assert [row[3] for row in clean_dataset.training_rows(clean_dataset.REVIEWS[1])] == ["1の方"]
 
 
 @pytest.mark.mecab

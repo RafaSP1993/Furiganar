@@ -21,7 +21,6 @@ from ml.decisions import DecisionRecorder
 DATA = corpora.DATA
 SPENDING = DATA / "mistral_gasto.json"
 EXAM, EXAM_RESULT = DATA / "mistral_examen.jsonl", DATA / "mistral_examen_resultado.json"
-DOUBTS = DATA / "mistral_dudas.jsonl"
 WIKINEWS_ANSWERS = DATA / "mistral_wikinews.jsonl"
 AGREED, TAMPERED = 400, 100
 PASS = 0.95
@@ -121,11 +120,13 @@ def doubts(rows: Iterable[list[str]], counts: clean_dataset.PartCounts, known: d
     return readings, [item for _, _, item in ordered][:MOST_DOUBTS]
 
 
-def review_doubts(client: mistral.Client, known: dict[str, list[str]]) -> set[str]:
-    """Ask, without the reading of the corpus, about the examples where it is not MeCab's. Return those to drop."""
+def review_doubts(client: mistral.Client, known: dict[str, list[str]]) -> Counter[str]:
+    """Ask, without the reading of the corpus, about the examples where it is not MeCab's. Count what Mistral says."""
     readings, questions = doubts(clean_dataset.read_rows(), clean_dataset.load_counts(), known)
     print(f"{len(readings)} lecturas dudosas; se preguntan {len(questions)}")
-    return mistral.dropped(readings, mistral.choose_readings(client, questions, DOUBTS))
+    answers = mistral.choose_readings(client, questions, clean_dataset.DOUBTS)
+    return Counter("duda" if answer == mistral.DOUBT else "igual" if answer == readings[name] else "distinta"
+                   for name, answer in answers.items())
 
 
 def wikinews_questions(sentences: Iterable[Sentence], known: dict[str, list[str]],
@@ -186,9 +187,7 @@ def main(command: str) -> None:
         elif not passed():
             sys.exit("Mistral no ha pasado el examen previo: no revisa los corpus")
         elif command == "doubts":
-            names = review_doubts(client, known)
-            clean_dataset.DROPPED.write_text("".join(f"{name}\n" for name in sorted(names)), encoding="utf-8")
-            print(f"{len(names)} ejemplos quitados: {dict(Counter(name.split(':')[0] for name in names))}")
+            print(dict(review_doubts(client, known)))
         else:
             label_wikinews(client, known, corpora.WIKINEWS)
     finally:

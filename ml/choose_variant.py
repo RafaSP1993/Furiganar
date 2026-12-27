@@ -16,14 +16,14 @@ from ml.clean import Cleaner, Counts, Spelling, raw_counts
 from ml.clean_corpora import Sentence
 
 REPORT = benchmark.BANCO / "informe_limpio.md"
-SMALL = ("tanaka", "tatoeba", "ita", "rohan", "propias")
+SMALL = ("tanaka", "tatoeba", "ita", "rohan")
 # From the simplest one to the most complex: a tie goes to the first.
 VARIANTS = {
     "V1": SMALL,
     "V2": (*SMALL, "aozora"),
     "V3": (*SMALL, "ndl"),
     "V4": (*SMALL, "aozora", "ndl"),
-    "B": ("tanaka_pd", "aozora", "ita", "rohan", "propias"),
+    "B": ("tanaka_pd", "aozora", "ita", "rohan"),
 }
 AOZORA_CAP = 50
 NDL_CAPS = (20, 50, 100)
@@ -94,10 +94,10 @@ def dev_cases(spelling: Spelling) -> list[Case]:
     return out
 
 
-def examples(sources: Iterable[str], parts: Iterable[str], caps: dict[str, int]) -> Iterator[cm.Labelled]:
+def examples(sources: Iterable[str], parts: Iterable[str], caps: dict[str, int], review: str) -> Iterator[cm.Labelled]:
     """Yield the training examples of some corpora. A cap of N takes the first N of each reading."""
     sources, parts = set(sources), set(parts)
-    for corpus, part, place, _, _, _, chunk, reading, mecab, context in clean_dataset.training_rows():
+    for corpus, part, place, _, _, _, chunk, reading, mecab, context in clean_dataset.training_rows(review):
         if corpus in sources and part in parts and int(place) < caps.get(corpus, clean_dataset.MAXIMUM_CAP):
             yield chunk, reading, mecab, tuple(context.split("\x1f"))
 
@@ -164,6 +164,7 @@ class System(NamedTuple):
     minimum: int = clean_dataset.MINIMUM_CAPPED
     c: float = cm.C_SVM
     extra: tuple[str, ...] = ()
+    review: str = clean_dataset.REVIEWS[-1]
 
     @property
     def sources(self) -> tuple[str, ...]:
@@ -177,8 +178,8 @@ class System(NamedTuple):
 def build(system: System, parts: Sequence[str] = ("train",), threshold: float = cm.THRESHOLD
           ) -> tuple[ReadingModel, dict[str, float]]:
     """Train a system and prune it until it fits in the app's size limit."""
-    words = lexicon(clean_dataset.training_counts(), system.sources, parts, system.minimum)
-    weights, summary = cm.fit(examples(system.sources, parts, system.caps), words, system.c)
+    words = lexicon(clean_dataset.training_counts(system.review), system.sources, parts, system.minimum)
+    weights, summary = cm.fit(examples(system.sources, parts, system.caps, system.review), words, system.c)
     cutoff = cm.cutoff_that_fits(words, weights)
     pruned = cm.prune(weights, cutoff)
     model = ReadingModel({"tipo": cm.MODEL_TYPE, "nota": "", "umbral": threshold, "lexico": words, "pesos": pruned})
@@ -204,15 +205,15 @@ def compare(chosen: Sequence[System], cases: Sequence[Case], workers: int = 1, l
             ) -> dict[System, list[bool]]:
     """Train and measure each system. Print a row of the report for each one."""
     log(f"{len(cases)} puntos de decisión; MeCab falla en {sum(c.mecab not in c.expected for c in cases)}")
-    log("| Variante | Tope NDL | Mínimo | C | Además | Corrige | Estropea | Netas | Palabras | Poda | KB |")
-    log("|---|---|---|---|---|---|---|---|---|---|---|")
+    log("| Variante | Tope NDL | Mínimo | C | Además | Mistral quita | Corrige | Estropea | Netas | Palabras | Poda | KB |")
+    log("|---|---|---|---|---|---|---|---|---|---|---|---|")
     answers = {}
     with ProcessPoolExecutor(workers) as pool:
         for system, found, summary in pool.map(_answers, chosen, [cases] * len(chosen)):
             answers[system] = found
             score = measure(cases, found)
             log(f"| {system.variant} | {system.cap or '—'} | {system.minimum} | {system.c} | "
-                f"{'+'.join(system.extra) or '—'} | {score.fixed} | {score.broken} | {score.net} | "
+                f"{'+'.join(system.extra) or '—'} | {system.review} | {score.fixed} | {score.broken} | {score.net} | "
                 f"{summary['palabras']} | {summary['poda']} | {int(summary['bytes']) // 1024} |")
     return answers
 
@@ -246,12 +247,16 @@ def choose_variant(cases: Sequence[Case], workers: int, log: Callable[[str], Non
 
 
 def choose_wikinews(cases: Sequence[Case], workers: int, log: Callable[[str], None]) -> None:
-    """Keep Wikinews only if the chosen system does not get worse with it. Then list the words with more failures."""
-    base = load_choice()[0]._replace(extra=())
-    more = base._replace(extra=("wikinews",))
-    answers = compare([base, more], cases, workers, log)
-    winner = more if sum(answers[more]) >= sum(answers[base]) else base
-    log(f"\nWikinews {'se queda' if winner == more else 'no se usa'}")
+    """Choose what Mistral drops, and keep Wikinews only if the model does not get worse with it.
+
+    Then list the words with more failures.
+    """
+    base = load_choice()[0]
+    options = [base._replace(extra=extra, review=review) for review in reversed(clean_dataset.REVIEWS)
+               for extra in (("wikinews",), ())]
+    answers = compare(options, cases, workers, log)
+    winner = max(options, key=lambda system: sum(answers[system]))
+    log(f"\nElegida: {winner}")
     save_choice(winner)
     known = review.known_readings(clean_dataset.load_counts())
     words = own_sentences.worst_words([case.chunk for case in cases], answers[winner], known)
@@ -270,8 +275,16 @@ def _tuned(system: System, cases: Sequence[Case]) -> dict[tuple[System, float], 
 
 
 def tune(cases: Sequence[Case], workers: int, log: Callable[[str], None]) -> None:
-    """Choose C and the threshold. The usual ones stay unless others are significantly better."""
+    """Keep the own sentences if the model does not get worse, and choose C and the threshold.
+
+    The usual C and threshold stay unless others are significantly better.
+    """
     base = load_choice()[0]
+    base = base._replace(extra=tuple(name for name in base.extra if name != "propias"))
+    more = base._replace(extra=(*base.extra, "propias"))
+    measured = compare([base, more], cases, workers, log)
+    base = more if sum(measured[more]) >= sum(measured[base]) else base
+    log(f"\nLas frases propias {'se quedan' if base == more else 'no se usan'}\n")
     log("| C | Umbral | Corrige | Estropea | Netas |\n|---|---|---|---|---|")
     answers: dict[tuple[System, float], list[bool]] = {}
     with ProcessPoolExecutor(workers) as pool:
@@ -287,8 +300,7 @@ def tune(cases: Sequence[Case], workers: int, log: Callable[[str], None]) -> Non
 
 def note_of(system: System, threshold: float, cutoff: float) -> str:
     """Describe the training data in the app's JSON."""
-    has_own_file = clean_dataset.EXTRA["propias"].exists()
-    names = [CREDITS[corpus] for corpus in system.sources if corpus != "propias" or has_own_file]
+    names = [CREDITS[corpus] for corpus in system.sources]
     limits = f"; tope NDL {system.cap}" * ("ndl" in system.sources) + f"; tope Aozora {AOZORA_CAP}" * (
         "aozora" in system.sources)
     return (f"SVM lineal de candidatas: LinearSVC(C={system.c}), train + dev de {', '.join(names)}{limits}; "

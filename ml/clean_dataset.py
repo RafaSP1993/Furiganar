@@ -18,8 +18,11 @@ from ml.clean_corpora import Sentence
 
 EXAMPLES = corpora.DATA / "limpio_ejemplos.tsv.gz"
 COUNTS = corpora.DATA / "limpio_recuentos.json.gz"
-# The examples that Mistral reads in another way.
-DROPPED = corpora.DATA / "limpio_quitados.txt"
+# How Mistral reads the examples whose reading is not MeCab's.
+DOUBTS = corpora.DATA / "mistral_dudas.jsonl"
+DOUBT = "?"
+# What is dropped: nothing, only the examples with another reading, or also those that Mistral doubts about.
+REVIEWS = ("nada", "distintas", "distintas y dudas")
 # The corpora whose readings come from Mistral have their own files.
 EXTRA = {"wikinews": corpora.DATA / "limpio_wikinews.tsv.gz", "propias": corpora.DATA / "limpio_propias.tsv.gz"}
 DISCARDS = corpora.DATA / "limpio_descartes.json"
@@ -268,22 +271,32 @@ def read_rows(path: Path = EXAMPLES) -> Iterator[list[str]]:
             yield line.rstrip("\n").split("\t")
 
 
-def training_rows() -> Iterator[list[str]]:
+def is_dropped(reading: str, answer: str | None, review: str) -> bool:
+    """Return whether an example is left out. Mistral can only drop it: its reading never changes."""
+    if answer is None or answer == reading or review == REVIEWS[0]:
+        return False
+    return answer != DOUBT or review == REVIEWS[2]
+
+
+def training_rows(review: str = REVIEWS[0]) -> Iterator[list[str]]:
     """Yield the rows that can be used for training: without those that Mistral drops and with its own ones."""
-    dropped = set(DROPPED.read_text(encoding="utf-8").split()) if DROPPED.exists() else set()
+    answers = {}
+    if review != REVIEWS[0]:
+        with open(DOUBTS, encoding="utf-8") as file:
+            answers = {row["name"]: row["reading"] for row in map(json.loads, file)}
     for fields in read_rows():
-        if not dropped or name_of(fields[0], fields[3], int(fields[4])) not in dropped:
+        if not answers or not is_dropped(fields[7], answers.get(name_of(fields[0], fields[3], int(fields[4]))), review):
             yield fields
     for path in EXTRA.values():
         if path.exists():
             yield from read_rows(path)
 
 
-def training_counts() -> PartCounts:
+def training_counts(review: str = REVIEWS[0]) -> PartCounts:
     """Return the readings of each corpus. The capped ones are counted before the cap."""
     out = {corpus: parts for corpus, parts in load_counts().items() if corpus in CAPPED}
     flat: defaultdict[str, Counter[Key]] = defaultdict(Counter)
-    for corpus, part, _, _, _, _, chunk, reading, _, _ in training_rows():
+    for corpus, part, _, _, _, _, chunk, reading, _, _ in training_rows(review):
         if corpus not in CAPPED:
             flat[corpus][(part, chunk, reading)] += 1
     return out | {corpus: nested(counts) for corpus, counts in flat.items()}

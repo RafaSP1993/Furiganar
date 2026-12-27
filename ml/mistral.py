@@ -193,11 +193,6 @@ def choose_readings(client: Client, questions: Sequence[Question], path: Path,
     return {item.name: done[item.name] for item in questions if item.name in done}
 
 
-def dropped(corpus_readings: Mapping[str, str], answers: Mapping[str, str]) -> set[str]:
-    """Return the examples that Mistral reads in another way or doubts about. Without an answer, the example stays."""
-    return {name for name, reading in corpus_readings.items() if answers.get(name, reading) != reading}
-
-
 def exam_result(agreed: Mapping[str, str], tampered: Mapping[str, str], answers: Mapping[str, str]) -> tuple[float, float]:
     """Return the share of good readings that Mistral accepts and of wrong ones that it rejects."""
     good = Counter(answers.get(name) == reading for name, reading in agreed.items())

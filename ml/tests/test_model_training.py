@@ -29,7 +29,6 @@ def tiny_data(tmp_path, monkeypatch):
     monkeypatch.setattr(clean_dataset, "read_rows", lambda path=path: read_rows(path))
     monkeypatch.setattr(clean_dataset, "load_counts", lambda path=counts: load_counts(path))
     monkeypatch.setattr(clean_dataset, "EXTRA", {"propias": tmp_path / "no.gz"})
-    monkeypatch.setattr(clean_dataset, "DROPPED", tmp_path / "no.txt")
     monkeypatch.setattr(choose_variant, "CHOICE", tmp_path / "choice.json")
     return tmp_path
 
@@ -47,7 +46,7 @@ def test_export_writes_a_model_without_the_measured_corpora(tiny_data, monkeypat
     output = tiny_data / "model.json"
     write = cm.write
     monkeypatch.setattr(cm, "write", lambda *args: write(*args, path=output))
-    choose_variant.save_choice(System("V1"), 0.6)
+    choose_variant.save_choice(System("V1", review=clean_dataset.REVIEWS[0]), 0.6)
     choose_variant.export(lambda text: None)
     trained = model.ReadingModel.load(output)
     assert trained.threshold == 0.6
@@ -57,6 +56,6 @@ def test_export_writes_a_model_without_the_measured_corpora(tiny_data, monkeypat
 
 
 def test_choice_is_saved_and_read_back(tiny_data):
-    system = System("V4", 50, 100, 0.3, ("wikinews",))
+    system = System("V4", 50, 100, 0.3, ("wikinews",), clean_dataset.REVIEWS[1])
     choose_variant.save_choice(system, 0.4)
     assert choose_variant.load_choice() == (system, 0.4)

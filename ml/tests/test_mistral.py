@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from ml import mistral, review
+from ml import clean_dataset, mistral, review
 from ml.clean import Example
 from ml.clean_corpora import Sentence
 
@@ -26,8 +26,10 @@ def ask(name="tatoeba:1:3"):
 
 
 def test_mistral_can_only_drop_examples():
-    readings = {"a": "かた", "b": "かた", "c": "かた", "d": "かた"}
-    assert mistral.dropped(readings, {"a": "かた", "b": "ほう", "c": "?"}) == {"b", "c"}
+    answers = ("かた", "ほう", "?", None)
+    dropped = {review_: [clean_dataset.is_dropped("かた", answer, review_) for answer in answers]
+               for review_ in clean_dataset.REVIEWS}
+    assert list(dropped.values()) == [[False] * 4, [False, True, False, False], [False, True, True, False]]
 
 
 def test_mistral_does_not_see_the_corpus_reading():
