@@ -3,10 +3,9 @@
 import pytest
 
 from furiganar.translation import (
-    LANGUAGES,
     MAX_SENTENCE,
     MODEL_FILES,
-    MODELS_PATH,
+    MODEL_PATH,
     RETRY,
     MissingModelError,
     Translator,
@@ -34,7 +33,7 @@ class FakeDecoder:
 
 
 def translate(paragraph, decoder=None):
-    return Translator(decoder or FakeDecoder(), 2.28).translate(paragraph)
+    return Translator(decoder or FakeDecoder()).translate(paragraph)
 
 
 @pytest.mark.parametrize(
@@ -70,8 +69,8 @@ def test_a_very_long_sentence_is_cut_without_losing_text(text):
 
 def test_only_a_translation_that_repeats_itself_is_translated_again():
     long_sentence = "とても長い訳になる文です。"
-    decoder = FakeDecoder({"犬。": "no no no no", "猫。": "un gato", long_sentence: "abcdefghij" * 20})
-    assert translate("犬。猫。" + long_sentence, decoder) == f"<犬。> un gato <{long_sentence}>"
+    decoder = FakeDecoder({"犬。": "no no no no", "猫。": "a cat", long_sentence: "abcdefghij" * 20})
+    assert translate("犬。猫。" + long_sentence, decoder) == f"<犬。> a cat <{long_sentence}>"
     assert decoder.calls == [(["犬。", "猫。", long_sentence], {}), (["犬。", long_sentence], RETRY)]
 
 
@@ -106,55 +105,49 @@ def test_keeps_line_breaks_inside_a_paragraph():
     assert translate("犬。猫。\n\n鳥") == "<犬。> <猫。>\n\n<鳥>"
 
 
-def model_folder(root, language):
-    folder = root / language
-    folder.mkdir()
+@pytest.fixture
+def model_folder(tmp_path):
     for name in MODEL_FILES:
-        (folder / name).write_bytes(b"x")
-    return folder
+        (tmp_path / name).write_bytes(b"x")
+    return tmp_path
 
 
-def test_missing_model_is_reported_for_that_language_only(tmp_path):
-    model_folder(tmp_path, "en")
-    (model_folder(tmp_path, "es") / "target.spm").unlink()
-    provider = TranslatorProvider(tmp_path, load=lambda folder: FakeDecoder())
-    with pytest.raises(MissingModelError) as caught:
-        provider.translate("es", "犬。")
-    assert caught.value.language == "es"
-    assert provider.translate("en", "犬。") == "<犬。>"
+@pytest.mark.parametrize("name", MODEL_FILES)
+def test_a_missing_model_file_is_reported(model_folder, name):
+    provider = TranslatorProvider(model_folder, load=lambda folder: FakeDecoder())
+    (model_folder / name).rename(model_folder / "moved")
+    with pytest.raises(MissingModelError):
+        provider.translate("犬。")
+    (model_folder / "moved").rename(model_folder / name)
+    assert provider.translate("犬。") == "<犬。>"
 
 
-def test_a_damaged_model_is_reported_as_missing(tmp_path):
+def test_a_damaged_model_is_reported_as_missing(model_folder):
     pytest.importorskip("ctranslate2")
     pytest.importorskip("sentencepiece")
-    model_folder(tmp_path, "es")
     with pytest.raises(MissingModelError):
-        TranslatorProvider(tmp_path).translate("es", "犬。")
+        TranslatorProvider(model_folder).translate("犬。")
 
 
-def test_each_model_is_loaded_once_with_its_first_translation(tmp_path):
-    for language in LANGUAGES:
-        model_folder(tmp_path, language)
+def test_the_model_is_loaded_once_with_the_first_translation(model_folder):
     loaded = []
 
     def load(folder):
-        loaded.append(folder.name)
+        loaded.append(folder)
         return FakeDecoder()
 
-    provider = TranslatorProvider(tmp_path, load)
+    provider = TranslatorProvider(model_folder, load)
     assert loaded == []
-    for language in ("en", "en", "es", "en"):
-        provider.translate(language, "犬。")
-    assert loaded == ["en", "es"]
+    provider.translate("犬。")
+    provider.translate("猫。")
+    assert loaded == [model_folder]
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("language, words", [("es", ("gato", "negro")), ("en", ("cat", "black"))])
-def test_translation_works_with_real_model(language, words):
-    if not (MODELS_PATH / language / "model.bin").is_file():
-        pytest.skip("the models are not in src/furiganar/translation_models")
-    provider = TranslatorProvider()
-    translation = provider.translate(language, "黒い猫がいます。\n" + "東京へ行って寿司を食べたのでとても楽しかったし" * 30)
+def test_translation_works_with_real_model():
+    if not (MODEL_PATH / "model.bin").is_file():
+        pytest.skip("the model is not in src/furiganar/translation_models/en")
+    translation = TranslatorProvider().translate("黒い猫がいます。\n" + "東京へ行って寿司を食べたのでとても楽しかったし" * 30)
     first, second = translation.split("\n")
-    assert all(word in first.lower() for word in words)
+    assert "black" in first.lower() and "cat" in first.lower()
     assert second

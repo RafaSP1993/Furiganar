@@ -5,12 +5,5 @@
     "shared_vocabulary.json": "cf966973a41dd460ef8f784480e134d719ab9cd655aaaacbabf2fd97bb0e168f",
     "source.spm": "d0b5c3b10b5959f056ff2c86e2f2356129242ff1fc72d3a4a34d6a8c0eee4e57",
     "target.spm": "35d89c704e270d441fade716a3931d49c43179400682edcca7f180694982a2f6"
-  },
-  "es": {
-    "config.json": "72901fbd8abd89fb5cf4a388f26fc681f5c4c58a1e1a88b30b879f107270e7ee",
-    "model.bin": "7a791fef24ebf98563e5b9dc7239785c6aff05f0d8f2ac6e99a4229f554dfeea",
-    "shared_vocabulary.json": "75b25f3c02ae7f8e41d7e280385becec477b0f669990233e5b74e2588df6e174",
-    "source.spm": "15b2cf3eb78a63770f22f84c4530d75fd8c35709fcb7155df2ec6a38952f79e2",
-    "target.spm": "981ffc3205f62084cd5b0d6db0f110c2cfa17a3d8822d6708582998308f298f4"
   }
 }

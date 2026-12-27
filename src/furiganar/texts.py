@@ -445,8 +445,7 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
         "The headings of the document (Heading 1 and Heading 2): click one to go to it",
         "文書の見出し（見出し1と見出し2）。クリックするとその位置へ移動します",
     ),
-    "accion.traducir.es": ("Traducir al &español", "Translate to &Spanish", "スペイン語に翻訳(&S)"),
-    "accion.traducir.en": ("Traducir al &inglés", "Translate to &English", "英語に翻訳(&E)"),
+    "accion.traducir": ("Traducir al &inglés", "Translate to &English", "英語に翻訳(&E)"),
     "pista.traducir": (
         "Traducir los párrafos seleccionados o, sin selección, todo el documento. Sin conexión",
         "Translate the selected paragraphs or, without a selection, the whole document. Offline",
@@ -522,15 +521,10 @@ _TABLE: Final[dict[str, tuple[str, str, str]]] = {
         "There is no translation. Use the Translate menu.",
         "翻訳はありません。［翻訳］メニューを使ってください。",
     ),
-    "traduccion.progreso.es": (
-        "Al español: {n} de {total} párrafos",
-        "To Spanish: {n} of {total} paragraphs",
-        "スペイン語: {total}段落中{n}段落",
-    ),
-    "traduccion.progreso.en": (
-        "Al inglés: {n} de {total} párrafos",
-        "To English: {n} of {total} paragraphs",
-        "英語: {total}段落中{n}段落",
+    "traduccion.progreso": (
+        "{n} de {total} párrafos",
+        "{n} of {total} paragraphs",
+        "{total}段落中{n}段落",
     ),
     "traduccion.desactualizada": (
         "El documento ha cambiado: la traducción puede no coincidir.",

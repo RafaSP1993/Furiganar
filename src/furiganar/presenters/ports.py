@@ -507,7 +507,7 @@ class AnalysisView(BaseView, Protocol):
 class TranslationView(Protocol):
     """The translation panel. It only shows the translation: the document does not change."""
 
-    def start(self, language: str, total: int) -> None:
+    def start(self, total: int) -> None:
         """Open the panel, empty, for a translation of ``total`` paragraphs."""
         ...
 

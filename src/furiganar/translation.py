@@ -1,4 +1,4 @@
-"""Offline translation from Japanese to Spanish and English with two small Opus-MT models. Does not import Qt."""
+"""Offline translation from Japanese to English with a small Opus-MT model. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -14,11 +14,10 @@ from .log import get_logger
 
 logger = get_logger(__name__)
 
-MODELS_PATH = Path(__file__).with_name("translation_models")
+MODEL_PATH = Path(__file__).with_name("translation_models") / "en"
 MODEL_FILES = ("config.json", "model.bin", "shared_vocabulary.json", "source.spm", "target.spm")
 # Usual number of translated characters for each Japanese one, measured on human translations.
-USUAL_LENGTH = {"es": 2.28, "en": 2.19}
-LANGUAGES = tuple(USUAL_LENGTH)
+USUAL_LENGTH = 2.19
 LONGEST_PER_CHARACTER = 3.0
 MAX_SENTENCE = 200
 BEAM_SIZE = 4
@@ -44,11 +43,7 @@ _MARKS = str.maketrans({"!": "！", "?": "？"})
 
 
 class MissingModelError(RuntimeError):
-    """The model of a language is missing or cannot be loaded."""
-
-    def __init__(self, language: str) -> None:
-        super().__init__(f"No usable translation model for {language!r}")
-        self.language = language
+    """The translation model is missing or cannot be loaded."""
 
 
 class Decoder(Protocol):
@@ -120,17 +115,16 @@ def loops(pieces: list[str]) -> bool:
     return False
 
 
-def too_long(japanese: str, translation: str, usual: float) -> bool:
+def too_long(japanese: str, translation: str) -> bool:
     """Return whether a translation is over three times the usual length. Very short sentences do not count."""
-    return len(japanese) >= 8 and len(translation) > LONGEST_PER_CHARACTER * usual * len(japanese)
+    return len(japanese) >= 8 and len(translation) > LONGEST_PER_CHARACTER * USUAL_LENGTH * len(japanese)
 
 
 class Translator:
-    """Translates paragraphs to one language."""
+    """Translates paragraphs to English."""
 
-    def __init__(self, decoder: Decoder, usual_length: float) -> None:
+    def __init__(self, decoder: Decoder) -> None:
         self._decoder = decoder
-        self._usual_length = usual_length
 
     def translate(self, paragraph: str) -> str:
         """Return the paragraph translated sentence by sentence, with its line breaks."""
@@ -157,7 +151,7 @@ class Translator:
         return (
             loops(translation.split())
             or loops(self._decoder.pieces(translation))
-            or too_long(japanese, translation, self._usual_length)
+            or too_long(japanese, translation)
         )
 
 
@@ -190,32 +184,31 @@ class OpusDecoder:
 
 
 class TranslatorProvider:
-    """Loads the model of each language with its first translation and keeps it."""
+    """Loads the model with the first translation and keeps it."""
 
-    def __init__(self, folder: Path = MODELS_PATH, load: Callable[[Path], Decoder] = OpusDecoder) -> None:
+    def __init__(self, folder: Path = MODEL_PATH, load: Callable[[Path], Decoder] = OpusDecoder) -> None:
         self._folder = folder
         self._load = load
-        self._translators: dict[str, Translator] = {}
+        self._translator: Translator | None = None
         self._lock = threading.Lock()
 
-    def translate(self, language: str, paragraph: str) -> str:
-        """Return the paragraph in ``language`` ("es" or "en"). Raise ``MissingModelError`` without its model."""
-        return self._get(language).translate(paragraph)
+    def translate(self, paragraph: str) -> str:
+        """Return the paragraph in English. Raise ``MissingModelError`` without the model."""
+        return self._get().translate(paragraph)
 
-    def _get(self, language: str) -> Translator:
+    def _get(self) -> Translator:
         with self._lock:
-            if language not in self._translators:
-                self._translators[language] = Translator(self._decoder(language), USUAL_LENGTH[language])
-            return self._translators[language]
+            if self._translator is None:
+                self._translator = Translator(self._decoder())
+            return self._translator
 
-    def _decoder(self, language: str) -> Decoder:
-        folder = self._folder / language
-        missing = [name for name in MODEL_FILES if not (folder / name).is_file()]
+    def _decoder(self) -> Decoder:
+        missing = [name for name in MODEL_FILES if not (self._folder / name).is_file()]
         if missing:
-            logger.error("Translation model %s: missing %s", folder, ", ".join(missing))
-            raise MissingModelError(language)
+            logger.error("Translation model %s: missing %s", self._folder, ", ".join(missing))
+            raise MissingModelError("Model files are missing")
         try:
-            return self._load(folder)
+            return self._load(self._folder)
         except (ImportError, OSError, RuntimeError, ValueError) as err:
-            logger.error("Could not load the translation model %s: %s", folder, err)
-            raise MissingModelError(language) from err
+            logger.error("Could not load the translation model %s: %s", self._folder, err)
+            raise MissingModelError("The model cannot be loaded") from err

@@ -24,19 +24,18 @@ class TranslationPresenter:
         view: BaseView,
         panel: TranslationView,
         jobs: JobsPort,
-        translate: Callable[[str, str], str],
+        translate: Callable[[str], str],
     ) -> None:
-        """``translate(language, paragraph)`` runs in the background."""
+        """``translate(paragraph)`` runs in the background."""
         self.editor, self.view, self.panel, self.jobs = editor, view, panel, jobs
         self._translate = translate
         self._request = 0
-        self._language = ""
         self._sources: list[str] = []
         self._translated: list[str] = []
         self._running = False
         self._outdated = False
 
-    def translate(self, language: str) -> None:
+    def translate(self) -> None:
         """Translate the selected paragraphs, or the whole document. A new request cancels the previous one."""
         if not self.view.editor_loaded():
             return
@@ -45,17 +44,17 @@ class TranslationPresenter:
 
         def on_texts(texts: Any) -> None:
             if request == self._request:
-                self._start(language, list(texts or []))
+                self._start(list(texts or []))
 
         self.editor.texts_to_translate(on_texts)
 
-    def _start(self, language: str, sources: list[str]) -> None:
+    def _start(self, sources: list[str]) -> None:
         if not sources:
             self.view.show_notice(t("aviso.nada_que_traducir"))
             return
-        self._language, self._sources, self._translated = language, sources, []
+        self._sources, self._translated = sources, []
         self._running, self._outdated = True, False
-        self.panel.start(language, len(sources))
+        self.panel.start(len(sources))
         self._next()
 
     def _next(self) -> None:
@@ -63,8 +62,8 @@ class TranslationPresenter:
         if len(self._translated) == len(self._sources):
             self._finish()
             return
-        language, source = self._language, self._sources[len(self._translated)]
-        self.jobs.run_job(JOB, lambda: self._translate(language, source), self._on_done, self._on_error)
+        source = self._sources[len(self._translated)]
+        self.jobs.run_job(JOB, lambda: self._translate(source), self._on_done, self._on_error)
 
     def _on_done(self, translation: str) -> None:
         self._translated.append(translation)

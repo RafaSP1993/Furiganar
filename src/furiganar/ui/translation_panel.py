@@ -52,7 +52,6 @@ class TranslationPanel(QDockWidget):
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
         self.setWidget(box)
-        self._language = ""
         self._done = self._total = 0
         self.clear()
         self.retranslate()
@@ -68,16 +67,16 @@ class TranslationPanel(QDockWidget):
         self._show_progress()
 
     def _show_progress(self) -> None:
-        if not self._language:
+        if not self._total:
             self.status_label.setText(t("traduccion.vacia"))
             return
         self.status_label.setText(
-            t(f"traduccion.progreso.{self._language}", n=format_number(self._done), total=format_number(self._total))
+            t("traduccion.progreso", n=format_number(self._done), total=format_number(self._total))
         )
 
-    def start(self, language: str, total: int) -> None:
+    def start(self, total: int) -> None:
         self.clear()
-        self._language, self._total = language, total
+        self._total = total
         self._show_progress()
         self.cancel_button.show()
         self.show()
@@ -106,7 +105,7 @@ class TranslationPanel(QDockWidget):
 
     def clear(self) -> None:
         self.text.clear()
-        self._language, self._done, self._total = "", 0, 0
+        self._done = self._total = 0
         self.outdated_label.hide()
         self.cancel_button.hide()
         self.copy_button.setEnabled(False)

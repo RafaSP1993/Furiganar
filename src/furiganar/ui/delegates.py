@@ -315,8 +315,8 @@ class Delegates:
     def _update_panels(self) -> None:
         self._analysis.update_panels()
 
-    def translate_to(self, language: str) -> None:
-        self._translation.translate(language)
+    def translate_document(self) -> None:
+        self._translation.translate()
 
     def cancel_translation(self) -> None:
         self._translation.cancel()

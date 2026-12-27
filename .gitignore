@@ -31,8 +31,7 @@ to_delete/
 tests/datos/*.pdf
 frontend/node_modules/
 packaging/salida/
-# Translation models: packaging/translation_models.json has their SHA-256.
-src/furiganar/translation_models/en/
-src/furiganar/translation_models/es/
+# Translation model: packaging/translation_models.json has the SHA-256 of its files.
+src/furiganar/translation_models/*/
 Instrucciones/
 tests/datos/test_*.md

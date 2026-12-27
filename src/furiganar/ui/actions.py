@@ -561,13 +561,10 @@ def refresh_paragraph_icons(window: "MainWindow") -> None:
 def _translate_menu(window: "MainWindow") -> None:
     menu = _menu(window, window.menuBar(), "menu.traducir")
     menu.setToolTipsVisible(True)
-    window.translate_actions = []
-    for code in ("en", "es"):
-        action = _action(window, f"accion.traducir.{code}")
-        window.labels.tooltip(action, "pista.traducir")
-        action.triggered.connect(lambda _=False, c=code: window.translate_to(c))
-        menu.addAction(action)
-        window.translate_actions.append((action, code))
+    window.action_translate = _action(window, "accion.traducir")
+    window.labels.tooltip(window.action_translate, "pista.traducir")
+    window.action_translate.triggered.connect(lambda _=False: window.translate_document())
+    menu.addAction(window.action_translate)
     menu.addSeparator()
     menu.addAction(window.action_translation)
 

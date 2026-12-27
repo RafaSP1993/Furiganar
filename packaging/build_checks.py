@@ -1,4 +1,4 @@
-"""Checks that stop the build when a translation model or the ctranslate2 build is not the expected one."""
+"""Checks that stop the build when the translation model or the ctranslate2 build is not the expected one."""
 
 from __future__ import annotations
 
@@ -11,9 +11,12 @@ OWN_BUILD = "+onednn"
 
 
 def model_problems(folder: Path, manifest: Path) -> list[str]:
-    """Return one line per model file that is missing or has another SHA-256 than ``manifest`` says."""
-    problems = []
-    for language, files in json.loads(manifest.read_text(encoding="utf-8")).items():
+    """Return one line per model file that differs from ``manifest`` and per folder that is not in it."""
+    models = json.loads(manifest.read_text(encoding="utf-8"))
+    # The build packs the whole folder: a model that is no longer used would go into the application.
+    extra = [path for path in sorted(folder.iterdir()) if path.is_dir() and path.name not in models]
+    problems = [f"Translation model folder that must not be distributed: {path}" for path in extra]
+    for language, files in models.items():
         for name, expected in files.items():
             path = folder / language / name
             if not path.is_file():

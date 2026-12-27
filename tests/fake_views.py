@@ -280,15 +280,14 @@ class FakeTranslationPanel:
     """Implements `ports.TranslationView`: what the panel shows."""
 
     def __init__(self) -> None:
-        self.language: str | None = None
         self.total = 0
         self.paragraphs: list[str] = []
         self.translating = False
         self.outdated = False
         self.copied: str | None = None
 
-    def start(self, language: str, total: int) -> None:
-        self.language, self.total = language, total
+    def start(self, total: int) -> None:
+        self.total = total
         self.paragraphs, self.translating, self.outdated = [], True, False
 
     def add_paragraph(self, text: str) -> None:
@@ -301,7 +300,7 @@ class FakeTranslationPanel:
         self.outdated = True
 
     def clear(self) -> None:
-        self.language, self.paragraphs, self.outdated = None, [], False
+        self.total, self.paragraphs, self.outdated = 0, [], False
 
     def copy_text(self, text: str) -> None:
         self.copied = text
@@ -444,7 +443,7 @@ class Setup:
 
         self.panel = FakeTranslationPanel()
         self.translation = TranslationPresenter(
-            self.editor, self.view, self.panel, self.jobs, lambda language, text: f"{language}:{text}"
+            self.editor, self.view, self.panel, self.jobs, lambda text: f"en:{text}"
         )
 
     def with_file(self, folder: Any, busy: set[str] | None = None) -> Setup:
