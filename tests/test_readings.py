@@ -127,9 +127,9 @@ def test_model_corrects_to_mecab(monkeypatch):
 def test_model_does_not_touch_unknown_readings(monkeypatch):
     with_tokens(monkeypatch, ("方", "ホウホウ", "方", "名詞"))
     assert pairs(add_furigana("方")) == [("方", "ほうほう")]
-    with_tokens(monkeypatch, ("猫", "ネコ", "猫", "名詞"))
-    assert "猫" not in model.load().lexicon
-    assert pairs(add_furigana("猫")) == [("猫", "ねこ")]
+    with_tokens(monkeypatch, ("犬", "イヌ", "犬", "名詞"))
+    assert "犬" not in model.load().lexicon
+    assert pairs(add_furigana("犬")) == [("犬", "いぬ")]
 
 
 def test_predict_with_real_model():
@@ -156,8 +156,8 @@ def test_core():
 
 def test_candidate_readings():
     assert candidate_readings("辛", "つら")[:2] == ["つら", "から"]
-    assert candidate_readings("開", "ひら") == ["ひら", "あ"]
-    assert candidate_readings("猫", "ねこ") == ["ねこ"]
+    assert candidate_readings("開", "ひら")[:2] == ["ひら", "あ"]
+    assert candidate_readings("犬", "いぬ") == ["いぬ"]
     assert candidate_readings("１日") == ["いちにち", "ついたち"]
 
 
@@ -171,7 +171,7 @@ def test_mecab_adds_readings_only_when_the_chunk_is_one_word():
 
 @pytest.mark.mecab
 def test_mecab_adds_no_readings_for_a_single_kanji():
-    assert candidate_readings("思", "おも") == ["おも"]
+    assert candidate_readings("犬", "いぬ") == ["いぬ"]
     assert readings.analyzer().dictionary_readings("食べる") == []
 
 

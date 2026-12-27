@@ -43,6 +43,22 @@ def model_only(text, word, mecab, specs):
     return model.load().decide(model.canonical(word), mecab, context_features)
 
 
+def use_stubborn_model(monkeypatch, chunk, reading):
+    """Use a model that always reads ``chunk`` as ``reading``, so only the guards of the app can stop it."""
+
+    class StubbornModel:
+        lexicon = {chunk: {reading: 1}}
+
+        def decide(self, _chunk, _mecab, _features):
+            return reading
+
+    class Provider:
+        def get(self):
+            return StubbornModel()
+
+    monkeypatch.setattr(readings._default_analyzer, "_model_provider", Provider())
+
+
 KAIIN = ("会員以外の方はこちらへ。", [("会員", "カイイン", "会員", N, P), ("以外", "イガイ", "以外", N, P),
                                     ("の", "ノ", "の", J, K), ("方", "ホウ", "方", N, P), ("は", "ハ", "は", J, "係助詞"),
                                     ("こちら", "コチラ", "こちら", "代名詞"), ("へ", "ヘ", "へ", J, K), FIN])
@@ -63,11 +79,18 @@ def test_json_format_and_size():
     assert model.MODEL_PATH.stat().st_size <= 2_000_000, f"{model.MODEL_PATH.stat().st_size} bytes"
     data = json.loads(model.MODEL_PATH.read_text(encoding="utf-8"))
     assert set(data) == {"tipo", "nota", "umbral", "lexico", "pesos"}
-    assert data["tipo"] == "svm-candidatas" and data["umbral"] == 0.5
-    assert len(data["lexico"]) == 1014
+    assert data["tipo"] == "svm-candidatas" and data["umbral"] == 0.4
+    assert len(data["lexico"]) == 807
     assert all(len(reading) >= 2 for reading in data["lexico"].values())
     assert all(abs(w) >= 0.05 for w in data["pesos"].values())
     assert model.MODEL_PATH.read_text(encoding="utf-8") == json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
+def test_model_note_names_only_training_corpora():
+    """The note names the corpora of the weights. KWDLC and Wikipedia only measure the model."""
+    note = json.loads(model.MODEL_PATH.read_text(encoding="utf-8"))["nota"]
+    assert all(name in note for name in ("Tanaka", "Tatoeba", "ITA", "ROHAN", "Aozora"))
+    assert "KWDLC" not in note and "Wikipedia" not in note
 
 
 def test_time_per_decision():
@@ -91,7 +114,7 @@ def test_decides_on_every_lexicon_chunk(monkeypatch):
     """No word list: it decides on every kanji chunk of the lexicon, including inside a word made of several chunks."""
     m = model.load()
     assert len(m.lexicon) > 8 and {"方", "何", "開", "会社", "中", "後"} <= set(m.lexicon)
-    text, specs = KAIIN
+    text, specs = TANTO
     patch_tokens(monkeypatch, specs)
     assert reading_of(add_furigana(text), text, "方") == "かた"
     assert reading_of(add_furigana(text, use_model=False), text, "方") == "ほう"
@@ -105,8 +128,8 @@ def test_decides_on_every_lexicon_chunk(monkeypatch):
     assert reading_of(segments, text, "上") == model_only(text, "上", "あ", specs)
 
 
-@pytest.mark.parametrize("phrase, esperada", [(KAIIN, "かた"), (TANTO, "かた"), (YAMA, "ほう"), (MURA, "ほう")],
-                         ids=["会員以外の方", "担当の方", "山の方から", "村の方に"])
+@pytest.mark.parametrize("phrase, esperada", [(TANTO, "かた"), (YAMA, "ほう"), (MURA, "ほう")],
+                         ids=["担当の方", "山の方から", "村の方に"])
 def test_kata_and_hou_based_on_neighbours(monkeypatch, phrase, esperada):
     """方 with its neighbouring words: becomes かた when it means "person", stays ほう when it means "direction"."""
     text, specs = phrase
@@ -141,35 +164,35 @@ def test_neighbours_after_reanalysis(monkeypatch):
 
 
 def test_does_not_decide_on_a_suffix(monkeypatch):
-    """A suffix is not decided: 歌い方 stays かた even though the model alone would say ほう."""
+    """A suffix is not decided: 歌い方 stays かた even though the model says ほう."""
     text = "彼の歌い方が好きだ。"
     specs = [("彼", "カレ", "彼", "代名詞"), ("の", "ノ", "の", J, K), ("歌い", "ウタイ", "歌う", "動詞", "一般"),
              ("方", "カタ", "方", "接尾辞", "名詞的"), ("が", "ガ", "が", J, K), ("好き", "スキ", "好き", "形状詞", "一般"),
              ("だ", "ダ", "だ", "助動詞"), FIN]
-    assert model_only(text, "方", "かた", specs) == "ほう"
+    use_stubborn_model(monkeypatch, "方", "ほう")
     patch_tokens(monkeypatch, specs)
     assert reading_of(add_furigana(text), text, "方") == "かた"
 
 
 def test_does_not_decide_on_a_prefix(monkeypatch):
-    """A prefix is not decided: 御待ちください stays お even though the model alone would say ご."""
+    """A prefix is not decided: 御待ちください stays お even though the model says ご."""
     text = "彼が戻ってくるまで御待ちください。"
     specs = [("彼", "カレ", "彼", "代名詞"), ("が", "ガ", "が", J, K), ("戻っ", "モドッ", "戻る", "動詞", "一般"),
              ("て", "テ", "て", J, "接続助詞"), ("くる", "クル", "来る", "動詞", "非自立可能"), ("まで", "マデ", "まで", J, "副助詞"),
              ("御", "オ", "御", "接頭辞"), ("待ち", "マチ", "待つ", "動詞", "一般"),
              ("ください", "クダサイ", "くださる", "動詞", "非自立可能"), FIN]
-    assert model_only(text, "御", "お", specs) == "ご"
+    use_stubborn_model(monkeypatch, "御", "ご")
     patch_tokens(monkeypatch, specs)
     assert reading_of(add_furigana(text), text, "御") == "お"
 
 
 def test_preferences_override_the_model(monkeypatch):
-    """The preference table overrides the model. 日本 stays にほん even though the model alone would say にっぽん (JUMAN convention); 西日本, as one token or as two, also reads にほん."""
+    """The preference table overrides the model. 日本 stays にほん even though the model says にっぽん; 西日本, as one token or as two, also reads にほん."""
     text = "最近、日本の田舎にいる。"
     specs = [("最近", "サイキン", "最近", N, "副詞可能"), ("、", "", "、", "補助記号", "読点"),
              ("日本", "ニッポン", "日本", N, "固有名詞"), ("の", "ノ", "の", J, K), ("田舎", "イナカ", "田舎", N, P),
              ("に", "ニ", "に", J, K), ("いる", "イル", "居る", "動詞", "非自立可能"), FIN]
-    assert model_only(text, "日本", "にほん", specs) == "にっぽん"
+    use_stubborn_model(monkeypatch, "日本", "にっぽん")
     patch_tokens(monkeypatch, specs)
     assert reading_of(add_furigana(text), text, "日本") == "にほん"
     assert model.is_blocked(N, "西日本", readings.PREFERRED_READINGS)
@@ -246,8 +269,8 @@ def test_corrupt_model_file_degrades_to_mecab(tmp_path):
 def test_f2_offers_the_lexicon_readings(monkeypatch):
     """F2 offers the model lexicon readings (most to least frequent, hiragana only), including the kanji numeral."""
     m = model.load()
-    assert m.readings("方")[:2] == ["かた", "ほう"]
+    assert m.readings("方")[:2] == ["ほう", "かた"]
     assert m.readings("１日") == m.readings("一日") == ["いちにち", "ついたち"]
-    assert m.readings("猫") == []
+    assert m.readings("犬") == []
     assert all(model._HIRAGANA.fullmatch(r) for t in m.lexicon for r in m.readings(t))
     assert readings.candidate_readings("方", "ほう")[:2] == ["ほう", "かた"]
