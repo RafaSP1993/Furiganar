@@ -107,9 +107,10 @@ def doubts(rows: Iterable[list[str]], counts: clean_dataset.PartCounts, known: d
     """
     readings: dict[str, str] = {}
     ordered: list[tuple[int, int, mistral.Question]] = []
+    in_train = {corpus: parts.get("train", {}) for corpus, parts in counts.items()}
     for corpus, _, place, sentence, start, end, chunk, reading, mecab, _ in rows:
         capped = corpus in clean_dataset.CAPPED
-        usual = counts.get(corpus, {}).get("train", {}).get(chunk, {}).get(reading, 0) >= USUAL
+        usual = in_train.get(corpus, {}).get(chunk, Counter())[reading] >= USUAL
         if reading == mecab or corpus == "tanaka_pd" or capped and (int(place) >= CAP or not usual):
             continue
         name = clean_dataset.name_of(corpus, sentence, int(start))

@@ -1,5 +1,6 @@
 """Work of Mistral on the training data, without calling the API."""
 import json
+from collections import Counter
 
 import pytest
 
@@ -87,7 +88,7 @@ def test_doubts_leave_out_what_cannot_be_in_the_model(monkeypatch):
     def row(corpus, reading, place=0):
         return [corpus, "train", str(place), f"{corpus}{reading}{place}", "0", "1", "方", reading, "ほう", ""]
 
-    counts = {"ndl": {"train": {"方": {"かた": 5000, "ざま": 20}}}}
+    counts = {"ndl": {"train": {"方": Counter({"かた": 5000, "ざま": 20})}}}
     rows = [row("ndl", "かた", 1), row("ndl", "かた", 99), row("ndl", "ざま"), row("tatoeba", "かた"), row("ita", "ほう")]
     readings, questions = review.doubts(rows, counts, {})
     assert [q.sentence for q in questions] == ["tatoebaかた0", "ndlかた1"] and len(readings) == 2
