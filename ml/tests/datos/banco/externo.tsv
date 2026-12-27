@@ -1,0 +1,727 @@
+id	palabra	inicio	fin	lecturas	frase	registro	dificil	confianza	nota
+e001	方	14	15	ほう	駅に行くなら、バスより電車の方が早いと思います。	diálogo	no	alta	
+e002	方	2	3	ほう	私の方から先方に電話しておきますね。	diálogo	no	alta	
+e003	方	6	7	ほう	画面の右上の方にある設定ボタンを押してください。	manual	no	alta	
+e004	方	10	11	ほう	被害は北部より南部の方が大きかったとみられる。	noticia	no	alta	
+e005	方	11	12	ほう	正直に言うと、あの店の方が味は上だと思う。	foro	no	alta	
+e006	方	10	11	ほう	二つの案のうち、この方が費用を抑えられます。	correo	sí	alta	この方 は かた に引っぱる
+e007	方	15	16	ほう	結論から言うと、早めに相談した方がいい。	blog	no	alta	
+e008	方	18	19	ほう	雨が降りそうだから、傘を持っていった方がいいよ。	diálogo	no	alta	
+e009	方	2	3	ほう	山の方から冷たい風が吹いてきた。	blog	no	alta	
+e010	方	9	10	ほう	彼は数学より国語の方が得意らしい。	noticia	no	alta	
+e011	方	3	4	ほう	先生の方を見ると、黙ってうなずいていた。	blog	sí	alta	人の後ろの の方 (向き)
+e012	方	3	4	ほう	被告の方から新たな証拠が提出された。	noticia	sí	media	側の意味の ほう; かた とも読めるか
+e013	方	5	6	ほう	店員さんの方に目をやると、忙しそうに走り回っていた。	blog	sí	alta	人の後ろの の方 (向き)
+e014	方	2	3	ほう	窓の方に机を寄せて、部屋を広く使っています。	blog	no	alta	
+e015	方	14	15	ほう	どちらかというと、静かな曲の方をよく聴きます。	foro	no	alta	
+e016	方	15	16	ほう	年齢の割に、うちの子は背が高い方です。	blog	no	alta	
+e017	方	4	5	かた	あちらの方が本日の講師の田中先生です。	aviso	no	alta	
+e018	方	3	4	かた	受付の方が丁寧に道を教えてくれました。	blog	sí	alta	場所の後ろの の方: ほう に引っぱる
+e019	方	4	5	かた	初めての方でも安心してご参加いただけます。	aviso	no	alta	
+e020	方	3	4	かた	詳しい方がいらっしゃいましたら、ぜひ教えてください。	foro	no	alta	
+e021	方	5	6	かた	隣の部屋の方にご挨拶に行ってきた。	blog	sí	alta	場所の後ろの の方
+e022	方	5	6	かた	会員以外の方のご利用はご遠慮ください。	aviso	no	alta	
+e023	方	2	3	かた	この方は私の大学時代の恩師です。	diálogo	sí	alta	この方 は比べるときの ほう にも
+e024	方	7	8	かた	道で倒れていた方を、近所の人が助けた。	noticia	no	alta	
+e025	方	8	9	かた	お名前を呼ばれた方から順にお入りください。	aviso	no	alta	
+e026	方	5	6	かた	書類の書き方がわからないので、窓口で聞いてみた。	blog	no	alta	
+e027	方	8	9	かた	漢字の正しい読み方を辞書で確かめる。	manual	no	alta	
+e028	方	6	7	かた	先方の担当の方に資料をお送りしました。	correo	sí	alta	
+e029	方	4	5	かた	市役所の方が説明に来てくれた。	blog	sí	alta	場所の後ろの の方
+e030	方	3	4	かた	地元の方に人気のパン屋さんです。	blog	no	alta	
+e031	方	10	11	かた	向こうから歩いてくる方に道を尋ねた。	blog	no	alta	
+e032	何	0	1	なに	何が起きたのか、まだ誰にもわからない。	noticia	no	alta	
+e033	何	5	6	なに	朝ごはんに何を食べたか覚えていない。	blog	no	alta	
+e034	何	0	1	なに	何も言わずに部屋を出ていった。	noticia	no	alta	
+e035	何	0	1	なに	何か飲み物はいりますか。	diálogo	no	alta	
+e036	何	3	4	なに|なん	それは何に使う道具ですか。	diálogo	no	media	なにに と なんに、どちらも言う
+e037	何	0	1	なに	何から手をつければいいのか迷っている。	foro	no	alta	
+e038	何	0	1	なに	何をそんなに急いでいるの。	diálogo	no	alta	
+e039	何	0	1	なに	何が原因で故障したのか調べています。	manual	no	alta	
+e040	何	0	1	なに	何一つ不自由のない暮らしだった。	blog	sí	alta	数字が続く: なん に引っぱる
+e041	何	0	1	なに	何ごとも経験だと思って挑戦してみた。	blog	no	alta	
+e042	何	0	1	なに	何もかも忘れて、海でのんびりしたい。	diálogo	no	alta	
+e043	何	2	3	なに	一体何を考えているんだ。	diálogo	no	alta	
+e044	何	0	1	なに	何しに来たの？	diálogo	sí	alta	なにしに
+e045	何	0	1	なに	何よりも健康が大切です。	blog	no	alta	
+e046	何	0	1	なに	何をおいても、まず安全を確保すること。	manual	no	alta	
+e047	何	0	1	なに	何か不明な点がございましたら、お気軽にお問い合わせください。	correo	no	alta	
+e048	何	10	11	なん	困ったことがあれば、何でも相談してください。	diálogo	no	alta	
+e049	何	0	1	なん	何の話をしているのか、さっぱりわからない。	noticia	no	alta	
+e050	何	0	1	なん	何と言えばいいのか、言葉が見つからない。	blog	no	alta	
+e051	何	3	4	なん|なに	当店を何で知りましたか。	aviso	no	media	なんで と なにで、どちらも言う
+e052	何	0	1	なん	何だか今日は朝から体がだるい。	blog	no	alta	
+e053	何	0	1	なん	何て素敵な景色なんだろう。	diálogo	sí	alta	なんて
+e054	何	0	1	なん	何とかして締め切りに間に合わせたい。	correo	no	alta	
+e055	何	4	5	なん	それって何のこと？	diálogo	no	alta	
+e056	何	0	1	なん	何で泣いているの？	diálogo	sí	alta	理由の なんで
+e057	何	0	1	なん	何だろう、この変な匂いは。	diálogo	no	alta	
+e058	何	0	1	なん	何の役にも立たない議論が続いた。	noticia	no	alta	
+e059	何	0	1	なん	何という名前の花ですか。	diálogo	no	alta	
+e060	何	0	1	なん	何でそんなに怒っているのか、理由を聞かせて。	diálogo	no	alta	
+e061	何	0	1	なん	何のために勉強するのか、改めて考えてみた。	blog	no	alta	
+e062	何	0	1	なん	何でもないよ、気にしないで。	diálogo	no	alta	
+e063	何	0	1	なん	何と、優勝したのは新人の選手だった。	noticia	sí	alta	なんと
+e064	今日	0	2	きょう	今日は朝から雨が降り続いている。	noticia	no	alta	
+e065	今日	0	2	きょう	今日の夕飯はカレーにしようかな。	blog	no	alta	
+e066	今日	0	2	きょう	今日中に返事をいただけますか。	correo	no	alta	
+e067	今日	0	2	きょう	今日の会議は三時に延期になりました。	correo	no	alta	
+e068	今日	0	2	きょう	今日の天気は晴れのち曇りでしょう。	noticia	no	alta	
+e069	今日	0	2	きょう	今日に限って財布を家に忘れてきた。	blog	no	alta	
+e070	今日	0	2	きょう	今日発売の雑誌を買いに行った。	blog	no	alta	
+e071	今日	0	2	きょう	今日は何曜日だっけ？	diálogo	no	alta	
+e072	今日	2	4	きょう	店は今日から三日間休業します。	aviso	no	alta	
+e073	今日	0	2	きょう	今日の午後、首相は記者会見を開いた。	noticia	sí	alta	報道の文体は こんにち に引っぱる
+e074	今日	0	2	きょう	今日のニュースで地震の速報を見た。	blog	no	alta	
+e075	今日	0	2	きょう	今日まで黙っていて、ごめんなさい。	diálogo	no	alta	
+e076	今日	0	2	きょう	今日の献立は、鶏の照り焼きとみそ汁です。	blog	no	alta	
+e077	今日	0	2	きょう	今日の時点で、申し込みは百件を超えた。	noticia	sí	media	報道の文体; こんにち と読む人もいる
+e078	今日	0	2	きょう	今日締め切りの書類がまだ終わっていない。	correo	no	alta	
+e079	今日	0	2	きょう	今日は早めに寝て、明日に備えます。	diálogo	no	alta	
+e080	今日	0	2	こんにち	今日の日本経済を支えているのは中小企業だ。	enciclopedia	sí	media	きょう もありうる
+e081	今日	5	7	こんにち	この技術は今日では広く使われている。	enciclopedia	sí	alta	
+e082	今日	0	2	こんにち	今日に至るまで、その謎は解明されていない。	enciclopedia	no	alta	
+e083	今日	0	2	こんにち	今日の情報社会において、個人情報の保護は重要な課題である。	enciclopedia	sí	alta	
+e084	今日	9	11	こんにち	戦後の復興を経て、今日の繁栄がある。	enciclopedia	sí	alta	
+e085	今日	0	2	こんにち	今日では当たり前のスマートフォンも、二十年前には存在しなかった。	blog	sí	alta	
+e086	今日	11	13	こんにち|きょう	この祭りは江戸時代から今日まで受け継がれてきた。	enciclopedia	sí	media	どちらでも
+e087	今日	0	2	こんにち	今日的な課題として、少子化が挙げられる。	enciclopedia	no	alta	
+e088	今日	0	2	こんにち	今日、環境問題への関心はかつてないほど高まっている。	noticia	sí	media	
+e089	今日	0	2	こんにち	今日の医学では、この病気は治療可能とされている。	enciclopedia	sí	alta	
+e090	今日	7	9	こんにち|きょう	創業者の理念は今日も社員に受け継がれている。	blog	sí	media	どちらでも
+e091	今日	0	2	こんにち	今日に伝わる多くの民話は、口承によって残された。	enciclopedia	no	alta	
+e092	今日	0	2	こんにち	今日の教育制度の原型は明治時代に作られた。	enciclopedia	sí	alta	
+e093	今日	0	2	こんにち	今日では考えられないような風習が、当時は普通だった。	enciclopedia	sí	alta	
+e094	今日	0	2	こんにち	今日の国際社会では、多国間の協力が欠かせない。	enciclopedia	sí	alta	
+e095	今日	5	7	こんにち	彼の研究は今日の物理学の基礎となった。	enciclopedia	sí	alta	
+e096	一日	0	2	いちにち	一日中、部屋の片付けをしていた。	blog	no	alta	
+e097	一日	0	2	いちにち	一日に三回、食後に飲んでください。	manual	no	alta	
+e098	一日	5	7	いちにち	この仕事は一日では終わりそうにない。	diálogo	no	alta	
+e099	一日	0	2	いちにち	1日あたりの利用者は約五千人です。	noticia	no	alta	
+e100	一日	0	2	いちにち	一日も早い復旧が望まれる。	noticia	no	alta	
+e101	一日	2	4	いちにち	雨で一日ずっと家にいた。	blog	no	alta	
+e102	一日	0	2	いちにち	1日2時間までなら、ゲームをしてもいい。	diálogo	no	alta	
+e103	一日	3	5	いちにち	4月は一日も休まずに練習した。	blog	sí	alta	月の後: ついたち に引っぱる
+e104	一日	7	9	いちにち	五月の連休は、一日だけ実家に帰る予定だ。	blog	sí	alta	月の後: ついたち に引っぱる
+e105	一日	0	2	いちにち	一日の始まりに、コーヒーを一杯飲む。	blog	no	alta	
+e106	一日	0	2	いちにち	一日おきに水やりをしてください。	manual	no	alta	
+e107	一日	3	5	いちにち	遠足は一日がかりの大仕事だった。	blog	no	alta	
+e108	一日	0	2	いちにち	1日10分だけでも、毎日続けることが大切です。	blog	no	alta	
+e109	一日	3	5	いちにち	3月は1日だけ有給休暇を取った。	blog	sí	alta	「月 + 1日」: 今のルールなら ついたち
+e110	一日	0	2	いちにち	一日一善を心がけている。	blog	no	alta	
+e111	一日	0	2	いちにち	一日の売り上げが過去最高を記録した。	noticia	no	alta	
+e112	一日	3	5	ついたち	来月の一日から新しい料金が適用されます。	aviso	sí	alta	「…月」の直後ではない
+e113	一日	2	4	ついたち	四月一日は入社式があります。	correo	no	alta	
+e114	一日	2	4	ついたち	4月1日に新しい制度が始まる。	noticia	no	alta	
+e115	一日	2	4	ついたち	毎月一日は映画が安く見られる日です。	blog	sí	alta	「…月」がない
+e116	一日	2	4	ついたち	毎月1日に家賃を振り込んでいる。	blog	sí	alta	「…月」がない
+e117	一日	0	2	ついたち	一日と十五日には神社にお参りをする。	blog	sí	alta	「…月」がない
+e118	一日	2	4	ついたち	一月一日は国民の祝日である。	enciclopedia	no	alta	
+e119	一日	2	4	ついたち	十月一日付で、営業部に異動になった。	correo	no	alta	
+e120	一日	5	7	ついたち	店は12月1日から営業を再開する。	noticia	no	alta	
+e121	一日	7	9	ついたち	締め切りは来月一日の正午です。	correo	sí	alta	
+e122	一日	2	4	ついたち	七月一日は海開きの日だ。	blog	no	alta	
+e123	一日	0	2	ついたち	一日から月末までの売り上げを集計する。	manual	sí	alta	「…月」がない
+e124	一日	2	4	ついたち	毎月１日と15日はポイント二倍デーです！	aviso	sí	alta	「…月」がない
+e125	一日	10	12	ついたち	次回の定例会は、三月一日に開催します。	correo	no	alta	
+e126	一日	6	8	ついたち	給料日は毎月一日です。	correo	sí	alta	「…月」がない
+e127	一日	2	4	ついたち	6月1日、衣替えの季節になった。	blog	no	alta	
+e128	分	3	4	ぶん	自分の分は自分で払います。	diálogo	no	alta	
+e129	分	9	10	ぶん	ケーキを家族の人数分に切り分けた。	receta	no	alta	
+e130	分	3	4	ぶん	余った分は冷凍しておくと便利です。	receta	no	alta	
+e131	分	2	3	ぶん	三日分の食料を用意しておきましょう。	aviso	sí	alta	数字の後: ふん に引っぱる
+e132	分	2	3	ぶん	2人分の材料を書いておきます。	receta	sí	alta	数字の後
+e133	分	2	3	ぶん	彼の分まで頑張ろうと決めた。	blog	no	alta	
+e134	分	0	1	ぶん	分をわきまえた発言を心がけたい。	noticia	no	alta	
+e135	分	2	3	ぶん	一回分の薬を小分けにした。	manual	sí	alta	数字の後
+e136	分	3	4	ぶん	遅れた分を取り戻すために残業した。	correo	no	alta	
+e137	分	2	3	ぶん	その分、来月は少し楽になるはずだ。	blog	no	alta	
+e138	分	3	4	ぶん	1週間分の着替えをかばんに詰めた。	blog	sí	alta	数字の後
+e139	分	3	4	ぶん	3か月分の家賃を前払いした。	correo	sí	alta	数字の後
+e140	分	4	5	ぶん	足りない分は後で振り込みます。	correo	no	alta	
+e141	分	3	4	ぶん	10回分の回数券を買った。	blog	sí	alta	数字の後
+e142	分	3	4	ぶん	出した分だけ結果が返ってくる。	blog	no	alta	
+e143	分	2	3	ぶん	5人分の席を予約しておいた。	diálogo	sí	alta	数字の後
+e144	分	4	5	ぶん	全体の4分の1が高齢者だ。	enciclopedia	sí	alta	分数: ぶん
+e145	分	7	8	ふん	駅から歩いて5分ほどの場所です。	aviso	no	alta	
+e146	分	1	2	ふん	7分ほど煮込んだら火を止めてください。	receta	no	alta	
+e147	分	7	8	ふん	会議は2時15分に始まります。	correo	no	alta	
+e148	分	1	2	ふん	二分だけ待ってください。	diálogo	no	alta	
+e149	分	2	3	ふん	約9分遅れで電車が到着した。	noticia	no	alta	
+e150	分	6	7	ふん	毎朝7時45分に家を出る。	blog	no	alta	
+e151	分	3	4	ふん	三時五分前に集合してください。	aviso	no	alta	
+e152	分	3	4	ふん	あと2分で始まるよ、急いで！	diálogo	no	alta	
+e153	分	2	3	ふん	25分間の休憩をはさみます。	aviso	no	alta	
+e154	分	1	2	ふん	5分以上加熱しないでください。	manual	no	alta	
+e155	分	2	3	ふん	52分の映像作品が上映された。	noticia	no	alta	
+e156	分	3	4	ふん	7時2分の電車に乗り遅れた。	blog	no	alta	
+e157	分	10	11	ふん	毎回、授業の最初の5分で小テストをする。	blog	no	alta	
+e158	分	2	3	ふん	十五分おきにバスが来る。	aviso	no	alta	
+e159	分	8	9	ふん	待ち時間は約45分です。	aviso	no	alta	
+e160	分	1	2	ぷん	3分ほどで温まります。	receta	no	alta	
+e161	分	1	2	ぷん	1分も無駄にできない状況だ。	noticia	no	alta	
+e162	分	1	2	ぷん	何分くらいかかりますか。	diálogo	no	alta	
+e163	分	1	2	ぷん	6分間ゆでてください。	receta	no	alta	
+e164	分	2	3	ぷん	30分後にもう一度お電話します。	correo	no	alta	
+e165	分	3	4	ぷん	毎日8分だけ瞑想している。	blog	no	alta	
+e166	分	1	2	ぷん	三分で読める短い記事です。	blog	no	alta	
+e167	分	9	10	ぷん	締め切りまで残り1分だ！	diálogo	no	alta	
+e168	分	2	3	ぷん	40分ほど並んでやっと入れた。	blog	no	alta	
+e169	分	1	2	ぷん	一分一秒を争う状況だ。	noticia	no	alta	
+e170	分	4	5	ぷん	6時16分発の新幹線を予約した。	correo	no	alta	
+e171	分	2	3	ぷん	18分の遅れが出ています。	aviso	no	alta	
+e172	分	3	4	ぷん	何時何分に集合ですか。	diálogo	no	alta	
+e173	分	1	2	ぷん	四分ほど蒸らしてから食べてください。	receta	no	alta	
+e174	分	5	6	ぷん	1時間20分の長編映画だった。	blog	no	alta	
+e175	分	5	6	ぷん	2時間30分の講演を最後まで聞いた。	blog	no	alta	
+e176	十分	10	12	じゅうぶん	試験の前日は、睡眠を十分にとっておくこと。	manual	no	alta	
+e177	十分	3	5	じゅうぶん	時間は十分にあるから、焦らなくていい。	diálogo	no	alta	
+e178	十分	7	9	じゅうぶん	それだけあれば十分です。	diálogo	no	alta	
+e179	十分	0	2	じゅうぶん	十分な説明がないまま、計画が進められた。	noticia	no	alta	
+e180	十分	3	5	じゅうぶん	水分を十分補給しながら作業してください。	aviso	no	alta	
+e181	十分	0	2	じゅうぶん	十分に気をつけて運転してね。	diálogo	no	alta	
+e182	十分	3	5	じゅうぶん	予算は十分確保されている。	noticia	no	alta	
+e183	十分	6	8	じゅうぶん	彼の実力なら十分合格できるだろう。	blog	no	alta	
+e184	十分	5	7	じゅうぶん	大人二人で十分な量でした。	receta	sí	alta	数字が近い
+e185	十分	4	6	じゅうぶん	一人でも十分楽しめるゲームです。	blog	sí	alta	数字が近い
+e186	十分	0	2	じゅうぶん	十分な証拠がそろっていない。	noticia	no	alta	
+e187	十分	5	7	じゅうぶん	三日あれば十分だと思う。	diálogo	sí	alta	数字が近い
+e188	十分	3	5	じゅうぶん	換気を十分に行ってください。	manual	no	alta	
+e189	十分	0	2	じゅうぶん	十分に注意を払う必要がある。	noticia	no	alta	
+e190	十分	5	7	じゅうぶん	ご飯はもう十分いただきました。	diálogo	no	alta	
+e191	十分	5	7	じゅうぶん	準備期間は十分とは言えない。	noticia	no	alta	
+e192	十分	0	2	じゅっぷん|じっぷん	十分ほど待ってもらえますか。	diálogo	sí	alta	漢字の 十分: じゅうぶん に引っぱる
+e193	十分	14	17	じゅっぷん|じっぷん	新しい図書館は、駅から歩いて10分ほどの場所にある。	aviso	no	alta	
+e194	十分	0	2	じゅっぷん|じっぷん	十分後に出発します。	aviso	sí	alta	漢字の 十分
+e195	十分	0	3	じゅっぷん|じっぷん	10分の休憩を挟んで、後半が始まります。	aviso	no	alta	
+e196	十分	3	6	じゅっぷん|じっぷん	会議が10分遅れて始まった。	noticia	no	alta	
+e197	十分	0	2	じゅっぷん|じっぷん	十分間隔でバスが運行している。	aviso	sí	alta	漢字の 十分
+e198	十分	2	4	じゅっぷん|じっぷん	毎朝十分だけ早く起きるようにしている。	blog	sí	media	「十分早く」(じゅうぶん) とも読める
+e199	十分	2	5	じゅっぷん|じっぷん	3時10分に待ち合わせしよう。	diálogo	no	alta	
+e200	十分	0	2	じゅっぷん|じっぷん	十分ほどで戻りますので、お待ちください。	aviso	sí	alta	漢字の 十分
+e201	十分	6	9	じゅっぷん|じっぷん	電子レンジで10分加熱する。	receta	no	alta	
+e202	十分	0	3	じゅっぷん|じっぷん	１０分以内にご記入ください。	aviso	no	alta	
+e203	十分	3	5	じゅっぷん|じっぷん	歩いて十分の距離にコンビニがある。	blog	sí	alta	漢字の 十分
+e204	十分	5	8	じゅっぷん|じっぷん	この料理は10分で作れます。	receta	no	alta	
+e205	十分	6	8	じゅっぷん|じっぷん	授業開始から十分が過ぎた。	noticia	sí	alta	漢字の 十分
+e206	十分	3	6	じゅっぷん|じっぷん	2時間10分の長い映画だった。	blog	no	alta	
+e207	十分	0	2	じゅっぷん|じっぷん	十分の遅刻で済んでよかった。	diálogo	sí	alta	漢字の 十分
+e208	人気	9	11	にんき	この店は若い女性に人気がある。	blog	no	alta	
+e209	人気	0	2	にんき	人気の商品はすぐに売り切れてしまう。	aviso	no	alta	
+e210	人気	5	7	にんき	今年一番の人気作品が発表された。	noticia	no	alta	
+e211	人気	9	11	にんき	彼は子どもたちに大人気の先生だ。	blog	no	alta	
+e212	人気	0	2	にんき	人気ランキングで一位になった。	noticia	no	alta	
+e213	人気	3	5	にんき	週末は人気が集中するので、予約をおすすめします。	aviso	no	alta	
+e214	人気	2	4	にんき	全く人気のない候補者が当選した。	noticia	sí	media	「人気のない」は ひとけ に引っぱる
+e215	人気	0	2	にんき	人気が出始めたのは、テレビで紹介されてからだ。	blog	no	alta	
+e216	人気	4	6	にんき	夏休みに人気の旅行先を紹介します。	blog	no	alta	
+e217	人気	3	5	にんき	根強い人気を誇るロングセラー商品です。	aviso	no	alta	
+e218	人気	0	2	にんき	人気のない商品は、来月で販売を終了します。	aviso	sí	media	「人気のない」は ひとけ に引っぱる
+e219	人気	0	2	にんき	人気歌手のコンサートに行った。	blog	no	alta	
+e220	人気	5	7	にんき	犬の名前で人気なのは「ココ」らしい。	blog	no	alta	
+e221	人気	5	7	にんき	若者の間で人気が高まっている。	noticia	no	alta	
+e222	人気	0	2	にんき	人気投票の結果は来週発表です。	aviso	no	alta	
+e223	人気	3	5	にんき	地元で人気のラーメン屋に並んだ。	blog	no	alta	
+e224	人気	5	7	ひとけ	夜の公園は人気がなく、少し怖かった。	blog	no	alta	
+e225	人気	0	2	ひとけ	人気のない路地は避けて帰りましょう。	aviso	no	alta	
+e226	人気	10	12	ひとけ	深夜の駅のホームには人気がまったくなかった。	blog	no	alta	
+e227	人気	0	2	ひとけ	人気のない山道を一人で歩いた。	blog	no	alta	
+e228	人気	0	2	ひとけ	人気の少ない早朝に散歩をするのが好きだ。	blog	sí	media	「人気の少ない」は にんき とも
+e229	人気	9	11	ひとけ	廃校になった校舎は人気もなく静まり返っていた。	blog	no	alta	
+e230	人気	0	2	ひとけ	人気のない場所で一人にならないように注意してください。	aviso	no	alta	
+e231	人気	4	6	ひとけ	店内には人気がなく、店員の姿も見えなかった。	blog	sí	media	店: にんき に引っぱる
+e232	人気	8	10	ひとけ|にんき	雨の日の遊園地は人気がなかった。	blog	sí	media	どちらでも
+e233	人気	0	2	ひとけ	人気のない夜道で、後ろから足音が聞こえた。	blog	no	alta	
+e234	人気	6	8	ひとけ	冬の別荘地は人気が絶え、ひっそりとしている。	blog	no	alta	
+e235	人気	6	8	ひとけ	別荘の周りは人気がなく、聞こえるのは鳥の声だけだった。	blog	no	alta	
+e236	人気	14	16	ひとけ	住宅街から少し離れると、急に人気がなくなる。	blog	no	alta	
+e237	人気	0	2	ひとけ	人気の絶えた商店街に、冷たい風が吹いていた。	blog	sí	media	商店街: にんき に引っぱる
+e238	人気	10	12	ひとけ	平日の昼間の映画館は人気もまばらだった。	blog	sí	media	映画館: にんき に引っぱる
+e239	生物	0	2	せいぶつ	生物の授業で細胞について学んだ。	enciclopedia	no	alta	
+e240	生物	5	7	せいぶつ	深海に住む生物の多くは、まだ研究されていない。	enciclopedia	no	media	いきもの とも
+e241	生物	4	6	せいぶつ	大学では生物学を専攻している。	blog	no	alta	
+e242	生物	4	6	せいぶつ	地球上に生物が誕生したのは約四十億年前とされる。	enciclopedia	no	alta	
+e243	生物	2	4	せいぶつ	外来生物の駆除が進められている。	noticia	no	alta	
+e244	生物	0	2	せいぶつ	生物の多様性を守ることが求められている。	noticia	no	alta	
+e245	生物	3	5	せいぶつ	火星に生物が存在した可能性がある。	noticia	no	alta	
+e246	生物	0	2	せいぶつ	生物兵器の使用は国際法で禁止されている。	noticia	no	alta	
+e247	生物	3	5	せいぶつ	高校で生物を選択した。	blog	no	alta	
+e248	生物	0	2	せいぶつ	生物の進化について解説した本を読んだ。	blog	no	alta	
+e249	生物	3	5	せいぶつ	単細胞生物は一つの細胞からできている。	enciclopedia	no	alta	
+e250	生物	0	2	せいぶつ	生物の教科書を忘れてしまった。	diálogo	no	alta	
+e251	生物	11	13	せいぶつ	絶滅危惧種に指定された生物の一覧を見る。	enciclopedia	no	alta	
+e252	生物	8	10	せいぶつ	この湖には珍しい生物が多く生息している。	enciclopedia	no	media	いきもの とも
+e253	生物	0	2	せいぶつ	生物の分類は、界・門・綱などの階級で表される。	enciclopedia	no	alta	
+e254	生物	0	2	せいぶつ	生物部の部員が池の水質を調べた。	noticia	no	alta	
+e255	生物	0	2	なまもの	生物ですので、お早めにお召し上がりください。	aviso	no	alta	
+e256	生物	5	7	なまもの	この商品は生物のため、返品はお受けできません。	aviso	no	alta	
+e257	生物	3	5	なまもの	夏場は生物の配送に保冷剤が欠かせない。	noticia	no	alta	
+e258	生物	5	7	なまもの	刺身などの生物は冷蔵庫で保存してください。	manual	no	alta	
+e259	生物	0	2	なまもの	生物は傷みやすいので、当日中に食べてね。	diálogo	no	alta	
+e260	生物	4	6	なまもの	お中元に生物を送るのは避けたほうがいい。	blog	no	alta	
+e261	生物	5	7	なまもの	クール便で生物を発送しました。	correo	no	alta	
+e262	生物	0	2	なまもの	生物につき、到着後すぐに冷蔵庫へ入れてください。	aviso	no	alta	
+e263	生物	4	6	なまもの	妊娠中は生物を控えるように医者に言われた。	blog	no	alta	
+e264	生物	0	2	なまもの	生物のお届けは、ご在宅の日時をご指定ください。	aviso	no	alta	
+e265	生物	4	6	なまもの	弁当には生物を入れないようにしている。	blog	no	alta	
+e266	生物	8	10	なまもの	生魚や生卵などの生物は、加熱してから与えてください。	manual	no	alta	
+e267	生物	0	2	なまもの	生物の賞味期限は、冷蔵で二日以内です。	aviso	no	alta	
+e268	生物	7	9	なまもの	旅行のお土産に生物はあまり向いていない。	blog	no	alta	
+e269	生物	0	2	なまもの|せいぶつ	生物を扱う店では、衛生管理が特に重要だ。	manual	sí	media	どちらでも
+e270	生物	3	5	いきもの|せいぶつ	小さな生物の命も大切にしなさいと祖母は言った。	blog	sí	media	どちらでも
+e271	生物	0	2	いきもの|せいぶつ	生物はみな、いつか死ぬ運命にある。	blog	sí	media	どちらでも
+e272	生物	8	10	いきもの|せいぶつ	この池にはどんな生物がいるのかな。	diálogo	sí	media	どちらでも
+e273	側	4	5	がわ	道路の右側を歩いてください。	aviso	no	alta	
+e274	側	2	3	がわ	会社側は責任を認めていない。	noticia	no	alta	
+e275	側	17	18	がわ	新幹線では、いつも富士山が見える窓側の席を選ぶ。	blog	no	alta	
+e276	側	3	4	がわ	相手の側に立って考えることが大切だ。	blog	sí	alta	「の側に立つ」: そば に引っぱる
+e277	側	4	5	がわ	消費者の側から見た問題点をまとめた。	noticia	no	alta	
+e278	側	3	4	がわ	箱の内側に説明書が入っている。	manual	no	alta	
+e279	側	5	6	がわ	川の向こう側に小さな村がある。	blog	no	alta	
+e280	側	4	5	がわ	被害者の側の弁護士が会見を開いた。	noticia	no	alta	
+e281	側	1	2	がわ	北側の窓から富士山が見える。	blog	no	alta	
+e282	側	2	3	がわ	日本側の代表団が到着した。	noticia	no	alta	
+e283	側	2	3	がわ	学校側の説明に、保護者は納得しなかった。	noticia	no	alta	
+e284	側	3	4	がわ	体の左側に痛みを感じる。	blog	no	alta	
+e285	側	4	5	がわ	ドアの外側から鍵をかけた。	manual	no	alta	
+e286	側	5	6	がわ	机のこちら側に座ってください。	diálogo	no	alta	
+e287	側	2	3	がわ	反対側のホームに電車が来た。	aviso	no	alta	
+e288	側	2	3	がわ	売る側の都合ばかり優先されている。	foro	no	alta	
+e289	側	2	3	そば	母の側を離れようとしない子どもだった。	blog	sí	media	がわ とも
+e290	側	4	5	そば|がわ	ベッドの側に椅子を置いて、一晩中看病した。	blog	sí	media	どちらでも
+e291	側	4	5	そば	駅のすぐ側に新しいカフェができた。	blog	no	alta	
+e292	側	2	3	そば	すぐ側にいるのに、気づかなかった。	diálogo	no	alta	
+e293	側	3	4	そば	いつも側にいてくれてありがとう。	diálogo	no	alta	
+e294	側	2	3	そば	火の側に子どもを近づけないでください。	aviso	sí	media	
+e295	側	9	10	そば	彼女は一日中、犬の側から離れなかった。	blog	sí	media	
+e296	側	2	3	そば|がわ	家の側を流れる小川で、よく遊んだ。	blog	sí	media	どちらでも
+e297	側	0	1	そば	側に寄って、よく見てごらん。	diálogo	no	alta	
+e298	側	2	3	そば	誰か側にいてほしいと思う夜もある。	blog	no	alta	
+e299	側	2	3	そば|がわ	私の側から離れないでね。	diálogo	sí	media	どちらでも
+e300	側	5	6	そば	祖父は孫の側で静かに眠っていた。	blog	sí	media	
+e301	側	5	6	そば	学校のすぐ側に住んでいます。	foro	no	alta	
+e302	側	0	1	そば	側で見ていた友人が、思わず笑い出した。	blog	no	alta	
+e303	側	2	3	そば	夫の側に寄り添い、最期を看取った。	blog	sí	media	
+e304	側	2	3	そば|がわ	池の側のベンチで本を読んだ。	blog	sí	media	どちらでも
+e305	市場	2	4	しじょう	株式市場は朝から大きく値下がりした。	noticia	no	alta	
+e306	市場	2	4	しじょう	海外市場への進出を検討している。	noticia	no	alta	
+e307	市場	0	2	しじょう	市場調査の結果をもとに新商品を開発した。	noticia	no	alta	
+e308	市場	4	6	しじょう	中古車の市場は拡大を続けている。	noticia	no	alta	
+e309	市場	0	2	しじょう	市場のニーズに合った製品を作ることが大切だ。	blog	no	alta	
+e310	市場	2	4	しじょう	労働市場の需給が引き締まっている。	noticia	no	alta	
+e311	市場	0	2	しじょう	市場規模は約三千億円とみられる。	noticia	no	alta	
+e312	市場	2	4	しじょう	魚の市場価格が高騰している。	noticia	sí	alta	魚: いちば に引っぱる
+e313	市場	5	7	しじょう	新規参入で市場の競争が激しくなった。	noticia	no	alta	
+e314	市場	2	4	しじょう	為替市場では円安が進んだ。	noticia	no	alta	
+e315	市場	2	4	しじょう	国内市場は縮小傾向にある。	noticia	no	alta	
+e316	市場	3	5	しじょう	野菜の市場動向をまとめたレポートです。	noticia	sí	alta	野菜: いちば に引っぱる
+e317	市場	0	2	しじょう	市場経済への移行が進んだ。	enciclopedia	no	alta	
+e318	市場	7	9	しじょう	スマホゲームの市場に大手企業が参入した。	noticia	no	alta	
+e319	市場	2	4	しじょう	金融市場の混乱が続いている。	noticia	no	alta	
+e320	市場	0	2	しじょう	市場に出回る偽物に注意してください。	aviso	sí	media	
+e321	市場	3	5	いちば	朝早く市場に行って、新鮮な魚を買った。	blog	no	alta	
+e322	市場	0	2	いちば	市場の食堂で海鮮丼を食べた。	blog	no	alta	
+e323	市場	6	8	いちば	毎週日曜日に市場が開かれる。	aviso	no	alta	
+e324	市場	0	2	いちば	市場で野菜を売っているおばあさんと仲良くなった。	blog	no	alta	
+e325	市場	3	5	いちば	旅先の市場を歩くのが好きだ。	blog	no	alta	
+e326	市場	0	2	いちば	市場の活気ある声が響いていた。	blog	no	alta	
+e327	市場	3	5	いちば	地元の市場で果物を安く買える。	blog	no	alta	
+e328	市場	0	2	いちば	市場の価格は、スーパーより安いことが多い。	blog	sí	media	「市場の価格」: しじょう に引っぱる
+e329	市場	1	3	いちば	魚市場のせりを見学した。	blog	no	alta	
+e330	市場	0	2	いちば	市場の競りは早朝四時から始まる。	blog	no	alta	
+e331	市場	5	7	いちば	ベトナムの市場で、色とりどりの果物を見た。	blog	no	alta	
+e332	市場	0	2	いちば	市場の入り口で待ち合わせしましょう。	diálogo	no	alta	
+e333	市場	2	4	いちば	青物市場に野菜を仕入れに行く。	blog	no	alta	
+e334	市場	0	2	いちば	市場に並ぶ旬の食材を紹介します。	blog	sí	media	しじょう とも
+e335	市場	5	7	いちば	祖母は毎朝市場で買い物をしていた。	blog	no	alta	
+e336	市場	0	2	いちば	市場が閉まる前に、急いで買い物を済ませた。	diálogo	no	alta	
+e337	後	3	4	あと	食事の後で薬を飲んでください。	manual	no	alta	
+e338	後	0	1	あと	後で必ず折り返し電話します。	correo	no	alta	
+e339	後	7	8	あと	授業が終わった後、図書館に寄った。	blog	no	alta	
+e340	後	0	1	あと	後のことは私に任せてください。	diálogo	no	alta	
+e341	後	0	1	あと	後から追いかけるので、先に行っていて。	diálogo	no	alta	
+e342	後	5	6	あと	雨が降った後は道がぬかるむ。	blog	no	alta	
+e343	後	0	1	あと	後五分で到着します。	aviso	no	alta	
+e344	後	2	3	あと	彼の後について歩いた。	blog	no	alta	
+e345	後	0	1	あと	後片付けは全員でやりましょう。	aviso	no	alta	
+e346	後	3	4	あと	祭りの後の静けさが寂しい。	blog	no	alta	
+e347	後	0	1	あと	後に引けない状況になった。	noticia	no	alta	
+e348	後	3	4	あと	仕事の後に一杯飲みに行こう。	diálogo	no	alta	
+e349	後	7	8	あと	今さら謝っても後の祭りだ。	diálogo	no	alta	
+e350	後	6	7	あと	説明を聞いた後で、質問の時間を設けます。	aviso	no	alta	
+e351	後	4	5	あと	列の一番後に並んだ。	blog	no	alta	
+e352	後	0	1	あと	後から考えると、あれが転機だった。	blog	no	alta	
+e353	後	2	3	ご	三日後に結果が出ます。	manual	no	alta	
+e354	後	3	4	ご	一週間後に再検査を受けてください。	manual	no	alta	
+e355	後	2	3	ご	退院後は自宅で療養する予定だ。	blog	no	alta	
+e356	後	2	3	ご	2年後の大会に向けて準備を進める。	noticia	no	alta	
+e357	後	2	3	ご	帰国後、すぐに新しい仕事を始めた。	blog	no	alta	
+e358	後	2	3	ご	手術後の経過は良好です。	noticia	no	alta	
+e359	後	2	3	ご	終了後にアンケートにご協力ください。	aviso	no	alta	
+e360	後	4	5	ご	地震発生後、交通機関がまひした。	noticia	no	alta	
+e361	後	2	3	ご	数年後には完成する見込みだ。	noticia	no	alta	
+e362	後	2	3	ご	到着後、受付でお名前をお伝えください。	aviso	no	alta	
+e363	後	2	3	ご	卒業後の進路について先生と相談した。	blog	no	alta	
+e364	後	3	4	ご	30分後にもう一度確認してください。	manual	no	alta	
+e365	後	2	3	ご	使用後は必ず電源を切ってください。	manual	no	alta	
+e366	後	2	3	ご	結婚後も仕事を続けるつもりです。	blog	no	alta	
+e367	後	2	3	ご	開始後十分間は入場できません。	aviso	no	alta	
+e368	後	2	3	ご	調理後、すぐに冷蔵庫で冷やす。	receta	no	alta	
+e369	後	5	6	のち	明日は晴れ後曇りの予報です。	noticia	no	alta	
+e370	後	0	1	のち	後に彼は有名な作家となった。	enciclopedia	sí	alta	あとに に引っぱる
+e371	後	0	1	のち	後ほど担当者からご連絡いたします。	correo	no	alta	
+e372	後	6	7	のち	その出来事は後の歴史に大きな影響を与えた。	enciclopedia	sí	alta	あとの に引っぱる
+e373	後	0	1	のち	後の世まで語り継がれる名演説だった。	enciclopedia	no	alta	
+e374	後	2	3	のち	曇り後雨となるでしょう。	noticia	no	alta	
+e375	後	7	8	のち	一度離れたが、後に再び故郷へ戻った。	blog	sí	alta	あとに に引っぱる
+e376	後	2	3	のち	彼の後の人生は、決して楽ではなかった。	enciclopedia	sí	media	あとの とも
+e377	後	0	1	のち	後の調査で、新たな事実が判明した。	noticia	sí	media	あとの とも
+e378	後	0	1	のち	後ほどお伺いします。	correo	no	alta	
+e379	後	3	4	のち	少年は後の大統領である。	enciclopedia	sí	alta	
+e380	後	0	1	のち|あと	後に続く世代のために森を守りたい。	enciclopedia	sí	media	あとに続く のほうが多いか; どちらでも
+e381	後	0	1	のち	後の研究者たちによって、その説は否定された。	enciclopedia	sí	alta	
+e382	後	0	1	のち	後に明らかになったことだが、犯人は内部の人間だった。	noticia	sí	alta	
+e383	後	4	5	のち	詳しくは後ほど説明します。	correo	no	alta	
+e384	後	12	13	のち	午前中は晴れ、午後は曇り後一時雨。	noticia	no	alta	
+e385	後	2	3	ご|あと	その後、二人は一度も会っていない。	blog	sí	media	どちらでも
+e386	後	2	3	ご|あと	その後の調べで、男の身元が分かった。	noticia	sí	media	どちらでも
+e387	間	6	7	あいだ	東京と大阪の間を新幹線で移動した。	blog	no	alta	
+e388	間	4	5	あいだ	夏休みの間、祖父の家で過ごした。	blog	no	alta	
+e389	間	3	4	あいだ	二人の間に何があったのか、誰も知らない。	blog	no	alta	
+e390	間	3	4	あいだ	留守の間に荷物が届いていた。	blog	no	alta	
+e391	間	3	4	あいだ	若者の間で流行している言葉を調べた。	noticia	no	alta	
+e392	間	4	5	あいだ	木と木の間にハンモックを張った。	blog	no	alta	
+e393	間	5	6	あいだ	しばらくの間、休業いたします。	aviso	no	alta	
+e394	間	2	3	あいだ	長い間お世話になりました。	correo	no	alta	
+e395	間	3	4	あいだ	会議の間ずっと眠そうにしていた。	blog	no	alta	
+e396	間	2	3	あいだ	本の間に挟まっていた写真を見つけた。	blog	no	alta	
+e397	間	3	4	あいだ	両国の間で協定が結ばれた。	noticia	no	alta	
+e398	間	4	5	あいだ	歯と歯の間に食べ物が挟まった。	blog	no	alta	
+e399	間	7	8	あいだ	雨が降っている間は外に出ないでおこう。	diálogo	no	alta	
+e400	間	4	5	あいだ	三年もの間、一度も帰省しなかった。	blog	no	alta	
+e401	間	6	7	あいだ	授業と授業の間に軽食をとる。	blog	no	alta	
+e402	間	4	5	あいだ	線と線の間を塗りつぶしてください。	manual	no	alta	
+e403	間	5	6	ま	あっという間に一年が過ぎた。	blog	no	alta	
+e404	間	3	4	ま	いつの間にか眠ってしまった。	blog	no	alta	
+e405	間	2	3	ま	少し間を置いてから返事をした。	blog	no	alta	
+e406	間	0	1	ま	間もなく電車が参ります。	aviso	no	alta	
+e407	間	2	3	ま	話の間の取り方が上手な人だ。	blog	sí	alta	「話の間」: あいだ に引っぱる
+e408	間	2	3	ま	寝る間も惜しんで勉強した。	blog	no	alta	
+e409	間	0	1	ま	間が悪いことに、ちょうど上司が通りかかった。	blog	no	alta	
+e410	間	2	3	ま	床の間に掛け軸を飾った。	blog	no	alta	
+e411	間	3	4	ま	六畳の間に家族四人で暮らしていた。	blog	no	alta	
+e412	間	4	5	ま	息をつく間もないほど忙しい。	blog	no	alta	
+e413	間	6	7	ま	このままだと間に合わないかもしれない。	diálogo	no	alta	
+e414	間	3	4	ま|あいだ	一瞬の間の出来事だった。	blog	sí	media	どちらでも
+e415	間	2	3	ま	茶の間でテレビを見ていた。	blog	no	alta	
+e416	間	2	3	ま	驚く間もなく、事態は急変した。	noticia	no	alta	
+e417	間	0	1	ま	間の抜けた返事をしてしまった。	diálogo	no	alta	
+e418	間	4	5	ま	彼は少し間をあけて、話を続けた。	blog	no	alta	
+e419	間	2	3	かん	日米間の貿易摩擦が問題になった。	noticia	no	alta	
+e420	間	5	6	かん	東京・大阪間は新幹線で約二時間半だ。	aviso	no	alta	
+e421	間	2	3	かん	三日間の日程で研修を行う。	correo	no	alta	
+e422	間	2	3	かん	夫婦間の問題に口を出すべきではない。	blog	no	alta	
+e423	間	1	2	かん	駅間の距離が短い路線だ。	noticia	no	alta	
+e424	間	2	3	かん	十年間、同じ会社に勤めている。	blog	no	alta	
+e425	間	2	3	かん	個人間の取引には注意が必要です。	aviso	no	alta	
+e426	間	2	3	かん	二国間の首脳会談が開かれた。	noticia	no	alta	
+e427	間	2	3	かん	都市間の格差が広がっている。	noticia	no	alta	
+e428	間	2	3	かん	5年間の保証が付いています。	aviso	no	alta	
+e429	間	2	3	かん	企業間の連携を強化する。	noticia	no	alta	
+e430	間	2	3	かん	世代間のギャップを埋める取り組み。	noticia	no	alta	
+e431	間	5	6	かん	停電は3日間続き、住民は不便な生活を強いられた。	noticia	no	alta	
+e432	間	2	3	かん	親子間のコミュニケーションが大切だ。	blog	no	alta	
+e433	間	2	3	かん	選手間で意見が分かれた。	noticia	no	alta	
+e434	間	2	3	かん	姉妹間でもめごとが絶えなかった。	blog	no	alta	
+e435	中	2	3	なか	箱の中に何が入っているの？	diálogo	no	alta	
+e436	中	2	3	なか	雨の中、たくさんの人が集まった。	noticia	no	alta	
+e437	中	3	4	なか	部屋の中は暖かかった。	blog	no	alta	
+e438	中	3	4	なか	三つの中から一つ選んでください。	aviso	no	alta	
+e439	中	2	3	なか	頭の中が真っ白になった。	blog	no	alta	
+e440	中	4	5	なか	お忙しい中、お時間をいただきありがとうございます。	correo	no	alta	
+e441	中	2	3	なか	森の中を散歩した。	blog	no	alta	
+e442	中	5	6	なか	三人兄弟の中で、私だけが眼鏡をかけている。	blog	no	alta	
+e443	中	0	1	なか	中に入ってお待ちください。	aviso	no	alta	
+e444	中	2	3	なか	心の中でつぶやいた。	blog	no	alta	
+e445	中	2	3	なか	寒い中、来てくれてありがとう。	correo	no	alta	
+e446	中	2	3	なか	世の中は不公平だと思うことがある。	foro	no	alta	
+e447	中	0	1	なか	中の様子が外からはまったく見えない。	noticia	no	alta	
+e448	中	4	5	なか	人ごみの中で友達を見つけた。	blog	no	alta	
+e449	中	11	12	なか	全力を出した選手たちの中には、涙を流す者もいた。	noticia	no	alta	
+e450	中	4	5	なか	バッグの中を探したが、鍵が見つからない。	blog	no	alta	
+e451	中	2	3	ちゅう	会議中は携帯電話の電源をお切りください。	aviso	no	alta	
+e452	中	6	7	ちゅう	ただいま電話中です。	aviso	no	alta	
+e453	中	2	3	ちゅう	工事中につき通行止め。	aviso	no	alta	
+e454	中	2	3	ちゅう	授業中に居眠りをしてしまった。	blog	no	alta	
+e455	中	2	3	ちゅう	午前中に届けてください。	correo	no	alta	
+e456	中	2	3	ちゅう	営業中の看板が出ている。	aviso	no	alta	
+e457	中	5	6	ちゅう	現在、調査中です。	noticia	no	alta	
+e458	中	2	3	ちゅう	食事中に席を立つのはマナー違反だ。	blog	no	alta	
+e459	中	2	3	ちゅう	運転中のスマホ操作は危険です。	aviso	no	alta	
+e460	中	2	3	ちゅう	入院中の祖母を見舞った。	blog	no	alta	
+e461	中	2	3	ちゅう	準備中のため、しばらくお待ちください。	aviso	no	alta	
+e462	中	2	3	ちゅう	勉強中だから静かにして。	diálogo	no	alta	
+e463	中	2	3	ちゅう	旅行中に財布をなくした。	blog	no	alta	
+e464	中	2	3	ちゅう	留学中に知り合った友人と今も連絡を取っている。	blog	no	alta	
+e465	中	2	3	ちゅう	作業中はヘルメットを着用すること。	manual	no	alta	
+e466	中	2	3	ちゅう	交渉中の案件について報告します。	correo	no	alta	
+e467	中	2	3	じゅう	世界中から観光客が訪れる。	noticia	no	alta	
+e468	中	2	3	じゅう	一日中雨が降っていた。	blog	no	alta	
+e469	中	1	2	じゅう	家中を探したが見つからなかった。	blog	no	alta	
+e470	中	1	2	じゅう	町中の人が祭りに参加した。	noticia	no	alta	
+e471	中	1	2	じゅう	体中が痛い。	diálogo	no	alta	
+e472	中	2	3	じゅう	一年中暖かい島だ。	blog	no	alta	
+e473	中	2	3	じゅう	日本中で話題になった映画。	noticia	no	alta	
+e474	中	2	3	じゅう	学校中に噂が広まった。	blog	no	alta	
+e475	中	2	3	じゅう	部屋中に花の香りが広がった。	blog	sí	alta	「部屋の中」(なか) と対
+e476	中	2	3	じゅう	今日中に連絡します。	correo	no	alta	
+e477	中	1	2	じゅう	国中が喜びに沸いた。	noticia	no	alta	
+e478	中	2	3	じゅう	会社中の人が知っている。	blog	no	alta	
+e479	中	2	3	じゅう	一晩中起きていた。	blog	no	alta	
+e480	中	1	2	じゅう	年中無休のお店です。	aviso	no	alta	
+e481	中	1	2	じゅう	村中総出で準備をした。	noticia	no	alta	
+e482	中	1	2	じゅう	顔中泥だらけにして帰ってきた。	blog	no	alta	
+e483	下	2	3	した	机の下に猫が隠れている。	blog	no	alta	
+e484	下	2	3	した	橋の下を川が流れている。	blog	no	alta	
+e485	下	2	3	した	一番下の引き出しにしまった。	blog	no	alta	
+e486	下	2	3	した	木の下で雨宿りをした。	blog	no	alta	
+e487	下	5	6	した	私より三歳下の弟がいる。	blog	no	alta	
+e488	下	0	1	した	下の名前で呼んでもいいですか。	diálogo	no	alta	
+e489	下	0	1	した	下を向いて歩いていた。	blog	no	alta	
+e490	下	3	4	した	画面の下にあるボタンを押してください。	manual	no	alta	
+e491	下	2	3	した	坂の下にコンビニがある。	blog	no	alta	
+e492	下	4	5	した	平均より下の成績だった。	blog	no	alta	
+e493	下	4	5	した	ベッドの下を掃除した。	blog	no	alta	
+e494	下	0	1	した	下の階の住人に挨拶した。	blog	no	alta	
+e495	下	2	3	した	目の下にくまができている。	blog	no	alta	
+e496	下	2	3	した	雪の下から新芽が顔を出した。	blog	no	alta	
+e497	下	3	4	した|もと	星空の下でキャンプをした。	blog	sí	media	どちらでも
+e498	下	5	6	した	テーブルの下に荷物を置いてください。	aviso	no	alta	
+e499	下	2	3	もと	法の下では、すべての人が平等である。	enciclopedia	no	alta	
+e500	下	6	7	もと	監督の指導の下、チームは急成長した。	noticia	no	alta	
+e501	下	6	7	もと	厳しい管理の下で実験が行われた。	noticia	no	alta	
+e502	下	6	7	もと	新しい社長の下、会社は生まれ変わった。	noticia	no	alta	
+e503	下	6	7	もと	一定の条件の下で使用が認められる。	manual	no	alta	
+e504	下	6	7	もと	医師の監督の下で治療を行う。	manual	no	alta	
+e505	下	3	4	もと|した	太陽の下、子どもたちが元気に走り回る。	blog	sí	media	どちらでも
+e506	下	7	8	もと	自治体の協力の下に実施された調査。	noticia	no	alta	
+e507	下	3	4	もと	平和の下に暮らせることに感謝したい。	blog	no	alta	
+e508	下	5	6	もと	国連の旗の下に各国が集まった。	noticia	sí	media	した とも
+e509	下	6	7	もと	先生の指導の下、研究を進めた。	blog	no	alta	
+e510	下	6	7	もと	双方の合意の下で契約が結ばれた。	noticia	no	alta	
+e511	下	5	6	もと	王の支配の下にあった地域。	enciclopedia	no	alta	
+e512	下	5	6	もと	正義の名の下に、多くの命が奪われた。	enciclopedia	no	alta	
+e513	下	3	4	もと	両親の下を離れて上京した。	blog	sí	alta	した に引っぱる
+e514	下	3	4	もと	師匠の下で十年間修行した。	blog	sí	media	した とも
+e515	下	5	6	もと	ある前提の下に議論を進める。	enciclopedia	no	alta	
+e516	下	7	8	した|もと	来月から部長の下で働くことになった。	correo	sí	media	どちらでも
+e517	開	2	3	あ	窓が開いていたので、虫が入ってきた。	blog	no	alta	
+e518	開	5	6	あ	ドアが急に開いて、びっくりした。	blog	no	alta	
+e519	開	5	6	あ	箱のふたが開かない。	blog	no	alta	
+e520	開	7	8	あ	あまりの話に、開いた口がふさがらない。	foro	sí	alta	ひらいた とも書くが慣用句は あいた
+e521	開	7	8	あ	引き出しが少し開いている。	blog	no	alta	
+e522	開	2	3	あ	鍵が開いたままになっていた。	blog	no	alta	
+e523	開	5	6	あ	自動ドアが開くまで少し待ってください。	aviso	no	alta	
+e524	開	8	9	あ	瓶の蓋がなかなか開かない。	blog	no	alta	
+e525	開	3	4	あ	金庫を開けるには暗証番号が必要だ。	manual	no	alta	
+e526	開	2	3	あ	窓を開けて、空気を入れ替えましょう。	aviso	no	alta	
+e527	開	2	3	あ	目を開けると、朝になっていた。	blog	no	alta	
+e528	開	2	3	あ	穴が開いた靴下を捨てた。	blog	no	alta	
+e529	開	3	4	あ	封筒を開けると、手紙が二枚入っていた。	blog	no	alta	
+e530	開	9	10	あ	エレベーターの扉が開きます。ご注意ください。	aviso	no	alta	
+e531	開	3	4	あ	傷口が開かないように安静にしてください。	manual	sí	media	ひらかない とも
+e532	開	5	6	あ	会場の扉が開くと、観客が一斉に入ってきた。	noticia	no	alta	
+e533	開	11	12	ひら	来月、駅前に新しい店を開く予定です。	correo	no	alta	
+e534	開	10	11	ひら	教科書の三十ページを開いてください。	manual	no	alta	
+e535	開	3	4	ひら	会議を開いて対応を協議した。	noticia	no	alta	
+e536	開	6	7	ひら	パーティーを開いて友人を招いた。	blog	no	alta	
+e537	開	18	19	ひら	庭のチューリップが、朝になると一斉に開いた。	blog	sí	alta	自動詞: あく に引っぱる
+e538	開	2	3	ひら	傘を開いて歩き出した。	blog	no	alta	
+e539	開	2	3	ひら	心を開いて話せる相手がいない。	foro	no	alta	
+e540	開	5	6	ひら	ファイルを開いてから編集してください。	manual	no	alta	
+e541	開	5	6	ひら	記者会見を開いて謝罪した。	noticia	no	alta	
+e542	開	6	7	ひら	両手を大きく開いて深呼吸する。	manual	no	alta	
+e543	開	7	8	ひら	新しい道を切り開く。	noticia	no	alta	
+e544	開	3	4	ひら	地図を開いて現在地を確かめた。	blog	no	alta	
+e545	開	3	4	ひら	個展を開くことが長年の夢だった。	blog	no	alta	
+e546	開	5	6	ひら	夜になると開く花がある。	blog	sí	media	自動詞: あく に引っぱる
+e547	開	11	12	ひら	メールの添付ファイルが開かない。	foro	sí	media	あかない とも言う
+e548	開	2	3	ひら	口を開けば文句ばかり言う。	diálogo	sí	media	「口を開ける」(あける) に引っぱる
+e549	開	2	3	ひら	店を開いたばかりで、まだ客が少ない。	blog	no	alta	
+e550	行	11	12	い	昨日、友達と映画を見に行った。	blog	no	alta	
+e551	行	6	7	い	駅まで歩いて行った。	blog	no	alta	
+e552	行	3	4	い	学校へ行ってきます。	diálogo	no	alta	
+e553	行	7	8	い	一緒に買い物に行かない？	diálogo	no	alta	
+e554	行	6	7	い	来週、京都へ行く予定です。	correo	no	alta	
+e555	行	10	11	い	先月、初めて北海道に行った。	blog	no	alta	
+e556	行	3	4	い	病院に行ったほうがいいよ。	diálogo	no	alta	
+e557	行	2	3	い	先に行っていてください。	diálogo	no	alta	
+e558	行	8	9	い	毎朝、犬の散歩に行っている。	blog	no	alta	
+e559	行	3	4	い	うまく行ったら、お祝いしよう。	diálogo	sí	alta	うまくいく
+e560	行	6	7	い	仕事がうまく行かない。	foro	no	alta	
+e561	行	3	4	い	迎えに行ってくれてありがとう。	diálogo	no	alta	
+e562	行	13	14	い	落ち着かない様子で、廊下を行ったり来たりしていた。	blog	no	alta	
+e563	行	7	8	い	彼はもう帰って行った。	blog	no	alta	
+e564	行	5	6	い	コンビニに行って、飲み物を買ってきて。	diálogo	no	alta	
+e565	行	5	6	い	海外旅行に行ったことがない。	foro	no	alta	
+e566	行	15	16	おこな	昨日、市内の小学校で避難訓練を行った。	noticia	sí	alta	行った: いった に引っぱる
+e567	行	10	11	おこな	市は住民アンケートを行った。	noticia	sí	alta	行った
+e568	行	3	4	おこな	調査を行った結果、問題は見つからなかった。	noticia	sí	alta	行った
+e569	行	7	8	おこな	市長選挙が来月行われる。	noticia	no	alta	
+e570	行	7	8	おこな	式典は体育館で行われた。	noticia	no	alta	
+e571	行	8	9	おこな	毎年、健康診断を行っています。	aviso	sí	alta	行って
+e572	行	3	4	おこな	手術を行った医師が会見した。	noticia	sí	alta	行った
+e573	行	3	4	おこな	実験を行って仮説を確かめた。	enciclopedia	sí	alta	行って
+e574	行	3	4	おこな	点検を行っているため、運休します。	aviso	sí	alta	行って
+e575	行	8	9	おこな	警察は現場検証を行った。	noticia	sí	alta	行った
+e576	行	3	4	おこな	研修を行い、社員の意識を高めた。	noticia	no	alta	
+e577	行	8	9	おこな	これより開会式を行います。	aviso	no	alta	
+e578	行	8	9	おこな	会社は人員削減を行った。	noticia	sí	alta	行った
+e579	行	8	9	おこな	学会で研究発表を行った。	blog	sí	alta	行った
+e580	行	3	4	おこな	抽選を行って当選者を決めます。	aviso	sí	alta	行って
+e581	行	11	12	おこな	定期的にバックアップを行ってください。	manual	sí	alta	行って
+e582	風	0	1	かぜ	風が強くて傘が壊れた。	blog	no	alta	
+e583	風	2	3	かぜ	春の風が気持ちいい。	blog	no	alta	
+e584	風	6	7	かぜ	窓から涼しい風が入ってくる。	blog	no	alta	
+e585	風	0	1	かぜ	風の音で夜中に目が覚めた。	blog	no	alta	
+e586	風	6	7	かぜ	台風の影響で風が強まっている。	noticia	no	alta	
+e587	風	0	1	かぜ	風に吹かれて帽子が飛んだ。	blog	no	alta	
+e588	風	4	5	かぜ	海からの風が少ししょっぱい。	blog	no	alta	
+e589	風	3	4	かぜ	冷たい風に頬が赤くなった。	blog	no	alta	
+e590	風	0	1	かぜ	風の便りに彼の結婚を知った。	blog	no	alta	
+e591	風	0	1	かぜ	風が止んで、湖面が静かになった。	blog	no	alta	
+e592	風	4	5	かぜ	扇風機の風を弱くした。	blog	no	alta	
+e593	風	2	3	かぜ	髪が風になびいていた。	blog	no	alta	
+e594	風	3	4	かぜ	自由な風を感じる町だ。	blog	sí	alta	比喩; ふう?
+e595	風	2	3	かぜ	秋の風が吹き始めた。	blog	no	alta	
+e596	風	2	3	かぜ	強い風で電線が切れた。	noticia	no	alta	
+e597	風	3	4	ふう	こんな風に書けばいいのかな。	foro	sí	alta	こんな + 風: かぜ に引っぱる
+e598	風	4	5	ふう	どういう風に説明すればいいか迷う。	foro	sí	alta	
+e599	風	1	2	ふう	和風の部屋に泊まった。	blog	no	alta	
+e600	風	1	2	ふう	洋風のレストランで食事をした。	blog	no	alta	
+e601	風	2	3	ふう	昭和風のレトロな喫茶店。	blog	no	alta	
+e602	風	4	5	ふう	彼は学者風の男だった。	blog	no	alta	
+e603	風	2	3	ふう	関西風のお好み焼きを作った。	receta	no	alta	
+e604	風	3	4	ふう	そんな風に言われると、困ってしまう。	diálogo	sí	alta	
+e605	風	2	3	ふう	同じ風に作ってみたが、うまくいかなかった。	foro	sí	alta	
+e606	風	2	3	ふう	南国風のインテリアに模様替えした。	blog	no	alta	
+e607	風	5	6	ふう	ヨーロッパ風の街並みが美しい。	blog	no	alta	
+e608	風	3	4	ふう	あんな風になりたいと思った。	blog	sí	alta	
+e609	風	3	4	ふう	会社員風の男性が近づいてきた。	noticia	no	alta	
+e610	風	2	3	ふう	中華風スープの作り方を紹介します。	receta	no	alta	
+e611	風	5	6	ふう	楽しそうな風を装っていた。	blog	sí	media	
+e612	風	4	5	ふう	イタリア風の味付けにしました。	receta	no	alta	
+e613	年	0	1	とし	年をとると、朝早く目が覚める。	blog	no	alta	
+e614	年	0	1	とし	年の割に若く見える。	diálogo	no	alta	
+e615	年	0	1	とし	年が明けたら、新しいことを始めたい。	blog	no	alta	
+e616	年	21	22	とし	今年も一年お世話になりました。どうぞ良いお年を。	correo	no	alta	
+e617	年	0	1	とし	年の瀬は何かと忙しい。	blog	no	alta	
+e618	年	3	4	とし	兄とは年が三つ離れている。	blog	no	alta	
+e619	年	0	1	とし	年の差なんて気にしない。	diálogo	no	alta	
+e620	年	0	1	とし	年の初めに一年の目標を立てる。	blog	sí	alta	ねん?
+e621	年	0	1	とし	年には勝てないな。	diálogo	no	alta	
+e622	年	0	1	とし	年を重ねるごとに、考え方が変わってきた。	blog	no	alta	
+e623	年	7	8	とし	彼女は私と同じ年だ。	diálogo	sí	alta	
+e624	年	0	1	とし	年相応の落ち着きが出てきた。	blog	no	alta	
+e625	年	6	7	とし	今年は豊作の年だった。	noticia	sí	media	ねん? (ふつうは とし)
+e626	年	1	2	とし	お年寄りを大切にしましょう。	aviso	no	alta	
+e627	年	0	1	とし	年を越す準備をする。	blog	no	alta	
+e628	年	0	1	とし	年がいもなくはしゃいでしまった。	blog	no	alta	
+e629	年	0	1	ねん	年に一度の大イベントだ。	aviso	sí	alta	数字の前の「年に」: とし に引っぱる
+e630	年	0	1	ねん	年に二回、健康診断を受ける。	manual	sí	alta	同上
+e631	年	4	5	ねん	2020年に東京で大会が開かれた。	noticia	no	alta	
+e632	年	1	2	ねん	一年がたつのは早い。	blog	no	alta	
+e633	年	0	1	ねん	年に数回しか会わない友人。	blog	sí	alta	年に
+e634	年	0	1	ねん	年三回発行の雑誌です。	aviso	sí	alta	
+e635	年	3	4	ねん	金利は年1.5%です。	aviso	sí	alta	
+e636	年	6	7	ねん	創業から五十年になる老舗だ。	noticia	no	alta	
+e637	年	4	5	ねん	平成三十年の春に結婚した。	blog	no	alta	
+e638	年	0	1	ねん	年に一回は旅行に行く。	blog	sí	alta	年に
+e639	年	0	1	ねん	年単位で計画を立てる。	manual	sí	media	
+e640	年	1	2	ねん	3年ぶりに故郷に帰った。	blog	no	alta	
+e641	年	0	1	ねん	年払いにすると割引がある。	aviso	sí	alta	
+e642	年	0	1	ねん	年4回、季刊誌を発行している。	aviso	sí	alta	
+e643	年	0	1	ねん	年に数千人が訪れる観光地。	noticia	sí	alta	年に
+e644	年	4	5	ねん	1990年代の音楽が好きだ。	blog	no	alta	
+e645	日	6	7	ひ	空気の澄んだ日には、屋上から遠くの山まで見渡せる。	blog	no	alta	
+e646	日	2	3	ひ	雨の日は家で本を読む。	blog	no	alta	
+e647	日	0	1	ひ	日が暮れる前に帰ろう。	diálogo	no	alta	
+e648	日	2	3	ひ	その日は朝から忙しかった。	blog	no	alta	
+e649	日	0	1	ひ	日に焼けて肌が真っ黒になった。	blog	no	alta	
+e650	日	3	4	ひ	休みの日には釣りに行く。	blog	no	alta	
+e651	日	0	1	ひ	日の出を見に海へ行った。	blog	no	alta	
+e652	日	0	1	ひ	日に日に寒くなってきた。	blog	sí	alta	日に: にち に引っぱる
+e653	日	3	4	ひ	いつの日か、また会おう。	correo	no	alta	
+e654	日	0	1	ひ	日当たりのいい部屋を探している。	foro	no	alta	
+e655	日	2	3	ひ	母の日にカーネーションを贈った。	blog	no	alta	
+e656	日	3	4	ひ	最近、日が長くなってきた。	blog	no	alta	
+e657	日	2	3	ひ	次の日、彼は学校を休んだ。	blog	no	alta	
+e658	日	0	1	ひ	日を改めて伺います。	correo	no	alta	
+e659	日	0	1	ひ	日の光を浴びて、植物が育つ。	enciclopedia	no	alta	
+e660	日	2	3	ひ	暑い日が続いている。	noticia	no	alta	
+e661	日	0	1	ひ	日に三回、薬を飲んでください。	manual	sí	media	日に = ひに (一日あたり); にちに とも言うか
+e662	日	0	1	ひ	日に二度、犬の散歩に行く。	blog	sí	media	日に = ひに (一日あたり); にちに とも言うか
+e663	日	0	1	ひ	日に何度も手を洗う。	manual	sí	media	日に = ひに (一日あたり); にちに とも言うか
+e664	日	0	1	ひ	日に1時間は運動するようにしている。	blog	sí	media	日に = ひに (一日あたり); にちに とも言うか
+e665	日	5	6	ひ	この路線は日に数本しかバスが来ない。	foro	sí	media	日に = ひに (一日あたり); にちに とも言うか
+e666	日	0	1	ひ	日に百件以上の問い合わせがある。	noticia	sí	media	日に = ひに (一日あたり); にちに とも言うか
+e667	日	0	1	ひ|にち	日に何杯もコーヒーを飲む。	diálogo	sí	media	どちらでも
+e668	日	0	1	ひ|にち	日に一回は窓を開けて換気しましょう。	aviso	sí	media	どちらでも
+e669	日	0	1	ひ|にち	日に8時間働いている。	foro	sí	media	どちらでも
+e670	日	0	1	ひ|にち	日に二食しか食べない日もある。	blog	sí	media	どちらでも
+e671	日	2	3	にち	15日に締め切ります。	aviso	no	alta	
+e672	日	5	6	にち	来月の11日に打ち合わせをしましょう。	correo	no	alta	
+e673	日	4	5	にち	毎月25日が給料日だ。	blog	no	alta	
+e674	日	5	6	にち	来月の13日に引っ越す。	blog	no	alta	
+e675	日	4	5	にち	3月21日は春分の日だ。	enciclopedia	no	alta	
+e676	日	9	10	にち	このクーポンは31日まで有効です。	aviso	no	alta	
+e677	日	5	6	にち	試験は十八日の午前九時から始まる。	blog	no	alta	
+e678	日	4	5	にち	毎月22日はショートケーキの日です。	blog	no	alta	
+e679	日	14	15	にち	申し込みの締め切りは今月27日です。	aviso	no	alta	
+e680	日	4	5	にち	9月16日から新学期が始まった。	noticia	no	alta	
+e681	日	9	10	にち	新製品の発売は12日の予定です。	correo	no	alta	
+e682	日	2	3	にち	30日までに代金をお支払いください。	aviso	no	alta	
+e683	日	3	4	にち	二十三日の夜、台風が上陸した。	noticia	no	alta	
+e684	日	2	3	にち	19日午後、首相が記者会見を開いた。	noticia	no	alta	
+e685	日	6	7	にち	ご予約は28日の午後六時で承りました。	correo	no	alta	
+e686	日	5	6	にち	祖母は17日に退院する予定だ。	blog	no	alta	
+e687	生	0	1	なま	生の魚は苦手だ。	diálogo	no	alta	
+e688	生	3	4	なま	野菜を生で食べる。	receta	no	alta	
+e689	生	0	1	なま	生ビールを二つください。	diálogo	no	alta	
+e690	生	4	5	なま	被災者の生の声を伝えたい。	noticia	no	alta	
+e691	生	0	1	なま	生クリームたっぷりのケーキ。	blog	no	alta	
+e692	生	6	7	なま	コンサートを生で見るのは初めてだ。	blog	no	alta	
+e693	生	6	7	なま	この肉はまだ生焼けだ。	receta	no	alta	
+e694	生	0	1	なま	生卵をご飯にかけて食べた。	blog	no	alta	
+e695	生	0	1	なま	生の情報を現場から伝えます。	noticia	no	alta	
+e696	生	0	1	なま	生で食べられる新鮮な牡蠣です。	aviso	no	alta	
+e697	生	0	1	なま	生のトマトを丸かじりした。	blog	no	alta	
+e698	生	0	1	なま	生の演奏はやはり迫力が違う。	blog	no	alta	
+e699	生	0	1	なま	生ハムのサラダを作った。	receta	no	alta	
+e700	生	4	5	なま	利用者の生の意見を集めるため、アンケートを実施した。	noticia	no	alta	
+e701	生	0	1	なま	生乾きの洗濯物は臭いがする。	blog	no	alta	
+e702	生	3	4	なま	豚肉は生で食べないでください。	manual	no	alta	
+e703	生	0	1	せい	生と死について考える。	enciclopedia	no	alta	
+e704	生	4	5	せい	この世に生を受けて八十年。	enciclopedia	no	alta	
+e705	生	0	1	せい	生への執着を捨てきれない。	enciclopedia	sí	alta	なま?
+e706	生	2	3	せい	一年生の教室は二階にある。	aviso	no	alta	
+e707	生	2	3	せい	大学生の時に留学した。	blog	no	alta	
+e708	生	2	3	せい	高校生向けの講座を開く。	aviso	no	alta	
+e709	生	2	3	せい	小学生が登校している。	noticia	no	alta	
+e710	生	2	3	せい	研究生として大学に残った。	blog	no	alta	
+e711	生	0	1	せい	生の喜びを歌った詩。	enciclopedia	sí	media	なまの とも
+e712	生	2	3	せい	留学生の数が増えている。	noticia	no	alta	
+e713	生	2	3	せい	新入生を歓迎する会を開いた。	noticia	no	alta	
+e714	生	3	4	せい	彼女は生を全うして、安らかに旅立った。	blog	sí	alta	
+e715	生	2	3	せい	卒業生の代表が挨拶した。	noticia	no	alta	
+e716	生	2	3	せい	中学生の頃の夢は医者だった。	blog	no	alta	
+e717	生	2	3	せい	受験生を応援するキャンペーン。	aviso	no	alta	
+e718	生	0	1	せい	生と死の境をさまよった。	enciclopedia	no	alta	
+e719	今日	0	2	こんにち	今日の社会では、情報の真偽を見極める力が求められる。	enciclopedia	sí	alta	
+e720	今日	0	2	こんにち	今日の若者は、かつてほどテレビを見なくなったと言われる。	noticia	sí	alta	
+e721	側	5	6	そば	彼女のすぐ側に座って、話を聞いた。	blog	no	alta	
+e722	側	11	12	そば	怖かったので、そのまま側にいてもらった。	diálogo	no	alta	
+e723	側	2	3	そば	すぐ側まで来ているのに、入口が分からない。	blog	no	alta	
+e724	側	2	3	そば	すぐ側で花火が上がり、思わず耳をふさいだ。	blog	no	alta	
+e725	人気	0	2	ひとけ	人気のない廊下に、足音だけが響いた。	blog	no	alta	
+e726	生物	2	4	なまもの	夏は生物が傷みやすいので、保冷バッグを使う。	blog	no	alta	
