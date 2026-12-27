@@ -28,7 +28,7 @@ VARIANTS = {
 AOZORA_CAP = 50
 NDL_CAPS = (20, 50, 100)
 # Examples in train that a reading seen only in a capped corpus needs to enter the lexicon.
-MINIMUMS = (clean_dataset.MINIMUM_CAPPED, 100, 1000)
+MINIMUMS = (clean_dataset.MINIMUM_CAPPED, 1000, 10_000)
 TIE = 0.05
 CHOICE = corpora.DATA / "limpio_eleccion.json"
 # The usual value goes first, so it wins the ties.

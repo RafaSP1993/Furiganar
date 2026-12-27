@@ -39,20 +39,28 @@ def test_ndl_part_depends_only_on_the_normalized_title():
 
 
 def test_smaller_cap_is_a_prefix_of_the_larger_one():
+    examples = [example(number) for number in range(300)]
     reserves = {cap: [] for cap in (20, 50)}
     for cap, reserve in reserves.items():
-        for number in range(300):
-            clean_dataset.keep_first(reserve, example(number), cap)
-    small, large = ([item for _, item in sorted(reserves[cap], reverse=True)] for cap in (20, 50))
+        for item in examples:
+            clean_dataset.keep_first(reserve, clean_dataset.order(item), clean_dataset.tail(item), cap)
+    small, large = ([text for _, text in sorted(reserves[cap], reverse=True)] for cap in (20, 50))
     assert len(small) == 20 and large[:20] == small
-    assert small == sorted((example(n) for n in range(300)), key=clean_dataset.order)[:20]
+    assert small == [clean_dataset.tail(item) for item in sorted(examples, key=clean_dataset.order)[:20]]
+
+
+def test_skipped_examples_are_never_among_the_first():
+    orders = sorted(clean_dataset.order(example(number)) for number in range(5000))
+    limit = clean_dataset.last_useful_order(5000)
+    assert orders[clean_dataset.MAXIMUM_CAP] < limit < orders[3 * clean_dataset.MAXIMUM_CAP]
+    assert clean_dataset.last_useful_order(150) >= orders[-1]
 
 
 def test_capped_corpora_need_the_minimum_to_add_a_reading():
     def words(number):
         counts = {"tanaka": {"train": {"方": Counter(ほう=5)}}, "ndl": {"train": {"方": Counter(かた=number)}}}
         return choose_variant.lexicon(counts, ("tanaka", "ndl"), ("train",))
-    assert words(9) == {} and words(10) == {"方": {"かた": 10, "ほう": 5}}
+    assert words(99) == {} and words(100) == {"方": {"かた": 100, "ほう": 5}}
 
 
 def test_a_tie_goes_to_the_simplest_variant():

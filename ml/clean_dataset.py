@@ -25,7 +25,7 @@ EXTRA = {"wikinews": corpora.DATA / "limpio_wikinews.tsv.gz", "propias": corpora
 DISCARDS = corpora.DATA / "limpio_descartes.json"
 CAPPED = ("aozora", "ndl")
 MAXIMUM_CAP = 100
-MINIMUM_CAPPED = 10
+MINIMUM_CAPPED = 100
 WORKERS = max(1, min(8, (os.cpu_count() or 2) - 1))
 PARTS = ("train", "dev")
 COLUMNS = "corpus\tparte\torden\tfrase\tinicio\tfin\ttrozo\tlectura\tlectura_mecab\tcontexto\n"
@@ -99,23 +99,31 @@ def order(example: Example) -> int:
     return clean_partition.digest(f"{benchmark.SEED}|{example.start}|{example.sentence}")
 
 
-def keep_first(reserve: list[tuple[int, Example]], example: Example, cap: int = MAXIMUM_CAP) -> None:
-    """Keep the ``cap`` first examples in order. The reserve is a heap with the last one on top."""
-    entry = (-order(example), example)
+def last_useful_order(number: int, cap: int = MAXIMUM_CAP) -> int:
+    """Return an order that leaves about twice the cap below it, among ``number`` examples: the rest can be skipped."""
+    return (1 << 64) if number <= 2 * cap else (1 << 64) * 2 * cap // number
+
+
+def keep_first(reserve: list[tuple[int, str]], place: int, text: str, cap: int = MAXIMUM_CAP) -> None:
+    """Keep the ``cap`` first texts in order. The reserve is a heap with the last one on top."""
+    entry = (-place, text)
     if len(reserve) < cap:
         heapq.heappush(reserve, entry)
     elif entry > reserve[0]:
         heapq.heapreplace(reserve, entry)
 
 
-def shard_examples(corpus: str, number: int, total: int, spelling: Spelling, seen: set[int], wanted: set[Key]
-                   ) -> dict[Key, list[tuple[int, Example]]]:
+def shard_examples(corpus: str, number: int, total: int, spelling: Spelling, seen: set[int], wanted: dict[Key, int]
+                   ) -> dict[Key, list[tuple[int, str]]]:
+    """Return the first rows of each wanted reading, as text: they take much less memory than the examples."""
     shard = Shard(corpus, number, total, spelling, seen, clean_partition.watcher())
-    reserves: defaultdict[Key, list[tuple[int, Example]]] = defaultdict(list)
+    limits = {key: last_useful_order(found) for key, found in wanted.items()}
+    reserves: defaultdict[Key, list[tuple[int, str]]] = defaultdict(list)
     for part, example in shard.examples():
         key = (part, example.chunk, example.reading)
-        if key in wanted:
-            keep_first(reserves[key], example)
+        place = order(example)
+        if place <= limits.get(key, -1):
+            keep_first(reserves[key], place, tail(example))
     return dict(reserves)
 
 
@@ -150,9 +158,14 @@ def name_of(corpus: str, sentence: str, start: int) -> str:
     return f"{corpus}:{clean_partition.digest(sentence):016x}:{start}"
 
 
+def tail(example: Example) -> str:
+    """Return the columns of a row after the corpus, the part and the order."""
+    return "\t".join((example.sentence, str(example.start), str(example.end), example.chunk, example.reading,
+                      example.mecab, "\x1f".join(example.context))) + "\n"
+
+
 def row(part: str, place: int, example: Example) -> str:
-    return "\t".join((example.corpus, part, str(place), example.sentence, str(example.start), str(example.end),
-                      example.chunk, example.reading, example.mecab, "\x1f".join(example.context))) + "\n"
+    return f"{example.corpus}\t{part}\t{place}\t{tail(example)}"
 
 
 def small_examples(parts: dict[str, str], spelling: Spelling, seen: set[int], watch: benchmark.Watch,
@@ -210,29 +223,35 @@ def build(log=print, capped: tuple[str, ...] = CAPPED, workers: int = WORKERS) -
         by_part = {corpus: nested(counts) for corpus, counts in flat.items()}
         chunks = ambiguous({corpus: merged(parts) for corpus, parts in by_part.items()})
         step(f"{len(chunks)} trozos ambiguos; {len(rare)} lecturas raras fuera")
+        kept: PartCounts = {corpus: {part: {chunk: readings for chunk, readings in found.items() if chunk in chunks}
+                                     for part, found in parts.items()} for corpus, parts in by_part.items()}
+        with gzip.open(COUNTS, "wt", encoding="utf-8") as counts_file:
+            json.dump(kept, counts_file, ensure_ascii=False)
+        DISCARDS.write_text(json.dumps(dict(sorted(discards.items())), ensure_ascii=False, indent=1), encoding="utf-8")
+        step(f"escritos {COUNTS.name} y {DISCARDS.name}")
         with gzip.open(EXAMPLES, "wt", encoding="utf-8", newline="\n") as file:
             file.write(COLUMNS)
             for part, example in small:
                 if example.chunk in chunks and (example.corpus, example.chunk, example.reading) not in rare:
                     file.write(row(part, 0, example))
             for corpus in capped:
-                wanted = {key for key in flat[corpus] if key[1] in chunks}
-                reserves: defaultdict[Key, list[tuple[int, Example]]] = defaultdict(list)
+                # A reading under the minimum never enters the lexicon.
+                wanted = {(part, chunk, reading): number for part, found in kept[corpus].items()
+                          for chunk, readings in found.items() for reading, number in readings.items()
+                          if by_part[corpus].get("train", {}).get(chunk, Counter())[reading] >= MINIMUM_CAPPED}
+                step(f"{corpus}: {len(wanted)} lecturas que recoger")
                 jobs2 = [pool.submit(shard_examples, corpus, n, workers, spelling, seen, wanted)
                          for n in range(workers)]
-                for job2 in jobs2:
-                    for key, reserve in job2.result().items():
-                        reserves[key] += reserve
+                reserves: defaultdict[Key, list[tuple[int, str]]] = defaultdict(list)
+                while jobs2:
+                    for key, reserve in jobs2.pop(0).result().items():
+                        for place, text in reserve:
+                            keep_first(reserves[key], -place, text)
                 for key in sorted(reserves):
-                    for place, (_, example) in enumerate(sorted(reserves[key], reverse=True)[:MAXIMUM_CAP]):
-                        file.write(row(key[0], place, example))
+                    for number, (_, text) in enumerate(sorted(reserves[key], reverse=True)):
+                        file.write(f"{corpus}\t{key[0]}\t{number}\t{text}")
                 step(f"{corpus}: ejemplos escritos")
-    kept: PartCounts = {corpus: {part: {chunk: readings for chunk, readings in parts.items() if chunk in chunks}
-                                 for part, parts in by_part[corpus].items()} for corpus in by_part}
-    with gzip.open(COUNTS, "wt", encoding="utf-8") as counts_file:
-        json.dump(kept, counts_file, ensure_ascii=False)
-    DISCARDS.write_text(json.dumps(dict(sorted(discards.items())), ensure_ascii=False, indent=1), encoding="utf-8")
-    step(f"escritos {EXAMPLES.name}, {COUNTS.name} y {DISCARDS.name}")
+    step(f"escrito {EXAMPLES.name}")
 
 
 def load_counts(path: Path = COUNTS) -> PartCounts:
