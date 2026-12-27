@@ -26,7 +26,10 @@ WIKINEWS_ANSWERS = DATA / "mistral_wikinews.jsonl"
 AGREED, TAMPERED = 400, 100
 PASS = 0.95
 MOST_PER_WORD = 4
-AOZORA_CAP = 50
+# Of the capped corpora: examples of each reading, and the times in train that make it usual.
+CAP, USUAL = 50, 1000
+# With the rest of the work it stays under the spending limit.
+MOST_DOUBTS = 60_000
 WIKINEWS_QUESTIONS = 10_000
 WIKINEWS_PER_WORD = 60
 LONGEST_SENTENCE = 120
@@ -95,16 +98,32 @@ def passed() -> bool:
     return bool(result["aciertos"] >= PASS and result["detectadas"] >= PASS)
 
 
-def review_doubts(client: mistral.Client, known: dict[str, list[str]]) -> set[str]:
-    """Ask, without the reading of the corpus, about the examples where it is not MeCab's. Return those to drop."""
-    readings, questions = {}, []
-    for corpus, _, place, sentence, start, end, chunk, reading, mecab, _ in clean_dataset.read_rows():
-        if reading == mecab or (corpus == "aozora" and int(place) >= AOZORA_CAP):
+def doubts(rows: Iterable[list[str]], counts: clean_dataset.PartCounts, known: dict[str, list[str]]
+           ) -> tuple[dict[str, str], list[mistral.Question]]:
+    """Return the examples whose reading is not MeCab's, and the questions about them, the most useful first.
+
+    The corpora without a cap go first. The capped ones give millions of examples: only the first of each reading, and
+    of the readings that are usual enough to be in the model.
+    """
+    readings: dict[str, str] = {}
+    ordered: list[tuple[int, int, mistral.Question]] = []
+    for corpus, _, place, sentence, start, end, chunk, reading, mecab, _ in rows:
+        capped = corpus in clean_dataset.CAPPED
+        usual = counts.get(corpus, {}).get("train", {}).get(chunk, {}).get(reading, 0) >= USUAL
+        if reading == mecab or corpus == "tanaka_pd" or capped and (int(place) >= CAP or not usual):
             continue
         name = clean_dataset.name_of(corpus, sentence, int(start))
         readings[name] = reading
-        questions.append(mistral.question(name, sentence, int(start), int(end), (reading, mecab), known.get(chunk, ())))
-    print(f"{len(questions)} lecturas dudosas")
+        options = mistral.question(name, sentence, int(start), int(end), (reading, mecab), known.get(chunk, ()))
+        ordered.append((int(capped), int(place), options))
+    ordered.sort(key=lambda item: item[:2])
+    return readings, [item for _, _, item in ordered][:MOST_DOUBTS]
+
+
+def review_doubts(client: mistral.Client, known: dict[str, list[str]]) -> set[str]:
+    """Ask, without the reading of the corpus, about the examples where it is not MeCab's. Return those to drop."""
+    readings, questions = doubts(clean_dataset.read_rows(), clean_dataset.load_counts(), known)
+    print(f"{len(readings)} lecturas dudosas; se preguntan {len(questions)}")
     return mistral.dropped(readings, mistral.choose_readings(client, questions, DOUBTS))
 
 
