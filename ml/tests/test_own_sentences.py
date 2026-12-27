@@ -38,8 +38,18 @@ def test_long_repeated_or_leaked_sentences_are_dropped():
     leaked = "昨日この方と一緒に駅前の新しい店で晩ご飯を食べました。"
     texts = ["この方が先生です。", "この方が先生です。", "この方は" + "とても" * 20 + "親切だ。", "犬がいる。", leaked]
     discards = Counter()
-    kept = own_sentences.usable("方", "かた", texts, DecisionRecorder(), benchmark.Watch({"dev": [leaked]}), set(), discards)
+    kept = own_sentences.usable("方", "かた", texts, DecisionRecorder(), benchmark.Watch({"dev": [leaked]}),
+                                own_sentences.Evidence([]), set(), discards)
     assert [item.sentence for item in kept] == ["この方が先生です。"] and sum(discards.values()) == 4
+
+
+def test_sentences_that_the_corpora_contradict_are_detected():
+    rows = [["tatoeba", "train", "0", "他の人", "0", "1", "他", reading, "ほか", ""] for reading in ["ほか"] * 40 + ["た"] * 3]
+    evidence = own_sentences.Evidence([*rows, ["aozora", "train", "0", "他の", "0", "1", "他", "ひと", "ほか", ""]])
+    item = Example("propias", "u", "他の本", 0, 1, "他", "た", "ほか", ())
+    assert evidence.contradicts(item) and not evidence.contradicts(item._replace(reading="ほか"))
+    assert not evidence.contradicts(item._replace(sentence="他、本"))
+    assert evidence.readings("他") == ["ほか"]
 
 
 @pytest.mark.skipif(not own_sentences.SENTENCES.exists(), reason="falta propias.tsv")
