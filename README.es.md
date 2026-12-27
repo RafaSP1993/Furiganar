@@ -207,8 +207,8 @@ El modelo de lecturas se entrenó con corpus de texto japonés que no se distrib
 del modelo** (`src/furiganar/model_readings.json`, unos 1,6 MB) con la aplicación; los corpus y el procedimiento de
 entrenamiento **no** se distribuyen.
 
-El traductor usa un modelo OPUS-MT de la Universidad de Helsinki (Helsinki-NLP), con licencia Apache 2.0, convertido a
-int8. Solo se distribuye dentro de la aplicación.
+El traductor usa un modelo OPUS-MT de la Universidad de Helsinki (Helsinki-NLP), con licencia Apache 2.0,
+afinado con traducciones generadas por Mistral Large 3 y convertido a int8. Solo se distribuye dentro de la aplicación.
 
 Las licencias y atribuciones del software y los datos de terceros están en
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
