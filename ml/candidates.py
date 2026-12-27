@@ -8,7 +8,7 @@ import random
 import re
 import zipfile
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Set
+from collections.abc import Iterable, Iterator, Set
 from pathlib import Path
 from typing import Any, TypeAlias
 
@@ -94,6 +94,30 @@ def normalize(reading: str, attested: Counter[str] | None = None) -> str | None:
     return reading if _HIRAGANAGANA.fullmatch(reading) else None
 
 
+def read_blocks(lines: Iterable[str], discards: Counter[str], corpus: str = "aozora"
+                ) -> Iterator[tuple[int, str, list[Chunk]]]:
+    """Yield (line number, sentence, chunks) from the furigana format of the NDL: a block for each 行番号."""
+    entries: list[list[str]]
+    number, sentence, entries = 0, None, []
+    for line in itertools.chain(lines, ["行番号: fin"]):
+        line = line.rstrip("\r\n")
+        if line.startswith("行番号:"):
+            if sentence is not None:
+                result = _aozora_chunks(sentence, entries, discards, corpus)
+                if result is not None:
+                    yield number, *result
+            digits = line[4:].strip()
+            number, sentence, entries = int(digits) if digits.isdecimal() else 0, None, []
+            continue
+        parts = line.split("\t")
+        if len(parts) != 3:
+            continue
+        if parts[2] == "[入力文]":
+            sentence = parts[0]
+        elif parts[2] not in ("[入力 読み]", "分かち書き"):
+            entries.append(parts)
+
+
 def read_aozora(path: Path = AOZORA, discards: Counter[str] | None = None) -> Iterator[tuple[str, str, list[Chunk]]]:
     """Yield sentences from the Aozora furigana corpus, read directly from the zip."""
     discards = discards if discards is not None else Counter()
@@ -103,27 +127,12 @@ def read_aozora(path: Path = AOZORA, discards: Counter[str] | None = None) -> It
                 continue
             source = "/".join(name.split("/")[1:3])
             with io.TextIOWrapper(z.open(name), encoding="utf-8") as f:
-                entries: list[list[str]]
-                sentence, entries = None, []
-                for line in itertools.chain(f, ["行番号: fin"]):
-                    line = line.rstrip("\r\n")
-                    if line.startswith("行番号:"):
-                        if sentence is not None:
-                            result = _aozora_chunks(sentence, entries, discards)
-                            if result is not None:
-                                yield source, result[0], result[1]
-                        sentence, entries = None, []
-                        continue
-                    parts = line.split("\t")
-                    if len(parts) != 3:
-                        continue
-                    if parts[2] == "[入力文]":
-                        sentence = parts[0]
-                    elif parts[2] not in ("[入力 読み]", "分かち書き"):
-                        entries.append(parts)
+                for _, sentence, chunks in read_blocks(f, discards):
+                    yield source, sentence, chunks
 
 
-def _aozora_chunks(sentence: str, entries: list[list[str]], discards: Counter[str]) -> tuple[str, list[Chunk]] | None:
+def _aozora_chunks(sentence: str, entries: list[list[str]], discards: Counter[str], corpus: str = "aozora"
+                   ) -> tuple[str, list[Chunk]] | None:
     """Place every chunk in the sentence; None if any is missing (the sentence is discarded)."""
     sentence = sentence.replace("|", "").replace("｜", "").replace("\t", " ")
     chunks: list[Chunk]
@@ -133,7 +142,7 @@ def _aozora_chunks(sentence: str, entries: list[list[str]], discards: Counter[st
             continue
         i = sentence.find(surface, pos)
         if i == -1:
-            discards["aozora: frase con un trozo que no se encuentra"] += 1
+            discards[f"{corpus}: frase con un trozo que no se encuentra"] += 1
             return None
         pos = i + len(surface)
         if kind == "漢字" and ES_KANJI.search(surface):
@@ -141,6 +150,11 @@ def _aozora_chunks(sentence: str, entries: list[list[str]], discards: Counter[st
             chunks.append((i, pos, canonico(surface), to_hiragana(reading), num))
         number = (i, pos) if kind == "漢数字" else None
     return sentence, chunks
+
+
+def false_label(corpus: str, chunk: str, sentence: str, end: int) -> bool:
+    """Tanaka gives every word the reading of its dictionary form. For 来る, the only kanji verb whose stem changes when conjugated (カ変), that reading is wrong outside 来る/来れ: 来た and 来て are き, 来ない is こ."""
+    return corpus == "tanaka" and chunk == "来" and sentence[end:end + 1] not in ("る", "れ")
 
 
 def tanaka_chunks(hw: str, r: str, sentence: str, i: int, end: int) -> list[Span] | None:
@@ -175,12 +189,13 @@ def tanaka_chunks(hw: str, r: str, sentence: str, i: int, end: int) -> list[Span
             for n, (x, y) in enumerate(runs) if ES_KANJI.search(core[x:y])]
 
 
-def read_tanaka(path: Path = TANAKA, discards: Counter[str] | None = None) -> Iterator[tuple[str, str, list[Chunk]]]:
+def read_tanaka(path: Path = TANAKA, discards: Counter[str] | None = None, encoding: str = "utf-8"
+                ) -> Iterator[tuple[str, str, list[Chunk]]]:
     """Yield sentences from the Tanaka corpus with the words that have a reading (ml/dataset.py)."""
     discards = discards if discards is not None else Counter()
     chunks: list[Chunk]
     current, chunks, n = None, [], 0
-    for hw, r, sentence, i, j in tanaka_examples(path):
+    for hw, r, sentence, i, j in tanaka_examples(path, encoding):
         if sentence is not current:
             if current is not None and chunks:
                 yield f"tanaka:{n}", current, chunks

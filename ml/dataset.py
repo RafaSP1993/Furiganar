@@ -13,9 +13,9 @@ ENTRY = re.compile(
 CORPUS_PATH = Path(__file__).parent / "datos" / "examples.utf.gz"
 
 
-def examples(path: Path = CORPUS_PATH) -> Iterator[tuple[str, str, str, int, int]]:
+def examples(path: Path = CORPUS_PATH, encoding: str = "utf-8") -> Iterator[tuple[str, str, str, int, int]]:
     """Yield ``(word, reading, sentence, start, end)`` for each entry with a kana reading."""
-    with gzip.open(path, "rt", encoding="utf-8") as file:
+    with gzip.open(path, "rt", encoding=encoding) as file:
         sentence = None
         for line in file:
             if line.startswith("A: "):

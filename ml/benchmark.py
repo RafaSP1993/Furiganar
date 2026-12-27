@@ -302,7 +302,7 @@ def sample_md(samples: dict[str, list[tuple[str, str, str, str, str, str]]]) -> 
 
 
 PARTICION = BANCO / "particion.tsv.gz"
-FUGAS = BANCO / "leaks.tsv"
+FUGAS = BANCO / "fugas.tsv"
 README_FILE = BANCO / "LEEME.md"
 PROPORTIONS = (("train", 0.6), ("dev", 0.2), ("test", 0.2))
 FOLDS = 5
@@ -519,7 +519,7 @@ def readme(summary: dict[str, Any], leaks: list[tuple[str, str, str]], sources: 
            "| Archivo | Qué es | ¿Git? |", "|---|---|---|",
            "| `particion.tsv.gz` | Una fila por unidad (frase de Tanaka, obra de Aozora, documento de KWDLC y "
            "Wikipedia): `corpus, unidad, grupo, parte, pliegue`. Solo identificadores, sin texto | sí |",
-           "| `leaks.tsv` | Frases de Tanaka y Aozora iguales o casi iguales a una de los textos de las capas 4 y 5 | sí |",
+           "| `fugas.tsv` | Frases de Tanaka y Aozora iguales o casi iguales a una de los textos de las capas 4 y 5 | sí |",
            "| `LEEME.md` | Este archivo | sí |",
            "| `informe_*.md`, `resultados_*` | Informes y resultados de las pruebas (llevan frases de los corpus) | no |",
            "", "## De dónde sale", ""]
@@ -534,7 +534,7 @@ def readme(summary: dict[str, Any], leaks: list[tuple[str, str, str]], sources: 
             f"{_BANDS * _ROWS} funciones y comprobación exacta). Si una frase del grupo tiene fuga, todo el grupo "
             "queda excluido.",
             "- **Aozora:** 60/20/20 por obras enteras (barajadas con la semilla y repartidas por número de frases). Una "
-            "frase con fuga se salta al train (`leaks.tsv`); su obra sigue en su parte.",
+            "frase con fuga se salta al train (`fugas.tsv`); su obra sigue en su parte.",
             "- **KWDLC y Wikipedia:** su partición oficial por documento (KWDLC: `id/split_for_pas/train.id`, "
             "`dev.id` e `id/test.id`; Wikipedia: `id/train.id`, `dev.id` y `test.id`). Un documento con fuga, o la "
             "entrada de Wikipedia de una página pegada, queda excluido.",
@@ -559,14 +559,14 @@ def readme(summary: dict[str, Any], leaks: list[tuple[str, str, str]], sources: 
             f"- Chunks ambiguos (≥ {MINIMUM} por lectura en el léxico) con dos o más lecturas vistas: total "
             f"{_n(coverage.get('total', 0))}; en train {_n(coverage.get('train', 0))}, dev {_n(coverage.get('dev', 0))} y test "
             f"{_n(coverage.get('test', 0))}.",
-            f"- Fugas en Tanaka y Aozora: {len(leaks)} frases (`leaks.tsv`). Documentos excluidos: "
+            f"- Fugas en Tanaka y Aozora: {len(leaks)} frases (`fugas.tsv`). Documentos excluidos: "
             + "; ".join(f"{corpus}: {', '.join(docs) or 'ninguno'}"
                         for corpus, docs in summary["documentos con fuga"].items()) + ".", ""]
     return "\n".join(out)
 
 
 def main() -> None:
-    """Freeze the partition: write particion.tsv.gz, leaks.tsv and LEEME.md under ml/tests/datos/banco/."""
+    """Freeze the partition: write particion.tsv.gz, fugas.tsv and LEEME.md under ml/tests/datos/banco/."""
     lexicon = cand.load_lexicon(cand.LEXICON_PATH)
     watched = watched_texts()
     rows, found_leaks, summary = build_partition(watched, lexicon)

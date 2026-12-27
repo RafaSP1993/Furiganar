@@ -229,3 +229,7 @@ def test_frozen_partition_matches():
         "train y dev: **bien**.\n\n" + benchmark.readme(summary, leaks_, {}, {}).split("## Recuentos", 1)[1].join(
             ["## Recuentos (rehechos)", ""]), encoding="utf-8")
     assert identical, "la partición rehecha no es la congelada: ¿han cambiado los datos? (sha256 en LEEME.md)"
+
+
+def test_leaks_file_is_the_versioned_one():
+    assert benchmark.FUGAS.name == "fugas.tsv" and benchmark.load_leaks()

@@ -5,7 +5,7 @@ import sys
 import time
 from array import array
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, TypeAlias
 
@@ -33,13 +33,10 @@ NOTE = ("SVM lineal de candidatas: LinearSVC(C=0,1), train + dev de Tanaka (CC B
 DISCARDED: Counter[str] = Counter()
 
 
-def false_label(corpus: str, chunk: str, sentence: str, end: int) -> bool:
-    """Tanaka gives every word the reading of its dictionary form. For 来る, the only kanji verb whose stem changes when conjugated (カ変), that reading is wrong outside 来る/来れ: 来た and 来て are き, 来ない is こ."""
-    return corpus == "tanaka" and chunk == "来" and sentence[end:end + 1] not in ("る", "れ")
-
-
 CORP, PART, SENTENCE, START, END, CHUNK, REF, MECAB, CTX = range(9)
 Row: TypeAlias = tuple[Any, ...]
+# Chunk, reading, MeCab's reading and context features.
+Labelled: TypeAlias = tuple[str, str, str, tuple[str, ...]]
 
 
 def context_features(row: Row) -> tuple[str, ...]:
@@ -56,7 +53,7 @@ def read_rows(path: Path = FEATURES_PATH) -> list[Row]:
         column = {name: i for i, name in enumerate(header)}
         for line in f:
             values = [shared.setdefault(x, x) for x in line.rstrip("\n").split("\t")]
-            if false_label(values[column["corpus"]], values[column["trozo"]], values[column["frase"]],
+            if cand.false_label(values[column["corpus"]], values[column["trozo"]], values[column["frase"]],
                            int(values[column["fin"]])):
                 DISCARDED["características: tanaka 来 (tag_name de la forma de diccionario)"] += 1
                 continue
@@ -75,7 +72,7 @@ def count(rows: list[Row]) -> dict[tuple[str, str], dict[str, Counter[str]]]:
     for example in cand.read_examples():
         corpus_name = example["corpus"]
         part = partition.get((corpus_name, example["origen"]))
-        if false_label(corpus_name, example["trozo"], example["frase"], example["fin"]):
+        if cand.false_label(corpus_name, example["trozo"], example["frase"], example["fin"]):
             DISCARDED["léxico: tanaka 来 (tag_name de la forma de diccionario)"] += 1
             continue
         if part in ("train", "dev") and not (corpus_name == "aozora" and example["frase"] in aozora_leaks):
@@ -102,38 +99,42 @@ def lexicon(counts: dict[tuple[str, str], dict[str, Counter[str]]], corpus: tupl
     return out
 
 
-def train(rows: list[Row], lex: dict[str, dict[str, int]]) -> tuple[dict[str, float], dict[str, int]]:
-    """Weights {feature: weight} of the linear SVM over (chunk, candidate) pairs, plus a summary."""
+def fit(examples: Iterable[Labelled], lex: dict[str, dict[str, int]], c: float = C_SVM
+        ) -> tuple[dict[str, float], dict[str, int]]:
+    """Return the weights ``{feature: weight}`` of the linear SVM over (chunk, candidate) pairs, and a summary."""
     import numpy as np
     from scipy.sparse import csr_matrix
     from sklearn.svm import LinearSVC
 
-    feature_ids: dict[str, int]
-    feature_ids, indices, indptr, labels = {}, array("i"), [0], []
+    feature_ids: dict[str, int] = {}
+    indices, indptr, labels = array("i"), [0], []
     used = missing_reference = 0
-    for row in rows:
-        readings = lex.get(row[CHUNK])
-        candidates = candidates_for(readings, row[MECAB])
-        if len(candidates) < 2:
+    for chunk, reading, mecab, context_values in examples:
+        readings = lex.get(chunk)
+        candidates = candidates_for(readings, mecab)
+        if readings is None or len(candidates) < 2:
             continue
-        if row[REF] not in candidates:
+        if reading not in candidates:
             missing_reference += 1
             continue
         used += 1
-        context_values = context_features(row)
         for candidate in candidates:
-            pair = pair_features(row[CHUNK], candidate, row[MECAB], readings, context_values)  # type: ignore[arg-type]
-            for feature in set(pair):
+            for feature in set(pair_features(chunk, candidate, mecab, readings, context_values)):
                 indices.append(feature_ids.setdefault(feature, len(feature_ids)))
             indptr.append(len(indices))
-            labels.append(int(candidate == row[REF]))
+            labels.append(int(candidate == reading))
     matrix = csr_matrix((np.ones(len(indices)), np.frombuffer(indices, dtype=np.int32), np.array(indptr)),
                         shape=(len(labels), len(feature_ids)))
     del indices, indptr
-    model = LinearSVC(C=C_SVM, dual=True, max_iter=5000, random_state=0).fit(matrix, labels)
+    model = LinearSVC(C=c, dual=True, max_iter=5000, random_state=0).fit(matrix, labels)
     weights = {feature: float(weight) for feature, weight in zip(feature_ids, model.coef_[0])}
     return weights, {"filas": used, "sin referencia entre las candidatas": missing_reference, "pares": len(labels),
                      "rasgos": len(feature_ids)}
+
+
+def train(rows: list[Row], lex: dict[str, dict[str, int]]) -> tuple[dict[str, float], dict[str, int]]:
+    """Train on the rows of the MeCab features file."""
+    return fit(((row[CHUNK], row[REF], row[MECAB], context_features(row)) for row in rows), lex)
 
 
 def prune(weights: dict[str, float], cutoff: float = PRUNE) -> dict[str, float]:
