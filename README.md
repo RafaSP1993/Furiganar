@@ -5,7 +5,10 @@ it. It is WYSIWYG: the readings appear above the kanji as you type, and you neve
 
 ## Status
 
-`v0.1.0` (2026-12-04) · Windows 10 and 11 · not yet published on GitHub.
+Latest release: [`v0.1.0`](https://github.com/RafaSP1993/Furiganar/releases/tag/v0.1.0) (2026-12-04) · Windows 10 and 11.
+
+Version 1.1 is in development. This page describes the code in `main`, so some features are not in the release yet; the
+*Unreleased* section of the [changelog](CHANGELOG.md) lists them.
 
 ## Features
 
@@ -17,6 +20,8 @@ it. It is WYSIWYG: the readings appear above the kanji as you type, and you neve
   You can also remove furigana from a selection or from the whole document.
 - **Formatting that suits Japanese.** Paragraph styles, named highlights, named text colours, bold, underline,
   strikethrough and emphasis dots (傍点), plus furigana size.
+- **Paragraph tools.** Alignment, indentation, line spacing, bullets, numbering, borders and shading.
+- **Links, images and tables.** Images are stored inside the document, and table cells accept furigana and formatting.
 - **Vertical text and page mode.** Write 縦書き, switch to A4 pages on screen, number the pages and export the
   document to PDF with the same layout.
 - **Japanese typography helpers.** Character-width conversion, kinsoku line breaking, 縦中横 for horizontal digits
@@ -85,9 +90,8 @@ ISCC.exe packaging\installer.iss
   contains Intel and NVIDIA components that are not open source.
 - PyInstaller leaves the application folder in `dist\Furiganar\` (`dist\Furiganar\Furiganar.exe`).
 - Inno Setup leaves the installer in `packaging\salida\Furiganar-Setup.exe`.
-- With PySide6 6.12 on 2026-12-03 the folder was about 838 MB and the installer about 180 MB; most of that is
-  Qt WebEngine and the UniDic dictionary. The translation model and libraries were added later and are estimated to
-  bring the installer to about 260 MB.
+- The application folder takes about 940 MB and the installer about 244 MB. Most of that is Qt WebEngine, the UniDic
+  dictionary and the translation model.
 
 ## Keyboard shortcuts
 
@@ -136,6 +140,12 @@ The table is extracted from the menus in `src/furiganar/ui/actions.py` and from 
 | Action | Shortcut |
 |---|---|
 | Page Break | `Ctrl+Enter` |
+| Link… | `Ctrl+K` |
+| Remove Link | — |
+| Image… | — |
+| Image Properties… | — |
+| Table… | — |
+| Edit Table → rows and columns | — |
 | Japanese symbols | — |
 
 ### Format
@@ -147,9 +157,11 @@ The table is extracted from the menus in `src/furiganar/ui/actions.py` and from 
 | Emphasis Dots (傍点) | `Ctrl+Shift+P` |
 | Strikethrough | `Ctrl+Shift+X` |
 | Clear Formatting | `Ctrl+Space` |
+| Align Left / Center / Align Right / Justify | `Ctrl+L` / `Ctrl+E` / `Ctrl+R` / `Ctrl+J` |
 
-Spacing, character type, 縦中横, furigana size, page numbering, highlights and colours, and paragraph styles are
-chosen from the Format menu and the format toolbar; they have no default keyboard shortcut.
+Spacing, character type, 縦中横, furigana size, page numbering, highlights and colours, paragraph styles, indentation,
+line spacing, lists, borders and shading are chosen from the Format menu and the format toolbar; they have no default
+keyboard shortcut.
 
 ### Translate
 
@@ -240,6 +252,7 @@ markers are `mecab`, `slow`, `data` and `qt`. The editor tests are Vitest suites
 | `frontend/` | TypeScript editor (ProseMirror) built into one HTML file |
 | `packaging/` | PyInstaller spec, Inno Setup script and entry point |
 | `tests/` | pytest suites, Chrome checks and Qt tests |
+| `ml/` | Training and measuring code of the reading model, with its tests; see [ml/README.md](ml/README.md) |
 | `docs/` | Public design notes, including `docs/design.md` |
 
 ## License

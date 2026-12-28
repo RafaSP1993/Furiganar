@@ -5,6 +5,29 @@ All notable changes to Furiganar are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Changes in `main` for version 1.1.
+
+### Added
+
+- Paragraph tools: alignment, indentation, first-line indentation, line spacing, bullets, numbering, borders and shading.
+- Links (`Ctrl+K`) to web and mail addresses. `Ctrl`+click opens a link in the system browser.
+- PNG, JPEG, GIF and WebP images, inserted from a file or pasted, with width, alignment and alternative text. They are
+  stored inside the document.
+- Tables of up to 50 rows and 10 columns, with furigana, formatting, lists and links inside the cells.
+- Offline translation from Japanese to English in a side panel, for the selected paragraphs or the whole document.
+- The training and measuring code of the reading model, in `ml/`.
+
+### Changed
+
+- *Edit Reading* (`F2`) opens a short list next to the word instead of a dialog, with a field to type another reading.
+- The reading model was trained again, only on corpora whose licence allows publishing the weights. It also uses the word
+  types of MeCab.
+- The reading model no longer changes the readings of place names, or of 米 as a country name, except in some
+  ambiguous cases.
+- Counters after a number written in kanji (三日, 二十一回) follow the same rules as those after digits.
+
 ## [0.1.0] - 2026-12-04
 
 First public version: a Windows editor for Japanese with furigana over the kanji, distributed as a per-user

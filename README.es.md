@@ -7,7 +7,11 @@ en un libro. Es WYSIWYG: las lecturas aparecen sobre los kanjis mientras escribe
 
 ## Estado
 
-`v0.1.0` (2026-12-04) · Windows 10 y 11 · todavía no publicado en GitHub.
+Última versión publicada: [`v0.1.0`](https://github.com/RafaSP1993/Furiganar/releases/tag/v0.1.0) (2026-12-04) · Windows
+10 y 11.
+
+La versión 1.1 está en desarrollo. Esta página describe el código de `main`, así que algunas funciones aún no están en la
+versión publicada; la sección *Unreleased* del [registro de cambios](CHANGELOG.md) (en inglés) las enumera.
 
 ## Funciones
 
@@ -19,6 +23,8 @@ en un libro. Es WYSIWYG: las lecturas aparecen sobre los kanjis mientras escribe
   la tuya. También puedes quitar el furigana de una selección o de todo el documento.
 - **Formato pensado para japonés.** Estilos de párrafo, resaltados y colores de texto con nombre, negrita,
   subrayado, tachado y puntos de énfasis (傍点), además del tamaño del furigana.
+- **Herramientas de párrafo.** Alineación, sangría, interlineado, viñetas, numeración, bordes y sombreado.
+- **Enlaces, imágenes y tablas.** Las imágenes se guardan dentro del documento, y las celdas admiten furigana y formato.
 - **Texto vertical y modo página.** Escribe en 縦書き, pasa a hojas A4 en pantalla, numera las páginas y exporta el
   documento a PDF con la misma maquetación.
 - **Ayudas de tipografía japonesa.** Conversión del tipo de carácter, 禁則処理, 縦中横 para cifras en texto
@@ -88,9 +94,8 @@ ISCC.exe packaging\installer.iss
   lleva componentes de Intel y de NVIDIA que no son de código abierto.
 - PyInstaller deja la carpeta de la aplicación en `dist\Furiganar\` (`dist\Furiganar\Furiganar.exe`).
 - Inno Setup deja el instalador en `packaging\salida\Furiganar-Setup.exe`.
-- Con PySide6 6.12, el 2026-12-03 la carpeta ocupaba unos 838 MB y el instalador unos 180 MB; casi todo es
-  Qt WebEngine y el diccionario UniDic. El modelo y las librerías de traducción se añadieron después: se estima que el
-  instalador pasará a unos 260 MB.
+- La carpeta de la aplicación ocupa unos 940 MB y el instalador, unos 244 MB. Casi todo es Qt WebEngine, el diccionario
+  UniDic y el modelo de traducción.
 
 ## Atajos de teclado
 
@@ -139,6 +144,12 @@ La tabla sale de los menús de `src/furiganar/ui/actions.py` y de las teclas que
 | Acción | Atajo |
 |---|---|
 | Salto de página | `Ctrl+Enter` |
+| Enlace… | `Ctrl+K` |
+| Quitar enlace | — |
+| Imagen… | — |
+| Propiedades de la imagen… | — |
+| Tabla… | — |
+| Editar tabla → filas y columnas | — |
 | Símbolos japoneses | — |
 
 ### Formato
@@ -150,9 +161,11 @@ La tabla sale de los menús de `src/furiganar/ui/actions.py` y de las teclas que
 | Puntos de énfasis (傍点) | `Ctrl+Shift+P` |
 | Tachado | `Ctrl+Shift+X` |
 | Quitar formato | `Ctrl+Espacio` |
+| Alinear: izquierda / centro / derecha / justificado | `Ctrl+L` / `Ctrl+E` / `Ctrl+R` / `Ctrl+J` |
 
-El espaciado, el tipo de carácter, el 縦中横, el tamaño del furigana, la numeración, los resaltados y colores y los
-estilos de párrafo se eligen en el menú Formato y en la barra de formato; no tienen atajo por defecto.
+El espaciado, el tipo de carácter, el 縦中横, el tamaño del furigana, la numeración de páginas, los resaltados y colores,
+los estilos de párrafo, la sangría, el interlineado, las listas, los bordes y el sombreado se eligen en el menú
+Formato y en la barra de formato; no tienen atajo por defecto.
 
 ### Traducir
 
@@ -244,6 +257,7 @@ Los marcadores de pytest son `mecab`, `slow`, `data` y `qt`. Los tests del edito
 | `frontend/` | Editor TypeScript (ProseMirror) compilado a un solo HTML |
 | `packaging/` | Spec de PyInstaller, script de Inno Setup y punto de entrada |
 | `tests/` | Suites de pytest, pruebas de Chrome y tests de Qt |
+| `ml/` | Código de entrenamiento y medida del modelo de lecturas, con sus tests; ver [ml/README.md](ml/README.md) (en inglés) |
 | `docs/` | Notas públicas de diseño, incluido `docs/design.md` |
 
 ## Licencia

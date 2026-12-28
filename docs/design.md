@@ -1,9 +1,8 @@
 # Furiganar design notes
 
-This document is a public summary of the main technical decisions behind Furiganar `v0.1.0`. It describes what the
-application is, how it is put together and why the current design was chosen. It is not a specification and it does
-not cover the training data or how to rebuild the reading model; those are deliberately out of scope for the public
-distribution.
+This document is a public summary of the main technical decisions behind Furiganar. It describes the code in `main`: what
+the application is, how it is put together and why the current design was chosen. It is not a specification. The
+training data of the reading model and the steps to rebuild it are in [ml/README.md](../ml/README.md).
 
 ## 1. Goals and non-goals
 
@@ -16,20 +15,21 @@ On a personal level, my main goal with this project was to practise my skills in
 complete application from written requirements to a Windows installer, and to end up with an editor I could use
 personally. I study Japanese as a hobby, and this is the editor I wanted for it.
 
-The v1 targets these product goals:
+The product goals are:
 
 - a WYSIWYG editor where furigana is drawn above the kanji and never shown as text;
 - automatic readings from the Japanese IME, from a morphological analyser and from a small reading model;
 - manual correction that is always one action away;
+- help to understand a text, with grammar analysis and an offline translation into English;
 - standard HTML as the document format;
 - a Windows installer that does not require Python.
 
-The non-goals are equally deliberate. Furiganar is not a word processor: no tables, images, columns, footnotes,
-comments or DOCX/EPUB export. It does not use a cloud, plugins or auto-update. It runs on Windows 10 and 11 only.
-The interface has exactly three languages.
+The non-goals are equally deliberate. Furiganar is not a full word processor: it has simple tables and images, but no
+merged cells, floating images, columns, footnotes, comments or DOCX/EPUB export. It does not use a cloud, plugins or
+auto-update. It runs on Windows 10 and 11 only. The interface has exactly three languages.
 
-The reading model stays small; language-model or BERT-style approaches were rejected as hundreds of megabytes of
-dependencies for a gain the project could not justify.
+The reading model stays small; for the readings, language-model or BERT-style approaches were rejected as hundreds of
+megabytes of dependencies for a gain the project could not justify.
 
 ## 2. Architecture
 
@@ -68,6 +68,8 @@ styles are referenced by id (`<mark data-r>`, `<span data-c>`, `<div class="e-�
 the document's `<head>` inside a `<script type="application/json" id="furiganar-datos">` block. A pure function
 turns those tables into the CSS used both on screen and in the saved file, so the two cannot drift apart.
 
+Images are stored inside the file as data URIs, so a document is always a single file. Large ones are reduced first.
+
 The document is the source of truth: there is no second internal format and no parser of a proprietary syntax. On
 open, a normalisation layer validates the JSON with pydantic, repairs what it can, supplies defaults for old files
 and preserves unknown keys, so a newer file does not lose data in an older build. The round-trip property — opening
@@ -89,7 +91,9 @@ A reading is resolved in a fixed order, and the first source that can answer win
 3. **Preferred readings.** A small fixed table settles words whose usual reading is not the dictionary's first
    choice (for example 日本 as にほん).
 4. **The reading model.** A linear support-vector model scores the candidate readings of each kanji chunk in its
-   context and may override the analyser when its confidence reaches a threshold.
+   context and may override the analyser when its confidence reaches a threshold. The context is the surrounding
+   characters and the word types that the analyser gives. The model does not act on place names, or on 米 as a country
+   name, except in some ambiguous cases, because the analyser is more reliable there.
 5. **UniDic.** If nothing else applies, the reading comes from the morphological analyser.
 
 The IME path is skipped when there is no kana, when the kana does not fit the kanji, when the split is ambiguous,
@@ -99,20 +103,25 @@ Long operations, such as adding furigana to a whole document or running the gram
 jobs: a result is discarded if the document changed in the meantime, and the UI never freezes. The IME path stays on
 the UI thread because it must answer immediately.
 
+`F2` on a word opens a short list of readings next to it. The list comes from the current reading, a table of
+alternatives, the model's lexicon and the dictionary, and its last entry is a field to type another reading.
+
 ## 5. The editor
 
 ProseMirror provides the document schema, transactions, undo history, input rules, keymaps and IME handling. The
-schema knows paragraphs, the ruby mark, page breaks and a mark for horizontal digits inside vertical text.
+schema knows paragraphs, the ruby mark, links, images, tables, page breaks and a mark for horizontal digits inside
+vertical text. An image is an indivisible block, and tables use `prosemirror-tables` without merged cells. The editor
+never navigates: a link opens in the system browser.
 Decorations — never document changes — draw the grammar-analysis colours and the optional formatting marks, so
 analysis can be recomputed and cleared without touching the text or the undo history. Paste is handled
 declaratively: the editor keeps the formatting it understands and drops the rest.
 
 **Page mode** deserves a note. A `contenteditable` area is a continuous flow, and the document cannot be split into
-page elements: the IME, the cursor and ruby all need one continuous stream. Furiganar therefore keeps the document
-as a single flow and simulates A4 sheets behind it. A TypeScript module measures where each line falls, applies
-widow and orphan rules and draws the sheet boundaries in a layer that is not part of the document. The gap between
-sheets is produced with screen-only CSS. The paper is A4 portrait with 15 mm margins, with a nominal content height
-derived from those measurements.
+page elements: the IME, the cursor and ruby all need one continuous stream. Furiganar therefore keeps the document as
+a single flow and simulates A4 sheets behind it. A TypeScript module measures where each line falls, applies widow and
+orphan rules, keeps table rows whole and draws the sheet boundaries in a layer that is not part of the document. The
+gap between sheets is produced with screen-only CSS. The paper is A4 portrait with 15 mm margins, with a nominal
+content height derived from those measurements.
 
 The on-screen pages and the PDF must agree, so the PDF comes from the same layout and dedicated tests compare the
 page breaks. Page numbers are drawn with `@page` margin boxes, which keeps them out of the text. Zoom in page mode
@@ -123,10 +132,21 @@ Vertical text is a CSS writing mode, and 縦中横 is a mark that rotates short 
 Composition events mark when an IME composition starts and ends, and every command that writes to the document
 checks that flag, so a command cannot corrupt an active composition.
 
-## 6. Internationalization
+## 6. Translation
+
+*Translate* turns Japanese into English in a read-only side panel. It runs on the user's computer, without a
+connection, and never changes the document. The model is an OPUS-MT model of the University of Helsinki, fine-tuned for
+this application and converted to int8. CTranslate2 runs it and SentencePiece splits the text.
+
+The text is translated sentence by sentence in a background job, and each paragraph appears when it is ready. Small
+models often damage names and figures. Before translating, a set of rules replaces them with words that the model copies
+well, and puts the right ones back afterwards. If a replacement is lost, the sentence is translated again in a simpler
+way. The result helps to understand a text; it is not good enough to publish.
+
+## 7. Internationalization
 
 The interface is available in Spanish, English and Japanese and can be switched at run time. The texts live in a
-Qt-free Python table: roughly 410 keys, each with its three versions, and a `t()` function that fills placeholders.
+Qt-free Python table: more than 500 keys, each with its three versions, and a `t()` function that fills placeholders.
 A test fails if a key is missing in any language, if a translation is empty, or if the placeholders differ between
 languages.
 
@@ -136,21 +156,24 @@ untouched. Qt's own standard dialogs use Qt's Spanish and Japanese translations,
 receives its messages through the bridge, so its notices switch language too. The chosen language is stored in the
 user's settings; first use takes the system language if it is one of the three, otherwise English.
 
-## 7. Packaging and distribution
+## 8. Packaging and distribution
 
 The application is packaged with PyInstaller in **folder mode**, not as a single file: starting is faster and
 antivirus false positives are less likely. The build collects fugashi and the whole UniDic dictionary, copies the
-built editor HTML, the model weights, the icons and Qt's Spanish and Japanese translations, and excludes the Qt
-modules the application does not use. Qt WebChannel must stay, because the bridge needs it. Inno Setup then builds a
-**per-user** installer: no administrator rights, installation under `%LOCALAPPDATA%\Programs\Furiganar`, a Start-menu
-entry, an optional desktop shortcut and an uninstaller.
+built editor HTML, the reading and translation models, the icons and Qt's Spanish and Japanese translations, and
+excludes the Qt modules the application does not use. Qt WebChannel must stay, because the bridge needs it. Inno Setup
+then builds a **per-user** installer: no administrator rights, installation under `%LOCALAPPDATA%\Programs\Furiganar`,
+a Start-menu entry, an optional desktop shortcut and an uninstaller.
 
-With PySide6 6.12 the application folder measured about 838 MB and the installer about 180 MB; Qt WebEngine and the
-UniDic dictionary account for most of it. The executable is unsigned, so Windows SmartScreen shows its standard
-warning on first launch; the README explains how to continue. The installer was tested on a clean Windows virtual
+The build stops if a file of the translation model is missing or has an unexpected SHA-256. It also stops if CTranslate2
+is not the project's own build, because the PyPI package contains components that are not open source.
+
+The application folder takes about 940 MB and the installer about 244 MB; Qt WebEngine, the UniDic dictionary and the
+translation model account for most of it. The executable is unsigned, so Windows SmartScreen shows its standard
+warning on first launch; the README explains how to continue. The `v0.1.0` installer was tested on a clean Windows virtual
 machine without Python.
 
-## 8. Testing and quality
+## 9. Testing and quality
 
 Testing follows the architecture rather than fighting it:
 
@@ -167,28 +190,30 @@ behaviour or fixed defect, not one per input. Static checks are part of the rout
 mode for the Qt-free domain modules. The IME cannot be simulated meaningfully, so composition-dependent behaviour is
 verified by hand on a real Microsoft IME.
 
-## 9. Data and model distribution
+## 10. Data and model distribution
 
-The reading model is a linear SVM over candidate readings. It was trained on Japanese text corpora that are not
-distributed.
+The reading model is a linear SVM over candidate readings. It was trained only on Japanese corpora whose licence allows
+publishing the weights. The **weights** (`src/furiganar/model_readings.json`, about 4.8 MB) ship with the application,
+and the training and measuring code is public in `ml/`.
 
-Only the **weights** are distributed: `src/furiganar/model_readings.json`, about 1.6 MB, ships with the application.
-The corpora are not in the repository and not in the installer, and the training procedure is not published. There
-is no data-download or model-reconstruction script. This is deliberate: the corpora carry their own licences and
-are large, the model is what a user needs, and publishing the training procedure is a decision separate from
-publishing the editor.
+The corpora are not in the repository or in the installer. [ml/README.md](../ml/README.md) lists the source, the licence
+and the SHA-256 of each one, and the steps to train an equivalent model.
 
-## 10. Licensing
+The translation model is distributed only inside the application. Its weights are not in the repository, but its licence,
+its notices and the card of the original model are in `src/furiganar/translation_models/`.
+
+## 11. Licensing
 
 Furiganar's own code is released under the MIT License. Third-party components and data are listed in
 `THIRD_PARTY_NOTICES.md`, with versions and upstream links.
 
 The Qt stack — PySide6, Qt and Qt WebEngine — is used under the LGPL-3.0. Furiganar links to it dynamically and ships
 unmodified Qt binaries, so the libraries remain replaceable, and the corresponding source is available from the Qt
-project. The model weights are part of the application; no separate licence claim is made for them. The training
-corpora are not redistributed, and their text is not part of the repository or the installer.
+project. The weights of the reading model have the licence of the project. The translation model is a modified OPUS-MT
+model, under the Apache License 2.0. The training corpora are not redistributed, and their text is not part of the
+installer.
 
-## 11. Trade-offs and rejected alternatives
+## 12. Trade-offs and rejected alternatives
 
 The current design is the result of several explicit trade-offs.
 
@@ -202,7 +227,7 @@ The current design is the result of several explicit trade-offs.
 - **Simulated pages instead of a paginated document.** Splitting the document into page elements would break the
   cursor, the IME and ruby. The simulated approach keeps one flow and matches the PDF, at the cost of measuring line
   positions after every change.
-- **A small local model instead of a language model.** A BERT-style model would be much larger and would add a heavy
+- **A small reading model instead of a language model.** A BERT-style model would be much larger and would add a heavy
   dependency. The linear model is fast enough to run on every decision and small enough to ship.
 - **A standard file format instead of a custom one.** HTML with ruby can be opened anywhere and needs no converter;
   the price is a careful normalisation layer and a set of conventions for the data block.
