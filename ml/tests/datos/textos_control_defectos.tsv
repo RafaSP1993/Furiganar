@@ -33,16 +33,10 @@ numeros	杯	1	ぱい	contador 杯: cambio de sonido
 nanji	何本	1	なんぼん	contador 本: cambio de sonido
 nanji	三本	1	さんぼん	contador 本 con número en kanji
 nanji	何時	3	いつ	何時 = なんどき/いつ (poco habitual hoy)
-kongo	今日	1	こんにち	今日 = こんにち (hoy en día)
 ambiguos	生物	1	なまもの	生物 = なまもの
 ambiguos	空	1	す	空く = すく
 lugares	日本人	1	にほんじん	人 sufijo leído にん
 lugares	外国人	1	がいこくじん	人 sufijo leído にん
 tienda	方	1	かた	el modelo entrenado con datos abiertos no lo corrige
 nichi	開	1	あ	el modelo entrenado con datos abiertos no lo corrige
-ambiguos	辛	2	から	el modelo entrenado con datos abiertos no lo corrige
-kataller	大分	1	おおいた	el modelo entrenado con datos abiertos no lo corrige
-kataller	大分	2	おおいた	el modelo entrenado con datos abiertos no lo corrige
-kataller	大分	3	おおいた	el modelo entrenado con datos abiertos no lo corrige
 kataller	一高	1	いちこう	el modelo entrenado con datos abiertos no lo corrige
-takamachi	米	1	べい	el modelo entrenado con datos abiertos no lo corrige
