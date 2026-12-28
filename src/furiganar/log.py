@@ -1,4 +1,4 @@
-"""Centralized logging configuration for Furiganar."""
+"""Logging configuration of the app."""
 
 import logging
 import os
@@ -9,12 +9,12 @@ PACKAGE_LOGGER = "furiganar"
 
 
 def get_logger(name: str) -> logging.Logger:
-    """Return a child logger of the package root logger."""
+    """Return the logger with this name."""
     return logging.getLogger(name)
 
 
 def log_file() -> Path | None:
-    """Return the app log file next to its cache, or None when ``%LOCALAPPDATA%`` is unset."""
+    """Return the path of the app log, or None when ``%LOCALAPPDATA%`` is unset."""
     base = os.environ.get("LOCALAPPDATA")
     if not base:
         return None
@@ -22,7 +22,7 @@ def log_file() -> Path | None:
 
 
 def configure_logging(level: int = logging.INFO) -> None:
-    """Configure desktop app logging once; safe to call repeatedly."""
+    """Configure the app logging. More calls only change the level."""
     root = logging.getLogger(PACKAGE_LOGGER)
     real_handlers = [h for h in root.handlers if not isinstance(h, logging.NullHandler)]
     if real_handlers:
@@ -35,7 +35,7 @@ def configure_logging(level: int = logging.INFO) -> None:
 
 
 def _handler() -> logging.Handler:
-    """Return stderr when available, otherwise a file; fall back to nothing so the app still starts."""
+    """Return a handler for stderr or, without it, for the log file. If both fail, it writes nothing."""
     if sys.stderr is not None:
         return logging.StreamHandler(sys.stderr)
     path = log_file()

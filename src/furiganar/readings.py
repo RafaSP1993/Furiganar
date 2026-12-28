@@ -1,4 +1,4 @@
-"""Automatic readings: morphological analysis and okurigana alignment. Does not import Qt."""
+"""Automatic readings: MeCab analysis, reading model and okurigana alignment. Does not import Qt."""
 
 import re
 import threading
@@ -87,6 +87,8 @@ GEMINATION = {
 
 @dataclass
 class Segment:
+    """A piece of text with its reading, or None without furigana."""
+
     text: str
     ruby: str | None = None
 
@@ -96,17 +98,17 @@ def has_kanji(text: str) -> bool:
 
 
 def kanji_chunks(text: str) -> list[str]:
-    """Split text into alternating kanji and non-kanji chunks."""
+    """Return the text split into alternating kanji and non-kanji chunks."""
     return _CHUNKS.findall(text)
 
 
 def kata_to_hira(text: str) -> str:
-    """Convert katakana to hiragana (ァ..ヶ are 0x60 above ぁ..ゖ); leave the rest unchanged."""
+    """Return the text with katakana converted to hiragana (ァ..ヶ are 0x60 above ぁ..ゖ)."""
     return "".join(chr(ord(char) - 0x60) if "ァ" <= char <= "ヶ" else char for char in text)
 
 
 def split_okurigana(surface: str, reading: str) -> list[tuple[str, str | None]]:
-    """Distribute a reading across the kanji chunks of a word."""
+    """Return the chunks of a word as ``(text, reading)``, with a reading only over kanji."""
     reading = kata_to_hira(reading)
     if not has_kanji(surface):
         return [(surface, None)]
@@ -140,7 +142,7 @@ def _field(word: Any, name: str) -> str | None:
 
 
 class ReadingAnalyzer:
-    """Injectable morphological analysis (MeCab) and furigana assignment service."""
+    """Splits text into words with MeCab and gives readings to the kanji."""
 
     def __init__(
         self,
@@ -164,7 +166,7 @@ class ReadingAnalyzer:
         return self._tagger
 
     def tokens(self, text: str) -> list[Token]:
-        """Analyze ``text`` with MeCab (fugashi + unidic-lite), thread-safely."""
+        """Return the MeCab tokens of ``text``. Several threads can call it."""
         with self._tagger_lock:
             words = list(self._loaded_tagger()(text))
         out: list[Token] = []
@@ -186,7 +188,7 @@ class ReadingAnalyzer:
         return self.tokens(text)
 
     def add_furigana(self, text: str, use_model: bool = True) -> list[Segment]:
-        """Analyze ``text`` and return segments with readings over kanji."""
+        """Return ``text`` as segments, with readings over the kanji."""
         return _join(self._analyze(text, 0, len(text), use_model))
 
     def _analyze(
@@ -262,7 +264,7 @@ class ReadingAnalyzer:
         return out
 
     def dictionary_readings(self, word: str) -> list[str]:
-        """Return the MeCab readings of ``word`` as one single word. A lone kanji has none: its okurigana is unknown."""
+        """Return the MeCab readings of ``word`` as one word. A single kanji has none: its okurigana is missing."""
         if len(_KANJI.findall(word)) < 2:
             return []
         with self._tagger_lock:
@@ -271,7 +273,7 @@ class ReadingAnalyzer:
         return [reading for reading in map(kata_to_hira, found) if _HIRAGANA.fullmatch(reading)]
 
     def candidate_readings(self, base: str, current: str = "") -> list[str]:
-        """Readings to offer in F2: current, known, model lexicon, and MeCab dictionary."""
+        """Return the readings to offer for a word: current, known, lexicon and MeCab dictionary."""
         reading_model = self._model_provider.get()
         candidates = [current]
         candidates += ALTERNATIVE_READINGS.get(base, []) + (reading_model.readings(base) if reading_model else [])
@@ -289,17 +291,17 @@ _default_analyzer = ReadingAnalyzer(model._default_provider)
 
 
 def analyzer() -> ReadingAnalyzer:
-    """Return the app analyzer (used by this module's functions)."""
+    """Return the app analyzer, the one that the functions of this module use."""
     return _default_analyzer
 
 
 def tokens(text: str) -> list[Token]:
-    """Analyze ``text`` with MeCab (fugashi + unidic-lite)."""
+    """Return the MeCab tokens of ``text``, from the app analyzer."""
     return _default_analyzer.tokens(text)
 
 
 def counter_reading(number: str, counter: str, before: str, after: str) -> tuple[str, bool]:
-    """Return the reading of a counter after a number in digits."""
+    """Return ``(reading of the counter, whether it covers the number too)`` after a number in digits."""
     if counter == "分":
         if _FRACTION.match(after):
             return "ぶん", False
@@ -316,8 +318,9 @@ def counter_reading(number: str, counter: str, before: str, after: str) -> tuple
 
 
 def number_reading(value: int, counter: str, fraction: bool = False) -> str:
-    """Return the reading of a number from 1 to 9999 written before ``counter``: 三百 -> さんびゃく, 四 before 時 -> よ,
-    一 before 回 -> いっ, 三百 before 回 -> さんびゃっ. A fraction (十分の一) keeps its last figure plain."""
+    """Return the reading of a number before ``counter``, from 1 to 9999: 三百 before 回 -> さんびゃっ.
+
+    In a fraction (十分の一), the last figure keeps its normal reading."""
     thousands, rest = divmod(value, 1000)
     hundreds, rest = divmod(rest, 100)
     tens, units = divmod(rest, 10)
@@ -333,12 +336,12 @@ def number_reading(value: int, counter: str, fraction: bool = False) -> str:
 
 
 def add_furigana(text: str, use_model: bool = True) -> list[Segment]:
-    """Analyze ``text`` and return segments with readings over kanji."""
+    """Return ``text`` as segments with readings over the kanji, from the app analyzer."""
     return _default_analyzer.add_furigana(text, use_model=use_model)
 
 
 def _neighbors(tokens_list: list[Token], start: int) -> Neighbors:
-    """Return tokens positioned in the full text plus their starts and ends, for the model."""
+    """Return the tokens with positions in the full text, their starts and their ends, for the model."""
     positioned = tokens_list if start == 0 else [replace(token, start=token.start + start) for token in tokens_list]
     return positioned, [token.start for token in positioned], [token.start + len(token.text) for token in positioned]
 
@@ -349,7 +352,9 @@ def _is_suffix(text: str, counter: str) -> bool:
 
 
 def _counter(token: Token, chunk: str, segments: list[Segment]) -> str:
-    """If ``token`` is a counter after digits, append its segments and return the counter."""
+    """Append the segments of ``token`` if it is a counter after digits.
+
+    Return the counter, "reanalyze" after a suffix, or empty when it is not a counter."""
     match = _WITH_COUNTER.fullmatch(token.text)
     if not match:
         return ""
@@ -377,7 +382,7 @@ def _counter(token: Token, chunk: str, segments: list[Segment]) -> str:
 
 
 def _with_suffix(segments: list[Segment], counter: str, suffix: str) -> str:
-    """Append the suffix that came in the counter's token; return the counter, or "reanalyze" after a suffix."""
+    """Append the suffix that shares the token with the counter. Return the counter, or "reanalyze" after a suffix."""
     if not suffix:
         return counter
     segments.append(Segment(suffix, COUNTER_SUFFIXES[suffix]))
@@ -385,11 +390,9 @@ def _with_suffix(segments: list[Segment], counter: str, suffix: str) -> str:
 
 
 def _kanji_counter(tokens_list: list[Token], index: int, chunk: str, segments: list[Segment]) -> tuple[int, str]:
-    """If a kanji number (one or more 数詞 tokens) starts at ``index`` and a counter follows, append its segments.
+    """Append the segments of a kanji number at ``index`` and its counter. After 第, the number has no special reading.
 
-    Return the index after the counter's token and what ``_counter`` would return; ``(0, "")`` if it does not apply.
-    After 第 the number is an ordinal and takes no special reading (第一人者: いちにん, not ひとり).
-    """
+    Return the index after the counter and the result of ``_with_suffix``, or ``(0, "")`` without a counter."""
     first = tokens_list[index]
     if first.pos2 != "数詞" or chunk[first.start - 1:first.start] in _NUMBER_CHARS:
         return 0, ""
@@ -422,7 +425,7 @@ def _kanji_counter(tokens_list: list[Token], index: int, chunk: str, segments: l
 
 
 def _without_tail(segments: list[Segment], text: str) -> list[Segment] | None:
-    """Return segments with ``text`` removed from the end, or None if it does not end that way."""
+    """Return the segments without ``text`` at the end, or None if they do not end with it."""
     out = list(segments)
     while text:
         if not out or out[-1].ruby:
@@ -444,12 +447,12 @@ def _preferred(word: str, following: str) -> str | None:
 
 
 def candidate_readings(base: str, current: str = "") -> list[str]:
-    """Readings to offer in F2: current, known, model lexicon, and MeCab dictionary."""
+    """Return the readings to offer for a word, from the app analyzer."""
     return _default_analyzer.candidate_readings(base, current)
 
 
 def _join(segments: list[Segment]) -> list[Segment]:
-    """Join adjacent segments without furigana (cleaner HTML)."""
+    """Return the segments with neighbors without furigana joined, for cleaner HTML."""
     out: list[Segment] = []
     for segment in segments:
         if out and segment.ruby is None and out[-1].ruby is None:

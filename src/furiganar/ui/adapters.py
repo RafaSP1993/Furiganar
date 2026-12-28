@@ -1,4 +1,4 @@
-"""Adapters between the presenters and the JS editor and QSettings."""
+"""Adapters from the presenter ports to the editor and ``QSettings``."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ CallBridge = Callable[[EditorCommand, Sequence[Any], Response | None], None]
 
 
 class EditorAdapter:
-    """The ``editor.html`` editor through the window bridge (``view.bridge``)."""
+    """The editor for the presenters. It calls ``editor.html`` through the bridge."""
 
     def __init__(self, call: CallBridge) -> None:
         self._call = call
@@ -267,7 +267,7 @@ class EditorAdapter:
         self._send("avisoTemporal", text)
 
     def set_texts(self, editor_texts: dict[str, str]) -> None:
-        """Set the editor's own texts (its notices and the page-break label) in the UI language."""
+        """Send the texts of the editor (notices and page-break label) in the UI language."""
         self._send("ponerTextos", editor_texts)
 
     def find(self, text: str, backwards: bool, options: dict[str, bool], response: Response) -> None:
@@ -281,7 +281,7 @@ class EditorAdapter:
 
 
 class QtSettings:
-    """``Settings`` over a ``QSettings``."""
+    """The app settings, stored in ``QSettings``."""
 
     def __init__(self, settings: Any) -> None:
         self._settings = settings

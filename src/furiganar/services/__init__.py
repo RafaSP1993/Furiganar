@@ -1,4 +1,4 @@
-"""Shared domain services and CSS/WCAG generation."""
+"""Services without Qt: document CSS, recent files and auto-recovery."""
 
 from .css_builder import (
     BACKGROUND_ALPHA,

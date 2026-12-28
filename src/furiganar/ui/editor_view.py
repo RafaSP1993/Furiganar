@@ -1,4 +1,4 @@
-"""Editor view: ``editor.html`` in a ``QWebEngineView`` with its ``QWebChannel`` bridge."""
+"""Editor view: ``editor.html`` in a ``QWebEngineView``, with its bridge."""
 
 from pathlib import Path
 
@@ -18,22 +18,22 @@ WATCHDOG_MS = 5000
 
 
 def _is_editor(url: QUrl) -> bool:
-    """Return whether the address is the editor page itself."""
+    """Return whether the address is the editor page."""
     return url.isLocalFile() and Path(url.toLocalFile()).resolve() == EDITOR_HTML_PATH_PATH.resolve()
 
 
 class _EditorPage(QWebEnginePage):
-    """Web page that forwards JS console messages to the Python logger and never leaves the editor."""
+    """Web page that never leaves the editor and sends the JS console messages to the log."""
 
     def acceptNavigationRequest(self, url, navigation_type, is_main_frame) -> bool:
-        """Load only ``editor.html``: a link, a dropped file or a script never navigates."""
+        """Return True only for ``editor.html``, so that links and dropped files do not replace the editor."""
         if _is_editor(url):
             return True
         logger.warning("Blocked navigation away from the editor: %s", url.toString()[:200])
         return False
 
     def createWindow(self, window_type):
-        """No new windows (a link with target or window.open)."""
+        """Return None, so that links cannot open windows."""
         return None
 
     def triggerAction(self, action, checked=False) -> None:
@@ -55,7 +55,7 @@ class _EditorPage(QWebEnginePage):
 
 
 def _qwebchannel_script() -> QWebEngineScript:
-    """Return ``qwebchannel.js``, injected at document creation (before the editor script)."""
+    """Return the script that loads ``qwebchannel.js`` before the editor code."""
     script = QWebEngineScript()
     script.setName("qwebchannel.js")
     file = QFile(":/qtwebchannel/qwebchannel.js")
@@ -72,7 +72,7 @@ def _qwebchannel_script() -> QWebEngineScript:
 
 
 class EditorView(QWebEngineView):
-    """Web view with the editor bridge, reporting right-clicks instead of showing Chromium's menu."""
+    """Web view of the editor. It sends a signal on a right click and does not show the Chromium menu."""
 
     menu_requested = Signal(QPoint)
     editor_ready = Signal()

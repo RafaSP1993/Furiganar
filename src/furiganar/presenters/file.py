@@ -1,4 +1,4 @@
-"""File presenter: New, Open, Save, Import, Export, and recovery; saving is atomic and never loses data."""
+"""File presenter: new, open, save, import, export and recovery. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def text_filter() -> str:
 
 
 def _export_html_target() -> tuple[str, str, str]:
-    """Return ``(dialog title, filter, suffix)`` for HTML export."""
+    """Return ``(dialog title, filter, suffix)`` for the HTML export."""
     return (t("archivo.exportar_html"), t("archivo.filtro_html"), ".html")
 
 
@@ -49,12 +49,14 @@ def _nothing() -> None:
 
 
 def _error_text(err: Exception) -> str:
-    """Translated message for a typed error; an ``OSError`` gets a generic text (detail already logged)."""
+    """Return the translated text of an error. An ``OSError`` gets a general text."""
     key = getattr(err, "key", None)
     return t(key) if isinstance(key, str) else t("error.detalle_archivo")
 
 
 class FilePresenter:
+    """Opens, saves, imports and exports the document, and manages its recovery copy."""
+
     def __init__(
         self,
         editor: EditorDocument,
@@ -70,7 +72,7 @@ class FilePresenter:
         update_title: Callable[[], None] = _nothing,
         mark_modified: Callable[[], None] = _nothing,
     ) -> None:
-        """Keyword callables belong to the other presenters (the window wires them):"""
+        """The keyword callables belong to other presenters. The window connects them."""
         self.editor, self.view, self.state = editor, view, state
         self.recent, self.copies, self.schedule = recent, copies, schedule
         self._apply_data = apply_data
@@ -82,7 +84,7 @@ class FilePresenter:
 
 
     def set_content(self, html: str, path: Path | None, data: dict[str, Any] | None = None) -> None:
-        """Put ``html`` into the editor and leave the document clean."""
+        """Put a document in the editor, without unsaved changes."""
         self.state.data = copy.deepcopy(data) if data else document.new_data()
         self._apply_data()
         self._on_document_change()
@@ -94,7 +96,7 @@ class FilePresenter:
 
 
     def confirm_discard(self, after: Callable[[], None]) -> None:
-        """Run ``after()`` when there are no changes, or after saving/discarding them (Cancel: nothing)."""
+        """Run ``after`` if there are no changes, or once the user saves or discards them. Cancel does nothing."""
         if not self.state.dirty:
             after()
             return
@@ -105,7 +107,7 @@ class FilePresenter:
             after()
 
     def on_close(self) -> None:
-        """Clean close (no changes or already discarded): the copy is unnecessary and the lock is released."""
+        """Delete the recovery copy and release the lock when the window closes normally."""
         self.delete_copy()
         self.copies.release_lock()
 
@@ -122,7 +124,7 @@ class FilePresenter:
             self.open_path(Path(name))
 
     def open_path(self, path: Path) -> bool:
-        """Open a document without asking (the caller has already done so)."""
+        """Open a document without asking about the current changes. Return whether it worked."""
         try:
             html, data = document.load(str(path))
         except (OSError, document.DocumentError, HtmlError) as err:
@@ -134,7 +136,7 @@ class FilePresenter:
         return True
 
     def open_recent(self, path: str) -> None:
-        """Open a document from the list; if it no longer exists, remove it (with a warning)."""
+        """Open a document of the recent list. If the file does not exist, warn and remove it from the list."""
 
         def open_it() -> None:
             if not Path(path).is_file():
@@ -151,7 +153,7 @@ class FilePresenter:
         return self.recent.items()
 
     def import_text(self) -> None:
-        """File → Import text…: a .txt (UTF-8 or Shift-JIS) as a new document."""
+        """Import a .txt as a new document (File → Import text…)."""
         self.confirm_discard(self._import_with_dialog)
 
     def _import_with_dialog(self) -> None:
@@ -160,7 +162,7 @@ class FilePresenter:
             self.import_path(Path(name))
 
     def import_path(self, path: Path) -> None:
-        """Without a dialog. It is a new, unnamed, unsaved document: the .txt is untouched and not recent."""
+        """Import a .txt as a new document without a name. The .txt does not change or enter the recent list."""
         try:
             html, encoding = document.import_text(str(path))
         except (OSError, HtmlError) as err:
@@ -191,7 +193,7 @@ class FilePresenter:
         self.write(path, after)
 
     def write(self, path: Path, after: AfterSave) -> None:
-        """Ask the editor for the document (async) and save it to ``path``; continue only on success."""
+        """Ask the editor for the document and save it to ``path``. Run ``after`` only if the save works."""
 
         def on_content(html: Any) -> None:
             try:
@@ -212,7 +214,7 @@ class FilePresenter:
 
 
     def _export_path(self, title: str, filter_text: str, suffix: str) -> Path | None:
-        """Ask where to export, proposing the current document's name."""
+        """Ask where to export, with the name of the document as the proposal. Return None if the user cancels."""
         path = self.state.path
         base = path.with_suffix(suffix) if path else Path(t("archivo.nombre_propuesto") + suffix)
         name = self.view.ask_save_path(title, str(base), filter_text)
@@ -242,12 +244,14 @@ class FilePresenter:
             self._export_with(path, export.export_text)
 
     def export_pdf(self) -> None:
-        """Export A4 PDF exactly as the editor looks (furigana, font, vertical, page breaks…)."""
+        """Export an A4 PDF that looks like the editor (File → Export)."""
         if path := self._export_path(*_export_pdf_target()):
             self.export_pdf_to(path)
 
     def export_pdf_to(self, path: Path) -> None:
-        """Write the PDF to ``path`` without a dialog: light theme, 100%, no cursor; the view reports completion."""
+        """Write the PDF to ``path`` with the light theme, at 100 % and without the cursor.
+
+        The view calls ``pdf_finished`` at the end."""
         self.view.show_notice(t("aviso.generando_pdf"))
         self.view.prepare_pdf()
         self.editor.remove_focus(lambda _response: self.view.print_pdf(str(path)))
@@ -262,7 +266,7 @@ class FilePresenter:
 
 
     def autosave(self) -> None:
-        """Every 60 s (counted by the view): if there are changes since the last copy, write another."""
+        """Save a recovery copy if the document changed since the last one. The view calls this every 60 s."""
         if not self.view.editor_loaded() or not self.state.dirty or self.state.changes == self.state.copy_changes:
             return
         changes = self.state.changes
@@ -286,13 +290,13 @@ class FilePresenter:
         return self.copies.is_window_open(ident)
 
     def on_editor_loaded(self) -> None:
-        """Were copies left by a crash? Offer them once, outside the load signal."""
+        """Offer the copies of a crash, only once and after the load signal ends."""
         if not self._recovery_offered:
             self._recovery_offered = True
             self.schedule(0, self.offer_recovery)
 
     def offer_recovery(self) -> None:
-        """If crash copies exist, offer to recover them (newest first; one fits in this window)."""
+        """Offer each copy of a crash, newest first, until the user recovers one or decides later."""
         for copy_data in self.copies.pending():
             name = Path(copy_data["ruta"]).name if copy_data["ruta"] else t("titulo.sin_titulo")
             date = time.strftime(t("formato.fecha_copia"), time.localtime(copy_data["fecha"]))
@@ -305,7 +309,7 @@ class FilePresenter:
             self.copies.discard(copy_data["id"])
 
     def recover(self, copy_data: dict[str, Any]) -> None:
-        """Put the copy in the editor, unsaved and with the original name (untouched until Save)."""
+        """Put the copy in the editor with its original path. The file does not change until the user saves."""
         try:
             html, data = self.copies.load(copy_data["id"])
         except (OSError, ValueError) as err:

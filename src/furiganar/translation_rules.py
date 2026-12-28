@@ -124,10 +124,9 @@ def rewrite(sentence: str) -> str:
 
 
 def protect(sentence: str, words: list[Token], *, only_known: bool = False) -> Protected:
-    """Return the sentence with a stand-in for each name, place and large number. ``words`` are its MeCab words.
+    """Return the sentence with a stand-in for each name, place, holiday and large number.
 
-    With ``only_known``, only the names of the dictionary get one.
-    """
+    ``words`` are its MeCab words. With ``only_known``, only the names of the dictionary get a stand-in."""
     found = [*_known_names(sentence, words)]
     if not only_known:
         found += [*_holidays(sentence), *_people(sentence, words), *_facilities(sentence, words),
@@ -153,7 +152,7 @@ def protect(sentence: str, words: list[Token], *, only_known: bool = False) -> P
 
 
 def restore(translation: str, stand_ins: dict[str, str]) -> str | None:
-    """Return the translation with the names in place of the stand-ins, or ``None`` when one is lost."""
+    """Return the translation with the names in place of the stand-ins, or None when one is missing."""
     if not stand_ins:
         return translation
     # "37" is not lost in "37 people", but it is in "37,000 people".

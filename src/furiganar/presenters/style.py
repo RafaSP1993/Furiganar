@@ -1,4 +1,4 @@
-"""Format and document-data presenter: it decides what to do; the window paints. Does not import Qt."""
+"""Presenter of the format, the links and the document data. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ BASE_STYLE = "normal"
 
 
 def new_id(prefix: str, used: Collection[str]) -> str:
-    """Return an unused id (neither in the table nor in the text): text ids must keep working."""
+    """Return an id that is not in ``used``."""
     number = 1
     while f"{prefix}{number}" in used:
         number += 1
@@ -27,7 +27,7 @@ def new_id(prefix: str, used: Collection[str]) -> str:
 
 
 def can_remove_row(rows: int) -> bool:
-    """At least one highlight and one color always remain."""
+    """Return whether the user can delete a row. At least one highlight and one color remain."""
     return rows > 1
 
 
@@ -45,7 +45,7 @@ def paragraphs_text(count: int) -> str:
 
 @dataclass(frozen=True)
 class FormatState:
-    """What ``formatoSeleccion()`` returns, with the format-toolbar rules applied."""
+    """The selection format that the editor sends, as the toolbars need it."""
 
     raw: dict[str, Any]
 
@@ -66,13 +66,13 @@ class FormatState:
 
     @property
     def size(self) -> str:
-        """Return the size box text: "12", "10.5", or empty."""
+        """Return the text of the size box: "12", "10.5" or empty."""
         points = self.raw.get("tamano") or 0
         return f"{points:g}" if points else ""
 
     @property
     def style(self) -> Any:
-        """Return the style id."""
+        """Return the style id of the paragraph."""
         return self.raw.get("estilo", BASE_STYLE)
 
     @property
@@ -82,37 +82,39 @@ class FormatState:
 
     @property
     def alignment(self) -> str:
-        """Return the visible alignment ("izquierda"…), or "" when the paragraphs differ."""
+        """Return the alignment ("izquierda"…), or empty when the paragraphs differ."""
         return str(self._paragraph.get("alineacion") or "")
 
     @property
     def first_line(self) -> bool:
-        """Return whether every selected paragraph shows a first-line indent (字下げ)."""
+        """Return whether every selected paragraph has a first-line indent (字下げ)."""
         return self._paragraph.get("primera") == 1
 
     @property
     def line_spacing(self) -> str | None:
-        """Return the direct line spacing ("23"), "" for the style's, or None when the paragraphs differ."""
+        """Return the direct line spacing ("23"), empty for the one of the style, or None when the paragraphs differ."""
         value = self._paragraph.get("interlineado", "")
         return None if value is None else str(value)
 
     @property
     def list_kind(self) -> str:
-        """Return the list ("disco"…, "cifras"…), or "" when there is none or the paragraphs differ."""
+        """Return the list ("disco", "cifras"…), or empty without one or when the paragraphs differ."""
         return str(self._paragraph.get("lista") or "")
 
     @property
     def border(self) -> str:
-        """Return the border ("caja" or "abajo"), or "" when there is none or the paragraphs differ."""
+        """Return the border ("caja" or "abajo"), or empty without one or when the paragraphs differ."""
         return str(self._paragraph.get("borde") or "")
 
     @property
     def shading(self) -> str:
-        """Return the shading highlight id, or "" when there is none or the paragraphs differ."""
+        """Return the highlight id of the shading, or empty without one or when the paragraphs differ."""
         return str(self._paragraph.get("sombreado") or "")
 
 
 class StylePresenter:
+    """Applies formats, links and styles, and changes the document data."""
+
     def __init__(
         self,
         editor: EditorStyle,
@@ -120,7 +122,7 @@ class StylePresenter:
         state: DocumentState,
         on_modified: Callable[[], None],
     ) -> None:
-        """``on_modified`` marks the document as changed (the window wires it to ``MainPresenter``)."""
+        """``on_modified`` marks the document as changed."""
         self.editor, self.view, self.state = editor, view, state
         self._on_modified = on_modified
         self._format = FormatState({})
@@ -128,7 +130,7 @@ class StylePresenter:
 
 
     def apply_format(self, key: str) -> None:
-        """Toggle a format on the selection (the editor applies it)."""
+        """Turn a format of the selection on or off."""
         self.view.focus_editor()
         self.editor.toggle_format(key, self._after_format)
 
@@ -137,7 +139,7 @@ class StylePresenter:
         self.editor.remove_format(self._after_format)
 
     def highlight(self, ident: str) -> None:
-        """Highlight the selection with that highlight ("" removes it)."""
+        """Highlight the selection. An empty id removes the highlight."""
         self.view.focus_editor()
         if not ident:
             self.editor.remove_highlight(self._after_format)
@@ -147,7 +149,7 @@ class StylePresenter:
         self.editor.highlight(ident, self._after_format)
 
     def color_text(self, ident: str) -> None:
-        """Named color for the selection ("" restores the text color)."""
+        """Color the selection. An empty id removes the color."""
         self.view.focus_editor()
         if not ident:
             self.editor.remove_color(self._after_format)
@@ -157,19 +159,19 @@ class StylePresenter:
         self.editor.color_text(ident, self._after_format)
 
     def set_spacing(self, em: float) -> None:
-        """Character spacing for the selection (0 means no custom spacing)."""
+        """Set the character spacing of the selection. 0 removes it."""
         self.view.focus_editor()
         self.editor.set_spacing(f"{em:g}em" if em else "", self._after_format)
 
     def set_font(self, family: str) -> None:
-        """Font for the selected text."""
+        """Set the font of the selection."""
         if not family:
             return
         self.view.focus_editor()
         self.editor.set_font(family, self._after_format)
 
     def set_size(self, text: str) -> None:
-        """Size in points for the selected text, exactly as typed in the box."""
+        """Set the size of the selection in whole points, from 6 to 200."""
         text = text.strip()
         if not text.isdigit():
             return
@@ -178,7 +180,7 @@ class StylePresenter:
         self.editor.set_size(points, self._after_format)
 
     def align(self, value: str) -> None:
-        """Alignment for the selected paragraphs; pressing the active one toggles it off."""
+        """Align the selected paragraphs. The active value turns off."""
         self.view.focus_editor()
         self.editor.align(value, self._after_paragraph)
 
@@ -192,12 +194,12 @@ class StylePresenter:
         self.editor.toggle_first_line(self._after_paragraph)
 
     def set_line_spacing(self, value: str) -> None:
-        """Line spacing for the selected paragraphs ("" means the style's)."""
+        """Set the line spacing of the selected paragraphs. An empty value returns to the style."""
         self.view.focus_editor()
         self.editor.set_line_spacing(value, self._after_paragraph)
 
     def set_list(self, value: str) -> None:
-        """Bullets or numbering for the selected paragraphs ("" removes it); the active one toggles off."""
+        """Set the bullets or numbers of the selected paragraphs. An empty or active value removes them."""
         if value in BULLETS:
             self._bullet = value
         elif value in NUMBERINGS:
@@ -206,27 +208,27 @@ class StylePresenter:
         self.editor.set_list(value, self._after_paragraph)
 
     def toggle_bullets(self) -> None:
-        """The bullets button: removes the bullets shown, or puts the last bullet chosen."""
+        """Remove the current bullets, or set the last bullet that the user chose."""
         current = self._format.list_kind
         self.set_list(current if current in BULLETS else self._bullet)
 
     def toggle_numbering(self) -> None:
-        """The numbering button: removes the numbering shown, or puts the last format chosen."""
+        """Remove the current numbers, or set the last numbering that the user chose."""
         current = self._format.list_kind
         self.set_list(current if current in NUMBERINGS else self._numbering)
 
     def set_border(self, value: str) -> None:
-        """Border for the selected paragraphs ("caja", "abajo"; "" removes it)."""
+        """Set the border of the selected paragraphs. An empty or active value removes it."""
         self.view.focus_editor()
         self.editor.set_border(value, self._after_paragraph)
 
     def set_shading(self, ident: str) -> None:
-        """Shading with a highlight color for the selected paragraphs ("" removes it)."""
+        """Shade the selected paragraphs with a highlight color. An empty or active id removes it."""
         self.view.focus_editor()
         self.editor.set_shading(ident, self._after_paragraph)
 
     def edit_link(self) -> None:
-        """Insert → Link… or Ctrl+K: the dialog with the selection or the link at the cursor, then put the link."""
+        """Show the link dialog and put the link on the selection or at the cursor (Ctrl+K)."""
 
         def on_info(info: Any) -> None:
             info = info or {}
@@ -242,7 +244,7 @@ class StylePresenter:
         self.editor.link_info(on_info)
 
     def remove_link(self) -> None:
-        """Insert → Remove Link: from the selection or the link at the cursor."""
+        """Remove the link of the selection or the link at the cursor."""
 
         def after(result: Any) -> None:
             if result == "sin-enlace":
@@ -253,7 +255,7 @@ class StylePresenter:
         self.editor.remove_link(after)
 
     def open_link(self) -> None:
-        """Ctrl+click on a link: open its address, only if it is one the app accepts."""
+        """Open the address of the link if it is valid (Ctrl+click)."""
 
         def on_info(info: Any) -> None:
             address = str((info or {}).get("href") or "")
@@ -290,7 +292,7 @@ class StylePresenter:
 
 
     def convert_characters(self, character_type: str) -> None:
-        """Format → Character type: convert the selection (``conversion.py``)."""
+        """Convert the selection to a character type (Format → Character type)."""
         self.view.focus_editor()
 
         def on_info(info: Any) -> None:
@@ -318,7 +320,7 @@ class StylePresenter:
         self.editor.texts_to_convert(on_info)
 
     def horizontal_digits(self) -> None:
-        """Format → Horizontal digits (縦中横): toggle it for 2 to 4 digits."""
+        """Turn horizontal digits (縦中横) on or off for 2 to 4 digits."""
         self.view.focus_editor()
 
         def after(result: Any) -> None:
@@ -333,12 +335,12 @@ class StylePresenter:
         self.editor.horizontal_digits(after)
 
     def insert_symbol(self, opening: str, closing: str = "") -> None:
-        """Insert → a symbol (or a pair, wrapping the selection when there is one)."""
+        """Insert a symbol, or a pair of symbols around the selection."""
         self.view.focus_editor()
         self.editor.insert_symbol(opening, closing)
 
     def insert_page_break(self) -> None:
-        """Insert → Page break (Ctrl+Enter is handled by the editor)."""
+        """Insert a page break at the cursor (Insert → Page break)."""
         self.view.focus_editor()
 
         def after(result: Any) -> None:
@@ -351,7 +353,7 @@ class StylePresenter:
 
 
     def apply_style(self, ident: str) -> None:
-        """Style for the paragraph at the cursor (or the selected paragraphs)."""
+        """Apply a style to the paragraph at the cursor or to the selected paragraphs."""
         self.view.focus_editor()
         self.editor.apply_style(ident, self._after_style)
 
@@ -361,7 +363,7 @@ class StylePresenter:
         self.request_format()
 
     def edit_styles(self) -> None:
-        """Open the "Styles…" dialog. The selection format is the base for a new style."""
+        """Show the styles dialog and apply its changes. A new style starts from the selection format."""
 
         def on_info(info: Any) -> None:
             info = info or {}
@@ -373,7 +375,7 @@ class StylePresenter:
         self.editor.state_and_uses(on_info)
 
     def edit_highlights(self) -> None:
-        """Name and color of highlights: changes the document, not the text."""
+        """Show the highlights dialog and apply its changes."""
 
         def on_uses(uses: Any) -> None:
             rows = self.view.ask_highlights(self.state.data["resaltados"], (uses or {}).get("resaltados"))
@@ -383,7 +385,7 @@ class StylePresenter:
         self.editor.data_uses(on_uses)
 
     def edit_colors(self) -> None:
-        """Name and tones (light and dark) of the text colors."""
+        """Show the text colors dialog and apply its changes."""
 
         def on_uses(uses: Any) -> None:
             rows = self.view.ask_colors(document.colors(self.state.data), (uses or {}).get("colores"))
@@ -393,7 +395,7 @@ class StylePresenter:
         self.editor.data_uses(on_uses)
 
     def change_table(self, key: str, rows: list[dict[str, Any]]) -> None:
-        """Set the new table (highlights, colors, or styles) in the document data."""
+        """Replace the highlights, colors or styles of the document, and clean the text that used the deleted ones."""
         remaining = {row["id"] for row in rows}
         removed = [row["id"] for row in self.state.data[key] if row["id"] not in remaining]
         self.state.data = document.normalize({**self.state.data, key: rows})
@@ -406,7 +408,7 @@ class StylePresenter:
         self.request_format()
 
     def update_style_from_selection(self) -> None:
-        """Whatever differs between the selection and its paragraph becomes part of its style (as in Word)."""
+        """Add the format of the selection to the style of its paragraph, as in Word."""
 
         def on_info(info: Any) -> None:
             if not info:
@@ -432,13 +434,13 @@ class StylePresenter:
 
 
     def apply_data(self) -> None:
-        """Pass document-data CSS to the editor and refresh the highlight list."""
+        """Send the document data to the editor and update the menus."""
         self.editor.apply_data_css(document.data_css(self.state.data))
         self.editor.configure_numbering(self.state.data["numeracion"])
         self.view.refresh_data()
 
     def set_furigana_size(self, percent: int) -> None:
-        """Format → Furigana size: changes document data, not the text."""
+        """Set the furigana size of the document, in % of the text size."""
         if percent == self.state.data.get("furigana"):
             return
         self.state.data = document.normalize({**self.state.data, "furigana": percent})
@@ -447,7 +449,7 @@ class StylePresenter:
         self.view.show_notice(t("aviso.tamano_furigana", pct=self.state.data["furigana"]))
 
     def edit_numbering(self) -> None:
-        """Format → Page numbering…: changes document data, not the text."""
+        """Show the page numbering dialog and apply its changes."""
         chosen = self.view.ask_numbering(self.state.data["numeracion"])
         if chosen is None:
             return

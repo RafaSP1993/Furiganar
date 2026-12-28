@@ -1,4 +1,4 @@
-"""Presenter ports: ``Protocol`` interfaces to the editor, each view, and Qt-backed services."""
+"""Presenter ports: ``Protocol`` interfaces to the editor, the views and the Qt services."""
 
 from __future__ import annotations
 
@@ -15,43 +15,45 @@ Scheduler: TypeAlias = Callable[[int, Callable[[], None]], None]
 
 
 class EditorFurigana(Protocol):
+    """Furigana operations of the editor."""
+
     def set_furigana_on_type(self, active: bool) -> None: ...
 
     def request_furigana_selection(self, response: Response) -> None:
-        """Reply ``{html, version}`` or None. The HTML is opaque to the presenter."""
+        """Reply ``{html, version}`` of the selection, or None."""
         ...
 
     def finish_furigana_request(self, version: int, content: str | None, response: Response) -> None:
-        """Set the new content (None means nothing to change) and reply whether it was applied."""
+        """Replace the selection with ``content``, or leave it with None. Reply whether the text was still the same."""
         ...
 
     def request_pending_text(self, ident: int, response: Response) -> None:
-        """Reply ``{text, kana}`` for pending ``ident`` or None."""
+        """Reply ``{texto, kana}`` of the IME text ``ident``, or None."""
         ...
 
     def set_pending_furigana(self, ident: int, content: str) -> None: ...
 
     def word_reading(self, response: Response) -> None:
-        """Reply ``{base, lectura, caja}`` for the furigana word next to the cursor (or under the click), or None."""
+        """Reply ``{base, lectura, caja}`` of the furigana word next to the cursor or under the click, or None."""
         ...
 
     def set_reading(self, word: str, reading: str) -> None:
-        """Change the reading of the word next to the cursor (empty reading means no furigana)."""
+        """Change the reading of the word next to the cursor. An empty reading means no furigana."""
         ...
 
     def selected_text(self, response: Response) -> None:
-        """Reply ``{texto, multilinea}`` for the selection or None."""
+        """Reply ``{texto, multilinea}`` of the selection, or None."""
         ...
 
     def set_selection_reading(self, text: str, reading: str) -> None: ...
 
     def remove_furigana(self, response: Response) -> None:
-        """Remove furigana from the selection or the word next to the cursor; reply whether anything was removed."""
+        """Remove the furigana of the selection or of the word next to the cursor. Reply whether there was any."""
         ...
 
 
 class EditorViewPort(Protocol):
-    """View and page: operations that do not change the document."""
+    """View and page operations of the editor. They do not change the document."""
 
     def apply_vertical(self, vertical: bool) -> None: ...
 
@@ -66,24 +68,24 @@ class EditorViewPort(Protocol):
     def configure_page(self, measurements: dict[str, int | float]) -> None: ...
 
     def page_info(self, response: Response) -> None:
-        """Reply ``{active, pages, current}`` or None."""
+        """Reply ``{activo, paginas, actual}``, or None."""
         ...
 
     def go_to_page(self, number: int, response: Response) -> None:
-        """Move the cursor to the start of sheet ``number``; reply False if the IME is composing."""
+        """Move the cursor to the start of sheet ``number``. Reply False while the IME composes."""
         ...
 
     def statistics_data(self, response: Response) -> None:
-        """Reply ``{document, selection}``."""
+        """Reply ``{documento, seleccion}``, both as HTML."""
         ...
 
     def statistics_data_with_pages(self, response: Response) -> None:
-        """Same, with ``{pages: sheet info}``."""
+        """Reply the same as ``statistics_data``, with the page info in ``paginas``."""
         ...
 
 
 class EditorFormat(Protocol):
-    """Selection formatting. Every query replies with a result code or a state."""
+    """Format operations on the selection. Each one replies with a result code or a state."""
 
     def toggle_format(self, key: str, response: Response) -> None: ...
 
@@ -98,7 +100,7 @@ class EditorFormat(Protocol):
     def remove_color(self, response: Response) -> None: ...
 
     def set_spacing(self, value: str, response: Response) -> None:
-        """``value`` in CSS ("0.1em"); empty means no custom spacing."""
+        """Set the character spacing in CSS ("0.1em"). An empty value removes it."""
         ...
 
     def set_font(self, family: str, response: Response) -> None: ...
@@ -108,21 +110,21 @@ class EditorFormat(Protocol):
     def apply_style(self, ident: str, response: Response) -> None: ...
 
     def format_state(self, response: Response) -> None:
-        """Selection format: bold, underline, bouten, strikethrough, tcy, spacing, font, size, style."""
+        """Reply with the format of the selection and its paragraphs, as ``FormatState`` reads it."""
         ...
 
     def state_and_uses(self, response: Response) -> None:
-        """Reply ``{state: selection format, uses: times each document data entry is used}``."""
+        """Reply ``{estado, usos}``: the selection format, and how many times the text uses each data entry."""
         ...
 
     def data_uses(self, response: Response) -> None: ...
 
     def format_for_style(self, response: Response) -> None:
-        """What the selection has different from its style: ``{style, changes}`` or None."""
+        """Reply ``{estilo, cambios}``: how the selection differs from its style. Reply None without a selection."""
         ...
 
     def texts_to_convert(self, response: Response) -> None:
-        """Selection text chunks without furigana words: ``{texts, rubies}`` or None."""
+        """Reply ``{textos, rubies}``: the selected text without furigana words, and their count. Or None."""
         ...
 
     def apply_conversion(self, new_texts: list[str], response: Response) -> None: ...
@@ -132,15 +134,15 @@ class EditorFormat(Protocol):
     def insert_symbol(self, opening: str, closing: str) -> None: ...
 
     def insert_break(self, response: Response) -> None:
-        """Insert a page break; answer "ok", "sin-cursor" (also while the IME composes) or "en-tabla"."""
+        """Insert a page break. Reply "ok", "sin-cursor" (also while the IME composes) or "en-tabla"."""
         ...
 
 
 class EditorParagraph(Protocol):
-    """Direct paragraph format on the selected paragraphs. Replies "ok", "sin-cambio" or "componiendo"."""
+    """Direct format of the selected paragraphs. Replies "ok", "sin-cambio" or "componiendo"."""
 
     def align(self, value: str, response: Response) -> None:
-        """``value``: "izquierda", "centro", "derecha" or "justificado"; the active one toggles off."""
+        """Set "izquierda", "centro", "derecha" or "justificado". The active value turns off."""
         ...
 
     def indent(self, step: int, response: Response) -> None:
@@ -150,74 +152,80 @@ class EditorParagraph(Protocol):
     def toggle_first_line(self, response: Response) -> None: ...
 
     def set_line_spacing(self, value: str, response: Response) -> None:
-        """``value``: "18", "20", "23", "25" or "30"; empty means the style's."""
+        """Set "18", "20", "23", "25" or "30". An empty value returns to the style."""
         ...
 
     def set_list(self, value: str, response: Response) -> None:
-        """``value``: "disco", "punto", "cifras", "circulo" or "kanji"; empty removes it; the active one toggles off."""
+        """Set "disco", "punto", "cifras", "circulo" or "kanji". An empty or active value removes the list."""
         ...
 
     def set_border(self, value: str, response: Response) -> None:
-        """``value``: "caja" or "abajo"; empty removes it; the active one toggles off."""
+        """Set "caja" or "abajo". An empty or active value removes the border."""
         ...
 
     def set_shading(self, ident: str, response: Response) -> None:
-        """``ident``: a highlight id; empty removes it; the active one toggles off."""
+        """Set the shading to a highlight id. An empty or active value removes it."""
         ...
 
 
 class EditorLink(Protocol):
+    """Link operations of the editor."""
+
     def link_info(self, response: Response) -> None:
-        """Answer ``{texto, href, seleccion, varios}`` for the selection or the link at the cursor."""
+        """Reply ``{texto, href, seleccion, varios}`` of the selection or the link at the cursor."""
         ...
 
     def set_link(self, text: str, href: str, response: Response) -> None:
-        """Put a link on the selection or the link at the cursor, or insert ``text`` there."""
+        """Put a link on the selection or on the link at the cursor, or insert ``text`` there."""
         ...
 
     def remove_link(self, response: Response) -> None:
-        """Remove the link from the selection or the one at the cursor."""
+        """Remove the link of the selection or the link at the cursor."""
         ...
 
 
 class EditorImage(Protocol):
+    """Image operations of the editor."""
+
     def insert_image(self, src: str, alt: str, width: str, response: Response) -> None:
-        """Insert the image at the cursor; answer "ok", "componiendo", "no-valida" or "en-tabla"."""
+        """Insert the image at the cursor. Reply "ok", "componiendo", "no-valida" or "en-tabla"."""
         ...
 
     def image_info(self, response: Response) -> None:
-        """Answer ``{ancho, alineacion, alt}`` of the selected image, or None."""
+        """Reply ``{ancho, alineacion, alt}`` of the selected image, or None."""
         ...
 
     def set_image(self, width: str, alignment: str, alt: str, response: Response) -> None:
-        """Change the selected image; answer "ok", "sin-imagen" or "componiendo"."""
+        """Change the selected image. Reply "ok", "sin-imagen" or "componiendo"."""
         ...
 
 
 class EditorTable(Protocol):
+    """Table operations of the editor."""
+
     def insert_table(self, rows: int, columns: int, response: Response) -> None:
-        """Insert a table at the cursor; answer "ok", "componiendo", "no-valida" or "en-tabla"."""
+        """Insert a table at the cursor. Reply "ok", "componiendo", "no-valida" or "en-tabla"."""
         ...
 
     def edit_table(self, action: str, response: Response) -> None:
-        """Run an action of ``TABLE_ACTIONS``; answer "ok", "sin-tabla", "componiendo" or "no-valida"."""
+        """Run an action of ``TABLE_ACTIONS``. Reply "ok", "sin-tabla", "componiendo" or "no-valida"."""
         ...
 
 
 class EditorData(Protocol):
-    """Document data: highlights, colors, styles, furigana size, and numbering."""
+    """Document data in the editor: CSS, page numbering and deleted entries."""
 
     def apply_data_css(self, css: str) -> None: ...
 
     def configure_numbering(self, numbering: dict[str, Any]) -> None: ...
 
     def forget_data(self, highlights: list[str], colors: list[str], styles: list[str]) -> None:
-        """Remove from the text whatever used a deleted data entry."""
+        """Remove from the text the format that used the deleted entries."""
         ...
 
 
 class EditorAnalysis(Protocol):
-    """Grammar analysis and navigation outline."""
+    """Grammar analysis and outline operations of the editor."""
 
     def apply_analysis_css(self, css: str) -> None: ...
 
@@ -228,11 +236,11 @@ class EditorAnalysis(Protocol):
     def analysis_available(self, response: Response) -> None: ...
 
     def analysis_data(self, response: Response) -> None:
-        """Reply ``{texto, breaks, version}`` or None."""
+        """Reply ``{texto, cortes, version}``, or None."""
         ...
 
     def paint_analysis(self, version: int, spans: list[Any], response: Response) -> None:
-        """Paint the spans; reply False if the text changed since ``version``."""
+        """Paint the spans. Reply False if the text changed since ``version``."""
         ...
 
     def clear_analysis(self) -> None: ...
@@ -245,55 +253,57 @@ class EditorAnalysis(Protocol):
 
 
 class EditorTranslation(Protocol):
+    """Translation operations of the editor."""
+
     def texts_to_translate(self, response: Response) -> None:
-        """Reply with the text of each selected paragraph, or of all of them without a selection. No readings."""
+        """Reply with the texts of the selected paragraphs, or of all without a selection. They have no readings."""
         ...
 
 
 class EditorDocument(Protocol):
-    """The whole document: open, save, export, and auto-recovery copies."""
+    """Whole document operations: open, save, export and recovery copies."""
 
     def document_html(self, response: Response) -> None:
-        """Content for save/export (without non-document items: anchors, marks, sheets)."""
+        """Reply with the document HTML to save or export, without marks or sheets."""
         ...
 
     def current_html(self, response: Response) -> None:
-        """Content as-is, without touching the document: for the copy (does not disturb the IME mid-word)."""
+        """Reply with the document HTML for the recovery copy. It does not disturb the IME."""
         ...
 
     def set_content(self, content: str, response: Response) -> None:
-        """Replace the whole document and focus the editor; reply when it is in place."""
+        """Replace the whole document and focus the editor. Reply when it is ready."""
         ...
 
     def remove_focus(self, response: Response) -> None:
-        """Before printing the PDF, so the cursor is not printed; reply when focus is gone."""
+        """Remove the focus, so that the PDF does not show the cursor. Reply when it is done."""
         ...
 
     def focus(self) -> None: ...
 
 
 class EditorMain(EditorFurigana, EditorViewPort, Protocol):
-    """What ``MainPresenter`` needs."""
+    """The editor operations that ``MainPresenter`` needs."""
 
 
 class EditorStyle(EditorFormat, EditorParagraph, EditorLink, EditorData, Protocol):
-    """What ``StylePresenter`` needs."""
+    """The editor operations that ``StylePresenter`` needs."""
 
 
 class Editor(
     EditorMain, EditorStyle, EditorImage, EditorTable, EditorAnalysis, EditorTranslation, EditorDocument, Protocol
 ):
-    """The whole editor: implemented by one adapter (``ui.adapters.EditorAdapter``)."""
+    """All the editor operations. ``ui.adapters.EditorAdapter`` implements them."""
 
 
 class Settings(Protocol):
-    """View preferences (``QSettings``): only written here; read when the window is built."""
+    """Writes the app settings (``QSettings``). The window reads them when it opens."""
 
     def write(self, key: str, value: object) -> None: ...
 
 
 class JobsPort(Protocol):
-    """Turn-taking background jobs (``ui.jobs.Jobs``): only the latest job per key counts."""
+    """Background jobs (``ui.jobs.Jobs``). Only the latest job of each key counts."""
 
     def run_job(
         self,
@@ -310,47 +320,51 @@ class ImageCodec(Protocol):
     """Reads and encodes images (``ui.images.QtImageCodec``)."""
 
     def read_file(self, path: str) -> LoadedImage | None:
-        """Return the image in the file, upright, or None when it cannot be read."""
+        """Return the image of a file in its right orientation, or None if it is not readable."""
         ...
 
     def read_clipboard(self) -> LoadedImage | None:
-        """Return the image on the clipboard, or None when there is none. Call it on the window thread."""
+        """Return the image of the clipboard, or None without one. Call it on the window thread."""
         ...
 
     def encode(self, image: LoadedImage, size: tuple[int, int], image_format: str, quality: int) -> bytes:
-        """Return the image scaled to ``size`` and encoded in ``image_format`` (JPEG with ``quality``)."""
+        """Return the image scaled to ``size`` in ``image_format``. JPEG uses ``quality``."""
         ...
 
 
 class BaseView(Protocol):
+    """What every presenter needs from the window."""
+
     def focus_editor(self) -> None: ...
 
     def editor_loaded(self) -> bool:
-        """Until ``editor.html`` loads there are no editor functions to call."""
+        """Return whether the editor is ready for calls."""
         ...
 
     def show_notice(self, text: str, ms: int = 4000) -> None:
-        """Temporary message in the status bar."""
+        """Show a temporary message in the status bar."""
         ...
 
     def show_error(self, title: str, error: Exception | str) -> None:
-        """An error dialog: the presenter passes a translated text or an exception."""
+        """Show an error dialog with a translated text or an exception."""
         ...
 
 
 class ModeView(Protocol):
-    """What is read from the View menu toggles (vertical, page mode)."""
+    """The state of the View menu: vertical text and page mode."""
 
     def is_vertical(self) -> bool: ...
 
     def page_mode_checked(self) -> bool: ...
 
     def page_mode_allowed(self) -> bool:
-        """Page mode is horizontal only: in vertical, the toggle is disabled."""
+        """Return whether page mode is available. It works only with horizontal text."""
         ...
 
 
 class MainView(BaseView, ModeView, Protocol):
+    """What ``MainPresenter`` needs from the window."""
+
     def set_title(self, title: str, saved: str) -> None: ...
 
     def set_count(self, text: str) -> None: ...
@@ -358,11 +372,11 @@ class MainView(BaseView, ModeView, Protocol):
     def display_statistics(self, table: str) -> None: ...
 
     def set_page(self, text: str | None) -> None:
-        """Show "Page X of Y" in the status bar; None hides it."""
+        """Show "Page X of Y" in the status bar. None hides it."""
         ...
 
     def ask_page(self, total: int, current: int) -> int | None:
-        """Ask "Go to page". Return the sheet, or None when cancelled. Focus returns to the editor."""
+        """Ask for a sheet and focus the editor. Return its number, or None if the user cancels."""
         ...
 
     def enable_page_mode(self) -> None: ...
@@ -374,7 +388,7 @@ class MainView(BaseView, ModeView, Protocol):
     def set_qt_zoom(self, factor: float) -> None: ...
 
     def start_wait(self, message: str) -> None:
-        """Wait cursor and message: a long background job."""
+        """Show a wait cursor and a message during a long background job."""
         ...
 
     def end_wait(self, was_waiting: bool) -> None: ...
@@ -388,25 +402,27 @@ class MainView(BaseView, ModeView, Protocol):
         ...
 
     def choose_reading(self, readings: list[str], current: str, box: dict[str, float]) -> str | None:
-        """List readings next to the word. Return the chosen or typed one, or None when closed."""
+        """List readings next to the word. Return the chosen or typed one, or None if the user closes the list."""
         ...
 
     def ask_reading(self, title: str, word: str, candidates: list[str]) -> str | None:
-        """Reading dialog. Return the reading, or None when cancelled."""
+        """Show the reading dialog. Return the reading, or None if the user cancels."""
         ...
 
 
 class StyleView(BaseView, ModeView, Protocol):
+    """What ``StylePresenter`` needs from the window."""
+
     def fill_highlight_menu(self) -> None: ...
 
     def fill_color_menu(self) -> None: ...
 
     def refresh_data(self) -> None:
-        """Rebuild highlight/color menus, the style combo, and the furigana-size checkmarks."""
+        """Update the menus, the style combo and the furigana size with the document data."""
         ...
 
     def show_format(self, state: FormatState) -> None:
-        """Set the format toolbar to match the selection."""
+        """Show the selection format in the toolbars."""
         ...
 
     def ask_styles(
@@ -424,7 +440,7 @@ class StyleView(BaseView, ModeView, Protocol):
     def ask_numbering(self, numbering: dict[str, Any]) -> dict[str, Any] | None: ...
 
     def ask_link(self, text: str, address: str, text_editable: bool) -> tuple[str, str] | None:
-        """Link dialog. Return ``(text, address)`` with a valid address, or None when cancelled."""
+        """Show the link dialog. Return ``(text, address)`` with a valid address, or None if the user cancels."""
         ...
 
     def open_link(self, address: str) -> None:
@@ -433,58 +449,64 @@ class StyleView(BaseView, ModeView, Protocol):
 
 
 class ImageView(BaseView, ModeView, Protocol):
+    """What ``ImagePresenter`` needs from the window."""
+
     def ask_image_file(self) -> str | None:
-        """Open dialog for PNG, JPEG, GIF and WebP. Return the path, or None when cancelled."""
+        """Ask for a PNG, JPEG, GIF or WebP file. Return its path, or None if the user cancels."""
         ...
 
     def ask_image(self, width: str, alignment: str, alt: str) -> tuple[str, str, str] | None:
-        """Image dialog. Return ``(width, alignment, alt)``, or None when cancelled."""
+        """Show the image dialog. Return ``(width, alignment, alt)``, or None if the user cancels."""
         ...
 
 
 class TableView(BaseView, Protocol):
+    """What ``TablePresenter`` needs from the window."""
+
     def ask_table(self) -> tuple[int, int] | None:
-        """Table dialog. Return ``(rows, columns)``, or None when cancelled."""
+        """Show the table dialog. Return ``(rows, columns)``, or None if the user cancels."""
         ...
 
 
 class FileView(BaseView, Protocol):
-    """File dialogs and the PDF: the view opens them; ``FilePresenter`` decides what to do."""
+    """What ``FilePresenter`` needs from the window: file dialogs and the PDF."""
 
     def ask_open_path(self, title: str, filter_text: str) -> str | None:
-        """Open dialog. Return the chosen path, or None when cancelled."""
+        """Ask for a file to open. Return its path, or None if the user cancels."""
         ...
 
     def ask_save_path(self, title: str, proposal: str, filter_text: str) -> str | None:
-        """Save dialog (``proposal``: starting name and folder; empty means the usual one). None cancels."""
+        """Ask where to save, with ``proposal`` as the first path. Return the path, or None if the user cancels."""
         ...
 
     def ask_save_changes(self) -> str | None:
-        """Unsaved changes: "guardar", "descartar", or None when cancelled."""
+        """Ask about the unsaved changes. Return "guardar", "descartar", or None if the user cancels."""
         ...
 
     def ask_recovery(self, name: str, date: str) -> str | None:
-        """A crash copy: "recuperar", "descartar", or None ("Not now")."""
+        """Offer a copy of a crash. Return "recuperar", "descartar", or None for later."""
         ...
 
     def show_warning(self, title: str, text: str) -> None: ...
 
     def prepare_pdf(self) -> None:
-        """The PDF uses the light theme at 100%: white background and Qt zoom at 1."""
+        """Set a white background and a Qt zoom of 1 for the PDF."""
         ...
 
     def print_pdf(self, path: str) -> None:
-        """Print the editor to ``path`` (A4 from ``page.py``); the view reports completion."""
+        """Print the editor to an A4 PDF. The view calls ``FilePresenter.pdf_finished`` at the end."""
         ...
 
     def restore_after_pdf(self) -> None:
-        """Restore the view's theme background and zoom."""
+        """Restore the background and the zoom of the view."""
         ...
 
 
 class AnalysisView(BaseView, Protocol):
+    """What ``AnalysisPresenter`` needs from the window."""
+
     def analysis_enabled(self) -> bool:
-        """Does the web engine support analysis (CSS.highlights)?"""
+        """Return whether the web engine supports the analysis (CSS.highlights)."""
         ...
 
     def analysis_open(self) -> bool: ...
@@ -505,24 +527,24 @@ class AnalysisView(BaseView, Protocol):
 
 
 class TranslationView(Protocol):
-    """The translation panel. It only shows the translation: the document does not change."""
+    """The translation panel. It does not change the document."""
 
     def start(self, total: int) -> None:
-        """Open the panel, empty, for a translation of ``total`` paragraphs."""
+        """Open the empty panel for a translation of ``total`` paragraphs."""
         ...
 
     def add_paragraph(self, text: str) -> None: ...
 
     def finish(self) -> None:
-        """No more paragraphs will come: the translation is complete, cancelled or failed."""
+        """Show that the translation ended: complete, cancelled or failed."""
         ...
 
     def mark_outdated(self) -> None:
-        """Say that the document has changed since the translation started."""
+        """Show that the document changed after the translation started."""
         ...
 
     def clear(self) -> None: ...
 
     def copy_text(self, text: str) -> None:
-        """Put plain text on the clipboard."""
+        """Copy plain text to the clipboard."""
         ...

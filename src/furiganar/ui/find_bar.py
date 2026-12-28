@@ -1,4 +1,4 @@
-"""Find and replace bar (at the bottom of the window)."""
+"""Find and replace bar, at the bottom of the window."""
 
 from typing import TYPE_CHECKING
 
@@ -11,6 +11,8 @@ if TYPE_CHECKING:
 
 
 class FindBar(QToolBar):
+    """The bar that finds and replaces text in the editor."""
+
     def __init__(self, parent: QWidget, editor: "EditorAdapter") -> None:
         super().__init__(t("barra.buscar"), parent)
         self._editor = editor
@@ -55,7 +57,7 @@ class FindBar(QToolBar):
         self.hide()
 
     def retranslate(self) -> None:
-        """Set the bar texts in the current language (on creation and on language change)."""
+        """Set the bar texts in the current language."""
         self.setWindowTitle(t("barra.buscar"))
         self.search_input.setPlaceholderText(t("buscar.buscar"))
         self.replace_input.setPlaceholderText(t("buscar.reemplazar_por"))

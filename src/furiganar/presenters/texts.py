@@ -1,4 +1,4 @@
-"""Texts shown by the window, computed without Qt."""
+"""Texts that the window shows: title, counts and statistics. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -17,14 +17,14 @@ def window_title(path: Path | None, dirty: bool) -> str:
 
 
 def saved_text(path: Path | None, dirty: bool) -> str:
-    """Return the left status-bar text: "Unsaved", "Saved", or empty (new document)."""
+    """Return the save state for the status bar: "Unsaved", "Saved", or empty for a new document."""
     if dirty:
         return t("estado.sin_guardar")
     return t("estado.guardado") if path else ""
 
 
 def count_text(total: int, selected: int | None = None) -> str:
-    """Return "418 characters"; with a selection, Word-style: "12 of 418 characters"."""
+    """Return "418 characters" or, with a selection, "12 of 418 characters"."""
     if selected is None:
         return t("recuento.caracter" if total == 1 else "recuento.caracteres", n=format_number(total))
     key = "recuento.seleccion_uno" if total == 1 else "recuento.seleccion"
@@ -32,7 +32,7 @@ def count_text(total: int, selected: int | None = None) -> str:
 
 
 def page_text(info: dict[str, Any] | None) -> str | None:
-    """Return "Page X of Y", or None when it should not be shown."""
+    """Return "Page X of Y", or None outside page mode."""
     info = info or {}
     total = info.get("paginas") or 0
     if not (info.get("activo") and total):
@@ -41,7 +41,7 @@ def page_text(info: dict[str, Any] | None) -> str | None:
 
 
 def statistics_table(document: dict[str, Any], selection: dict[str, Any] | None) -> str:
-    """Return the dialog table: one column for the document and one for the selection."""
+    """Return the HTML table of the statistics, with a column for the document and one for the selection."""
     columns = [(t("statistics.documento"), document)] + ([(t("statistics.seleccion"), selection)] if selection else [])
 
     def pages(entry: dict[str, Any]) -> str:

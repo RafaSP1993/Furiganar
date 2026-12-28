@@ -15,7 +15,7 @@ def export_html(path: str, editor_html: str, data: dict[str, Any] | None = None)
 
 
 def export_text(path: str, editor_html: str, data: dict[str, Any] | None = None) -> None:
-    """Write plain text with Windows line breaks (RF-21.3); ``data`` keeps every exporter signature equal."""
+    """Write plain text with Windows line breaks. ``data`` only keeps the same signature as the other exporters."""
     atomic_write_text(path, to_text(editor_html), encoding="utf-8", newline="\r\n")
 
 
@@ -51,7 +51,7 @@ def _rows(table: HtmlElement) -> list[HtmlElement]:
 def _cell_text(cell: HtmlElement) -> str:
     """Return a cell as one piece of text: its paragraphs and their ``<br>`` joined with a space.
 
-    A paragraph's last ``<br>`` is not text (an empty line is ``<div><br></div>``), as in the editor."""
+    The last ``<br>`` of a paragraph is not text, as in the editor: an empty line is ``<div><br></div>``."""
     blocks = _children(cell, _BLOCKS) or [cell]
     paragraphs: list[str] = []
     for block in blocks:
@@ -70,9 +70,9 @@ def _cell_text(cell: HtmlElement) -> str:
 
 
 def _walk_text(element: HtmlElement, parts: list[str], hidden: bool = False, in_break: bool = False) -> None:
-    """Collect ``element``'s text (without its tail), excluding readings.
+    """Add the text of ``element`` to ``parts``, without its tail or its readings.
 
-    A table gives one line per row, with its cells separated by a tab (as the editor's plain text)."""
+    A table gives one line per row, with a tab between cells, as in the editor."""
     if not is_element(element):
         return
     tag = tag_name(element)
@@ -111,7 +111,7 @@ def count_characters(editor_html: str) -> int:
 
 
 def statistics(editor_html: str) -> dict[str, int]:
-    """Return document or selection counts."""
+    """Return the counts of the document or the selection."""
     lines = to_text(editor_html).replace(ANCHOR, "").split("\n")
     if lines and lines[-1] == "":
         lines.pop()
@@ -127,7 +127,7 @@ def statistics(editor_html: str) -> dict[str, int]:
 
 
 def to_text(editor_html: str) -> str:
-    """Convert editor HTML to plain text: no furigana, one line per line."""
+    """Return editor HTML as plain text: one line per paragraph or ``<br>``, without furigana."""
     if not editor_html:
         return ""
     body = parse_fragment(editor_html)

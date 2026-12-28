@@ -1,4 +1,4 @@
-"""Open and save standard HTML with <ruby> and the data in a <script> tag; no Qt."""
+"""Open and save standard HTML with <ruby> and the data in a <script> tag. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -147,30 +147,30 @@ _TEMPLATE = jinja2.Environment(autoescape=False).from_string(TEMPLATE)
 
 
 def highlights(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Return the highlights from already normalized data."""
+    """Return the highlights of normalized data."""
     value = data.get("resaltados", [])
     return value if isinstance(value, list) else []
 
 
 def styles(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Return the paragraph styles from already normalized data (Normal first)."""
+    """Return the paragraph styles of normalized data (Normal first)."""
     value = data.get("estilos", [])
     return value if isinstance(value, list) else []
 
 
 def colors(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Return the named text colors from already normalized data."""
+    """Return the named text colors of normalized data."""
     value = data.get("colores", [])
     return value if isinstance(value, list) else []
 
 
 def normalize_model(data: Any) -> DocumentData:
-    """Return the validated, normalized ``DocumentData`` Pydantic model."""
+    """Return any file data as a valid ``DocumentData``."""
     return DocumentData.from_raw(data)
 
 
 def normalize(data: Any) -> dict[str, Any]:
-    """Normalize arbitrary file data into a usable dictionary."""
+    """Return any file data as a valid data dictionary."""
     return normalize_model(data).model_dump()
 
 
@@ -197,7 +197,7 @@ def _kanji_number(value: int) -> str:
 
 
 def number_text(numbering: dict[str, Any], index: int, total: int) -> str:
-    """Return the number text for sheet ``index`` (from 0) of a document with ``total`` sheets."""
+    """Return the number text for sheet ``index`` (from 0) of ``total``, or empty when the sheet has none."""
     numbering_model = PageNumbering.from_raw(numbering)
     if not numbering_model.activa or (index == 0 and not numbering_model.primera):
         return ""
@@ -208,7 +208,7 @@ def number_text(numbering: dict[str, Any], index: int, total: int) -> str:
 
 
 def save(path: str, editor_html: str, data: dict[str, Any] | None = None) -> None:
-    """Save editor content as a self-contained HTML file (atomic write)."""
+    """Save the editor content as a self-contained HTML file. The write is atomic."""
     normalized = normalize(data)
     content = _TEMPLATE.render(
         data=_json_for_html(normalized),
@@ -219,7 +219,7 @@ def save(path: str, editor_html: str, data: dict[str, Any] | None = None) -> Non
 
 
 class DocumentError(ValueError):
-    """A document error with a text key, so the view translates it (RF-43)."""
+    """A document error with a text key, so that the view translates it."""
 
     def __init__(self, key: str) -> None:
         super().__init__(key)
@@ -227,7 +227,7 @@ class DocumentError(ValueError):
 
 
 def load(path: str) -> tuple[str, dict[str, Any]]:
-    """Return ``(editor content, document data)``."""
+    """Return ``(editor content, document data)`` of a saved document."""
     text = Path(path).read_text(encoding="utf-8")
     if not text.strip():
         raise DocumentError("error.no_documento")
@@ -262,7 +262,7 @@ def _data_from(doc: HtmlElement) -> Any:
 
 
 def decode(data: bytes) -> tuple[str, str]:
-    """Decode bytes from a .txt into ``(text, encoding code)``; the view translates the code."""
+    """Return the bytes of a .txt as ``(text, encoding code)``. The view translates the code."""
     if data.startswith(codecs.BOM_UTF8):
         payload = data[len(codecs.BOM_UTF8):]
         try:
@@ -285,7 +285,7 @@ def decode(data: bytes) -> tuple[str, str]:
 
 
 def text_to_html(text: str) -> str:
-    """Convert plain text to editor content: one ``<div>`` per line."""
+    """Return plain text as editor content: one ``<div>`` per line."""
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     if text.endswith("\n"):
         text = text[:-1]
@@ -298,7 +298,7 @@ def text_to_html(text: str) -> str:
 
 
 def import_text(path: str) -> tuple[str, str]:
-    """Read a .txt into ``(editor content, chosen encoding)``."""
+    """Return ``(editor content, encoding code)`` of a .txt file."""
     text, encoding = decode(Path(path).read_bytes())
     return text_to_html(text), encoding
 

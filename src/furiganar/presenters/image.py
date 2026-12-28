@@ -14,7 +14,7 @@ JOB = "imagen"
 
 
 class ImagePresenter:
-    """Reads and reduces the image in the background, then inserts it in the editor."""
+    """Reads and reduces images in the background and puts them in the editor."""
 
     def __init__(
         self,
@@ -31,7 +31,7 @@ class ImagePresenter:
         self.request_format = request_format
 
     def insert_from_file(self) -> None:
-        """Insert → Image…: the file dialog, then read, reduce and insert the image."""
+        """Ask for an image file, prepare the image and insert it (Insert → Image…)."""
         path = self.view.ask_image_file()
         self.view.focus_editor()
         if not path:
@@ -46,7 +46,7 @@ class ImagePresenter:
         self.jobs.run_job(JOB, work, self._insert, self._failed)
 
     def paste_from_clipboard(self) -> None:
-        """Paste an image: the clipboard is read here, on the window thread; reducing it goes in the background."""
+        """Insert the image of the clipboard. Qt reads the clipboard only on the window thread."""
         image = self.codec.read_clipboard()
         if image is None:
             self.view.show_notice(t("aviso.sin_imagen_portapapeles"))
@@ -55,7 +55,7 @@ class ImagePresenter:
                           self._insert, self._failed)
 
     def edit_image(self) -> None:
-        """Insert → Image Properties… or a double click: the dialog with the selected image, then change it."""
+        """Show the dialog of the selected image and apply the changes (double click or Insert → Image Properties…)."""
 
         def on_info(info: Any) -> None:
             if not info:

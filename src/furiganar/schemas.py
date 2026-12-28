@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for data validation and normalization."""
+"""Pydantic schemas that validate the document data, the app files and the editor messages."""
 
 from __future__ import annotations
 
@@ -136,7 +136,7 @@ def _clean_name_text(value: Any, fallback: str) -> str:
 
 
 class Highlight(BaseModel):
-    """Named highlight definition for the document."""
+    """A highlight of the document, with its name and color."""
 
     model_config = ConfigDict(extra="allow")
 
@@ -167,7 +167,7 @@ class Highlight(BaseModel):
 
 
 class TextColor(BaseModel):
-    """Named text color with light and dark variants."""
+    """A text color of the document, with its light and dark tones."""
 
     model_config = ConfigDict(extra="allow")
 
@@ -201,7 +201,7 @@ class TextColor(BaseModel):
 
 
 class ParagraphStyle(BaseModel):
-    """Document paragraph style."""
+    """A paragraph style of the document."""
 
     model_config = ConfigDict(extra="allow")
 
@@ -288,7 +288,7 @@ class ParagraphStyle(BaseModel):
 
 
 class PageNumbering(BaseModel):
-    """Page numbering options for page mode and PDF."""
+    """Page numbering options for page mode and the PDF."""
 
     model_config = ConfigDict(extra="allow")
 
@@ -303,7 +303,7 @@ class PageNumbering(BaseModel):
 
     @classmethod
     def from_raw(cls, value: Any) -> PageNumbering:
-        """Normalize field by field, tolerating invalid types; keep the unknown keys (RF-16.4)."""
+        """Return valid options from any input. Wrong values take the default, and unknown keys stay."""
         if not isinstance(value, dict):
             return cls()
         cleaned: dict[str, Any] = dict(value)
@@ -336,7 +336,7 @@ class PageNumbering(BaseModel):
 
 
 class DocumentData(BaseModel):
-    """Structured data embedded in the ``<head>`` of Furiganar HTML."""
+    """The data of a document, saved in the ``<head>`` of its HTML."""
 
     model_config = ConfigDict(extra="allow")
 
@@ -432,14 +432,14 @@ class DocumentData(BaseModel):
 
     @classmethod
     def from_raw(cls, data: Any) -> DocumentData:
-        """Create a validated, normalized ``DocumentData`` from any input."""
+        """Return valid ``DocumentData`` from any input."""
         if not isinstance(data, dict):
             return cls()
         return cls.model_validate(data)
 
 
 class ReadingModelData(BaseModel):
-    """Schema of ``model_readings.json``."""
+    """The content of ``model_readings.json``."""
 
     tipo: str = ""
     nota: str = ""
@@ -449,7 +449,7 @@ class ReadingModelData(BaseModel):
 
 
 class RecoveryMeta(BaseModel):
-    """Metadata for an auto-recovery copy (``<id>.json``)."""
+    """The metadata of an auto-recovery copy (``<id>.json``)."""
 
     ruta: str = ""
     fecha: float = 0.0
@@ -484,7 +484,7 @@ EDITOR_COMMANDS: tuple[str, ...] = get_args(EditorCommand)
 
 
 class EditorCall(BaseModel):
-    """Python → editor: call ``funcion(*args)``. ``id`` 0 means no response is expected."""
+    """A call from Python to the editor: ``funcion(*args)``. With ``id`` 0, Python expects no response."""
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -494,7 +494,7 @@ class EditorCall(BaseModel):
 
 
 class EditorResponse(BaseModel):
-    """Editor → Python: whatever call ``id`` returned (None if missing, failed, or returned nothing)."""
+    """The response of the editor to call ``id``. The value is None when the call fails or returns nothing."""
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 

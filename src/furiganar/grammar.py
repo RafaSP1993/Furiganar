@@ -1,4 +1,4 @@
-"""Grammar analysis: part-of-speech category for each word, used for coloring. Does not import Qt."""
+"""Grammar analysis: the category of each word, which gives its color. Does not import Qt."""
 
 import itertools
 from collections.abc import Callable, Sequence
@@ -66,7 +66,7 @@ PARTICLE_ENDINGS = {"て", "で", "ば", "たり", "だり"}
 
 
 def category(token: readings.Token) -> str | None:
-    """Return the category of a single word, or None when it is not colored."""
+    """Return the category of a single word, or None when it has no color."""
     if token.type == "名詞":
         if token.pos2 == "固有名詞":
             return "nombre-propio"
@@ -133,7 +133,7 @@ def analyze(
 
 
 def _merge(cat: str, token: readings.Token, previous: readings.Token, endings: bool) -> tuple[str, bool]:
-    """Return ``(resulting category for the previous group, whether token joins the group)``."""
+    """Return ``(new category of the previous group, whether token joins the group)``."""
     if cat in NOMINAL and token.type == "接尾辞":
         return SUFFIX_CHANGES.get(token.pos2, cat), True
     if (
@@ -177,7 +177,7 @@ def analyze_document(
 
 
 def count(spans: Sequence[tuple[int, int, str] | Sequence[int | str]]) -> dict[str, int]:
-    """Return how many words there are of each category (all keys, even when zero)."""
+    """Return how many words each category has. All categories are present, even with zero."""
     out = dict.fromkeys(CATEGORY_KEYS, 0)
     for _start, _end, cat in spans:
         key = str(cat)

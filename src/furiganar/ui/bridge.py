@@ -1,4 +1,4 @@
-"""Typed bridge between Python and the editor: a ``QObject`` registered in a ``QWebChannel``."""
+"""Bridge between Python and the editor: a ``QObject`` in a ``QWebChannel``."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ Response = Callable[[Any], None]
 
 
 def _as_json(value: Any) -> Any:
-    """Convert tuples to lists (what ``json.dumps`` did with arguments): analysis spans are tuples."""
+    """Return the value with its tuples as lists, because JSON has no tuples."""
     if isinstance(value, tuple | list):
         return [_as_json(item) for item in value]
     if isinstance(value, dict):
@@ -28,7 +28,7 @@ def _as_json(value: Any) -> Any:
 
 
 class EditorBridge(QObject):
-    """The editor's ``puente`` object in the ``QWebChannel``."""
+    """The ``puente`` object of the editor. The editor calls its slots, and Python sends it commands."""
 
     comando = Signal(str)
     document_changed = Signal()
@@ -56,7 +56,7 @@ class EditorBridge(QObject):
 
 
     def call(self, function: EditorCommand, args: Sequence[Any] = (), response: Response | None = None) -> None:
-        """Call ``function(*args)`` in the editor; if ``response`` is given, pass it the returned value."""
+        """Call ``function(*args)`` in the editor. ``response`` receives the returned value."""
         if response is None and not self._ready:
             return
         ident = 0 if response is None else next(self._ids)
@@ -70,7 +70,7 @@ class EditorBridge(QObject):
             self._pending_calls.append(text)
 
     def disconnect(self) -> None:
-        """The page is reloading: wait until the editor connects again."""
+        """Wait until the editor connects again, because the page loads again."""
         self._ready = False
 
 

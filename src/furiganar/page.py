@@ -18,7 +18,7 @@ def content_px() -> tuple[float, float]:
 
 
 def editor_metrics() -> dict[str, int | float]:
-    """Return the measurements the editor needs, in mm and px."""
+    """Return the page measurements that the editor needs, in mm and px."""
     width_px, height_px = content_px()
     return {
         "anchoMm": PAGE_WIDTH_MM,

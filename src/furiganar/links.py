@@ -20,7 +20,7 @@ def valid_link(address: str) -> bool:
 
 
 def complete_link(text: str) -> str:
-    """Return the address as typed, with "https://" or "mailto:" added when it has no scheme (example.com)."""
+    """Return the address, with "https://" or "mailto:" added when it has no scheme (example.com)."""
     text = text.strip()
     if not text or re.match(r"[a-z][a-z0-9+.-]*:", text, re.IGNORECASE):
         return text

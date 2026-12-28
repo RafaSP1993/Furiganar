@@ -1,4 +1,4 @@
-"""Help → Keyboard shortcuts and Help → About. They only paint."""
+"""Help dialogs: keyboard shortcuts and About."""
 
 from typing import TYPE_CHECKING
 
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 def show_shortcuts(window: "MainWindow") -> None:
-    """Shortcut table taken from the menus themselves (always up to date)."""
+    """Show the table of shortcuts. It reads them from the menus and adds the ones of the editor."""
     rows = []
     arrow = " → "
 
@@ -65,7 +65,7 @@ def show_shortcuts(window: "MainWindow") -> None:
 
 
 def _strip_japanese_shortcut(name: str) -> str:
-    """Turn "ファイル(F)" into "ファイル": in Japanese the shortcut letter is in trailing parentheses."""
+    """Return "ファイル(F)" as "ファイル". Japanese menus end with the shortcut letter in parentheses."""
     if len(name) > 3 and name.endswith(")") and name[-3] == "(" and name[-2].isascii():
         return name[:-3]
     return name

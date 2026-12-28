@@ -16,7 +16,7 @@ JOB = "traduccion"
 
 
 class TranslationPresenter:
-    """Runs one background job for each paragraph. To cancel is to drop the job and not start the next one."""
+    """Translates one paragraph after another, each one in a background job."""
 
     def __init__(
         self,
@@ -26,7 +26,7 @@ class TranslationPresenter:
         jobs: JobsPort,
         translate: Callable[[str], str],
     ) -> None:
-        """``translate(paragraph)`` runs in the background."""
+        """``translate`` translates one paragraph. It runs in the background."""
         self.editor, self.view, self.panel, self.jobs = editor, view, panel, jobs
         self._translate = translate
         self._request = 0
@@ -58,7 +58,7 @@ class TranslationPresenter:
         self._next()
 
     def _next(self) -> None:
-        """Translate the first paragraph without a translation, or finish."""
+        """Translate the next paragraph, or finish when there are no more."""
         if len(self._translated) == len(self._sources):
             self._finish()
             return
@@ -82,14 +82,14 @@ class TranslationPresenter:
         self.panel.finish()
 
     def cancel(self) -> None:
-        """Stop translating. The paragraphs already translated stay in the panel."""
+        """Stop the translation. The translated paragraphs stay in the panel."""
         self._request += 1
         self.jobs.discard_job(JOB)
         if self._running:
             self._finish()
 
     def clear(self) -> None:
-        """Another document is in the editor: its translation starts empty."""
+        """Stop the translation and empty the panel, because the document is another one."""
         self.cancel()
         self._sources, self._translated = [], []
         self.panel.clear()

@@ -1,4 +1,4 @@
-"""Icons: the app icon and the ones painted with QPainter (including the Japanese font combo)."""
+"""Icons of the app and the menus, and the list of Japanese fonts."""
 
 from pathlib import Path
 
@@ -10,12 +10,12 @@ ICON_PATH = Path(__file__).with_name("icon.ico")
 
 
 def app_icon() -> QIcon:
-    """Return the window and ``.exe`` icon: ``icon.ico`` next to this module."""
+    """Return the icon of the app: ``icon.ico``, next to this module."""
     return QIcon(str(ICON_PATH))
 
 
 def color_icon(color: str) -> QIcon:
-    """Return a small color square for menus and buttons: no packaged icon files needed."""
+    """Return a small square of this color, for menus and buttons."""
     pixmap = QPixmap(16, 16)
     pixmap.fill(QColor(color))
     painter = QPainter(pixmap)
@@ -26,7 +26,7 @@ def color_icon(color: str) -> QIcon:
 
 
 def letter_icon(color: str, text: str) -> QIcon:
-    """Return an "A" with a color bar underneath, like Word's color button."""
+    """Return an "A" with a color bar below, like the color button in Word."""
     pixmap = QPixmap(16, 16)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
@@ -55,7 +55,7 @@ PARAGRAPH_ICONS = (
 
 
 def paragraph_icon(kind: str, color: QColor, vertical: bool = False) -> QIcon:
-    """Return a paragraph tool icon painted in ``color``; in vertical text the lines turn into columns."""
+    """Return the icon of a paragraph tool in ``color``. In vertical text, its lines become columns."""
     pixmap = QPixmap(32, 32)
     pixmap.setDevicePixelRatio(2)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -151,7 +151,7 @@ def paragraph_icon(kind: str, color: QColor, vertical: bool = False) -> QIcon:
 
 
 def japanese_fonts(combo: QComboBox, inherited: str) -> None:
-    """Fill the combo with installed Japanese fonts."""
+    """Fill the combo with the inherited option and the installed Japanese fonts."""
     combo.addItem(inherited, "")
     for family in QFontDatabase.families(QFontDatabase.WritingSystem.Japanese):
         if family.startswith("@"):

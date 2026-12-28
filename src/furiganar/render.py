@@ -1,4 +1,4 @@
-"""Segments -> HTML with <ruby>, and furigana over an editor HTML fragment. Does not import Qt."""
+"""HTML with <ruby> from segments, and furigana for an editor HTML fragment. Does not import Qt."""
 
 import re
 import unicodedata
@@ -32,7 +32,7 @@ def to_html(segments: list[Segment]) -> str:
 
 
 def ruby_html(base: str, reading: str) -> str:
-    """Return HTML for a word with a manual reading. Empty reading means no furigana."""
+    """Return the HTML of a word with a manual reading. An empty reading means no furigana."""
     reading = reading.strip()
     if not reading:
         return escape(base, quote=False)
@@ -42,7 +42,7 @@ def ruby_html(base: str, reading: str) -> str:
 def text_furigana(
     text: str, analyze: Callable[[str], list[Segment]] = add_furigana
 ) -> str | None:
-    """Return HTML with furigana for newly written text, or None when there is nothing to add."""
+    """Return HTML with furigana for new text, or None when there is nothing to add."""
     segments = analyze(text)
     if not any(segment.ruby for segment in segments):
         return None
@@ -50,7 +50,7 @@ def text_furigana(
 
 
 def _normal_form(text: str) -> str:
-    """Return the comparison form: width-normalized (３ -> 3, ｶ -> カ) and in hiragana."""
+    """Return the text to compare: in hiragana and with one width (３ -> 3, ｶ -> か)."""
     return kata_to_hira(unicodedata.normalize("NFKC", text))
 
 
@@ -58,7 +58,7 @@ _KANA_ONLY = re.compile(r"[ぁ-ゖー]+")
 
 
 def align_kana(text: str, kana: str) -> list[Segment] | None:
-    """Distribute IME-typed kana across the kanji chunks of the confirmed text."""
+    """Return segments with the IME kana over each kanji chunk, or None when the split is not clear."""
     kana = _normal_form(kana)
     chunks = kanji_chunks(text)
     if not kana or not any(has_kanji(chunk) for chunk in chunks):
@@ -87,7 +87,7 @@ def align_kana(text: str, kana: str) -> list[Segment] | None:
 def ime_furigana(
     text: str, kana: str | None, analyze: Callable[[str], list[Segment]] = add_furigana
 ) -> str | None:
-    """Return HTML with furigana for text confirmed in the IME."""
+    """Return HTML with furigana for text confirmed in the IME, or None when there is nothing to add."""
     segments = analyze(text)
     aligned = align_kana(text, kana) if kana else None
     if aligned:
@@ -106,7 +106,7 @@ def _furiganized_text(text: str, analyze: Callable[[str], list[Segment]]) -> str
 
 
 def _furiganize_children(element: HtmlElement, analyze: Callable[[str], list[Segment]]) -> str:
-    """Return the inside of ``element`` with <ruby> around text not already inside a <ruby>."""
+    """Return the inside of ``element``, with furigana on the text outside a <ruby>."""
     parts = [_furiganized_text(element.text, analyze) if element.text else ""]
     for child in element:
         parts.append(_furiganize_element(child, analyze))
@@ -116,7 +116,7 @@ def _furiganize_children(element: HtmlElement, analyze: Callable[[str], list[Seg
 
 
 def _furiganize_element(element: HtmlElement, analyze: Callable[[str], list[Segment]]) -> str:
-    """Serialize ``element`` (without its tail) adding <ruby> to text outside <ruby>."""
+    """Return the HTML of ``element`` without its tail, with furigana on the text outside a <ruby>."""
     if not is_element(element) or tag_name(element) in ("ruby", "script", "style"):
         return node_html(element)
     clone = new_element(element.tag, dict(element.attrib))
@@ -131,7 +131,7 @@ def _furiganize_element(element: HtmlElement, analyze: Callable[[str], list[Segm
 def furiganize_html(
     html: str, analyze: Callable[[str], list[Segment]] = add_furigana
 ) -> str:
-    """Add furigana to the text of an editor HTML fragment."""
+    """Return an editor HTML fragment with furigana. A fragment with errors stays the same."""
     if not html:
         return ""
     if not tags_well_formed(html):

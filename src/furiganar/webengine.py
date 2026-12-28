@@ -1,4 +1,4 @@
-"""The QtWebEngine sandbox and what to do when it does not start; set before the first view."""
+"""The QtWebEngine sandbox: test it before the first view, and remove it when it does not start."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ _NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 
 def prepare() -> bool:
-    """Remove the sandbox when it does not start on this machine; return True when removed."""
+    """Remove the sandbox when it does not start on this machine. Return True in that case."""
     if any(os.environ.get(variable) for variable in QT_VARIABLES):
         logger.info("The QtWebEngine sandbox is decided by the user (Qt variables): leaving it alone.")
         return False
@@ -55,7 +55,7 @@ def prepare() -> bool:
 
 
 def run_test() -> int:
-    """Run the test in its own process: 0 when the sandbox starts (the view loads), 1 otherwise."""
+    """Load an empty page with the sandbox. Return 0 when it loads, or 1 otherwise."""
     from PySide6.QtCore import QTimer, QUrl
     from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
     from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -79,19 +79,19 @@ def run_test() -> int:
 
 
 def is_test_command(argv: list[str]) -> bool:
-    """Return whether this run is the .exe asking itself for the test."""
+    """Return whether the app started only to run the sandbox test."""
     return TEST_ARG in argv
 
 
 def _test_command() -> list[str]:
-    """Return how the app asks itself for the test."""
+    """Return the command that runs the sandbox test in another process."""
     if getattr(sys, "frozen", False) or not Path(sys.executable).name.lower().startswith("python"):
         return [sys.executable, TEST_ARG]
     return [sys.executable, "-m", "furiganar.webengine"]
 
 
 def _test_in_process() -> bool | None:
-    """Run ``run_test()`` in another process; None if it could not launch or timed out (the sandbox is kept)."""
+    """Run the test in another process. Return whether the sandbox starts, or None without a result."""
     try:
         result = subprocess.run(
             _test_command(),
@@ -107,7 +107,7 @@ def _test_in_process() -> bool | None:
 
 
 def _fingerprint() -> str:
-    """Return what identifies the environment: if Qt or Windows changes, test again."""
+    """Return a text that identifies Qt and the system. When it changes, the app tests the sandbox again."""
     from PySide6 import __version__ as pyside
     from PySide6.QtCore import qVersion
 
@@ -115,7 +115,7 @@ def _fingerprint() -> str:
 
 
 def _cache_path() -> Path | None:
-    """Return ``%LOCALAPPDATA%\\Furiganar\\Furiganar\\webengine.json``, the folder QtWebEngine uses for its cache."""
+    """Return the path of the file with the last test result, or None when ``%LOCALAPPDATA%`` is unset."""
     base = os.environ.get("LOCALAPPDATA")
     if not base:
         return None
@@ -134,7 +134,7 @@ def _read_cache() -> dict[str, Any] | None:
 
 
 def _write_cache(fingerprint: str, starts: bool) -> None:
-    """A write failure must not prevent the app from starting: ignore it."""
+    """Save the test result. A write failure does not stop the app."""
     path = _cache_path()
     if path is None:
         return

@@ -1,4 +1,4 @@
-"""Auto-recovery lock over ``QLockFile``, valid while the process lives rather than 30 s."""
+"""Auto-recovery lock with ``QLockFile``. It is valid while its process runs."""
 
 from pathlib import Path
 
@@ -6,6 +6,8 @@ from PySide6.QtCore import QLockFile
 
 
 class QtLock:
+    """The ``Lock`` of the app, stored in a file."""
+
     def __init__(self, path: Path) -> None:
         self._lock = QLockFile(str(path))
         self._lock.setStaleLockTime(0)

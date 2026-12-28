@@ -1,4 +1,4 @@
-"""State of the open document, shared by presenters. Does not import Qt."""
+"""State of the open document, which the presenters share. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -10,12 +10,14 @@ from .. import document
 
 
 def _default_data() -> dict[str, Any]:
-    """Return data for a new document: style, highlight, and color names in the UI language."""
+    """Return the data of a new document, with names in the UI language."""
     return document.new_data()
 
 
 @dataclass
 class DocumentState:
+    """The open document: path, data, unsaved changes and current colors."""
+
     path: Path | None = None
     dirty: bool = False
     data: dict[str, Any] = field(default_factory=_default_data)
@@ -32,7 +34,7 @@ class DocumentState:
             self.current_color = self.data["colores"][0]["id"]
 
     def mark_modified(self) -> bool:
-        """Record a change. Return True when the document was clean (the title must be repainted)."""
+        """Record a change. Return True for the first one, because the title changes too."""
         self.changes += 1
         if self.dirty:
             return False

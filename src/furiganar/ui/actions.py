@@ -1,4 +1,4 @@
-"""Menus, toolbars, and the context menu of the main window."""
+"""Menus, toolbars, status bar and context menu of the main window."""
 
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -63,26 +63,26 @@ THEMES = [
 
 
 def _action(window: "MainWindow", key: str, **values: object) -> QAction:
-    """Return an action with its table text (reapplied on language change)."""
+    """Return an action with the text of ``key``. The text follows the language."""
     action = QAction(window)
     window.labels.text(action, key, **values)
     return action
 
 
 def _menu(window: "MainWindow", parent, key: str) -> QMenu:
-    """Return a menu (or submenu) with its table title."""
+    """Return a menu or submenu with the title of ``key``. The title follows the language."""
     menu = parent.addMenu("")
     window.labels.title(menu, key)
     return menu
 
 
 def format_name(key: str) -> str:
-    """Return a format name without the keyboard-shortcut & (e.g. "Bold")."""
+    """Return the name of a format without the & of its shortcut ("Bold")."""
     return t(f"formato.{key}").replace("&", "")
 
 
 def build_menus(window: "MainWindow") -> None:
-    """Build the whole menu bar in order: File, Edit, Furigana, Insert, Format, Translate, View, and Help."""
+    """Build the menu bar: File, Edit, Furigana, Insert, Format, Translate, View and Help."""
     _file_menu(window)
     _edit_menu(window)
     _furigana_menu(window)
@@ -191,7 +191,7 @@ def _furigana_menu(window: "MainWindow") -> None:
 
 
 def _insert_menu(window: "MainWindow") -> None:
-    """Insert → frequent Japanese symbols."""
+    """Build the Insert menu: page break, links, images, tables and Japanese symbols."""
     menu = _menu(window, window.menuBar(), "menu.insertar")
     action = _action(window, "accion.salto_de_pagina")
     window.labels.tooltip(action, "pista.salto_de_pagina")
@@ -240,7 +240,7 @@ def _insert_menu(window: "MainWindow") -> None:
 
 
 def _table_menus(window: "MainWindow", menu: QMenu) -> None:
-    """Insert → Table… and the Edit Table submenu, always active: outside a table its actions give a notice."""
+    """Add Table… and the Edit Table submenu. They are always active: outside a table, a notice appears."""
     # No shortcut to insert a table: Word has none either.
     window.action_table = _action(window, "accion.tabla")
     window.labels.tooltip(window.action_table, "pista.tabla")
@@ -334,19 +334,19 @@ def _format_menu(window: "MainWindow") -> None:
 
 
 def alignment_key(window: "MainWindow", value: str) -> str:
-    """Return the text key of an alignment: in vertical text, left and right read as top and bottom."""
+    """Return the text key of an alignment. In vertical text, left and right become top and bottom."""
     vertical = getattr(window, "action_vertical", None) is not None and window.is_vertical()
     return f"accion.alinear.{value}" + (".vertical" if vertical and value in VERTICAL_ALIGNMENTS else "")
 
 
 def line_spacing_text(value: float) -> str:
-    """Return 1.8 as "1,8" in Spanish and "1.8" otherwise."""
+    """Return 1.8 as "1,8" in Spanish and as "1.8" in the other languages."""
     text = f"{value:.1f}"
     return text.replace(".", ",") if language() == "es" else text
 
 
 def _paragraph_menus(window: "MainWindow", menu: QMenu) -> None:
-    """Format → Alignment, Indentation, Line spacing, Bullets, Numbering, Border and Shading (reused by the toolbar)."""
+    """Add the paragraph submenus to the Format menu. The paragraph toolbar uses their actions too."""
     alignment_menu = _menu(window, menu, "menu.alineacion")
     alignment_menu.setToolTipsVisible(True)
     window.alignment_actions = []
@@ -400,7 +400,7 @@ def _paragraph_menus(window: "MainWindow", menu: QMenu) -> None:
 def _checkable_menu(
     window: "MainWindow", menu: QMenu, values: tuple[str, ...], key: str, on_choose, none_key: str
 ) -> list[tuple[QAction, str]]:
-    """Fill ``menu`` with one checkable action per value and a last one that removes it; return the checkable ones."""
+    """Fill ``menu`` with a checkable action for each value and one that removes it. Return the checkable ones."""
     group = QActionGroup(window)
     group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
     out = []
@@ -419,7 +419,7 @@ def _checkable_menu(
 
 
 def _list_menus(window: "MainWindow", menu: QMenu) -> None:
-    """Format → Bullets and Numbering, and the toolbar actions that switch them on and off."""
+    """Add the Bullets and Numbering submenus, and the actions of their toolbar buttons."""
     window.bullets_menu = _menu(window, menu, "menu.vinetas")
     window.numbering_menu = _menu(window, menu, "menu.lista_numerada")
     window.list_actions = _checkable_menu(
@@ -438,7 +438,7 @@ def _list_menus(window: "MainWindow", menu: QMenu) -> None:
 
 
 def _border_menus(window: "MainWindow", menu: QMenu) -> None:
-    """Format → Border and Shading (the shading menu is filled with the document highlights)."""
+    """Add the Border and Shading submenus. ``fill_shading_menu`` fills the second one."""
     window.border_menu = _menu(window, menu, "menu.borde")
     window.border_actions = _checkable_menu(
         window, window.border_menu, BORDERS, "accion.borde", window.set_border, "accion.borde.ninguno"
@@ -448,7 +448,7 @@ def _border_menus(window: "MainWindow", menu: QMenu) -> None:
 
 
 def fill_shading_menu(window: "MainWindow") -> None:
-    """Fill the shading menu with the document highlights, each with its color and name."""
+    """Fill the shading menu with the highlights of the document."""
     window.shading_menu.clear()
     if getattr(window, "shading_group", None) is not None:
         window.shading_group.deleteLater()
@@ -467,7 +467,7 @@ def fill_shading_menu(window: "MainWindow") -> None:
 
 
 def paint_paragraph_icons(window: "MainWindow") -> None:
-    """Paint the paragraph icons with the theme's text color, turned for vertical text."""
+    """Paint the paragraph icons in the text color of the theme, turned for vertical text."""
     if not hasattr(window, "shading_button"):
         return
     color = window.palette().color(QPalette.ColorRole.WindowText)
@@ -488,7 +488,7 @@ def paint_paragraph_icons(window: "MainWindow") -> None:
 
 
 def build_paragraph_toolbar(window: "MainWindow") -> None:
-    """Second toolbar row: the paragraph tools, with icons and tooltips."""
+    """Build the second toolbar: paragraph tools, links, images and tables."""
     window.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
     toolbar = QToolBar(window)
     window.labels.title(toolbar, "barra.parrafo")
@@ -553,7 +553,7 @@ def build_paragraph_toolbar(window: "MainWindow") -> None:
 
 
 def refresh_paragraph_icons(window: "MainWindow") -> None:
-    """Repaint the icons now and once Qt has applied the new palette (after a theme change)."""
+    """Repaint the icons now, and again when Qt has the new palette."""
     paint_paragraph_icons(window)
     QTimer.singleShot(0, lambda: paint_paragraph_icons(window))
 
@@ -652,7 +652,7 @@ def _help_menu(window: "MainWindow") -> None:
 
 
 def register_shortcuts(window: "MainWindow", menu) -> None:
-    """Add every menu action (and submenu action) to the window."""
+    """Add to the window every menu action that has a shortcut."""
     for action in menu.actions():
         if action.menu():
             register_shortcuts(window, action.menu())
@@ -661,20 +661,20 @@ def register_shortcuts(window: "MainWindow", menu) -> None:
 
 
 def label_analysis_action(window: "MainWindow", action: QAction) -> None:
-    """Set text, shortcut, and tooltip for View → Grammar analysis (the action is the panel's)."""
+    """Set the text, shortcut and tooltip of View → Grammar analysis."""
     window.labels.text(action, "accion.analisis")
     action.setShortcut(QKeySequence("Ctrl+Shift+G"))
     window.labels.tooltip(action, "pista.analisis")
 
 
 def label_navigation_action(window: "MainWindow", action: QAction) -> None:
-    """Set text and tooltip for View → Navigation panel (the action is the panel's)."""
+    """Set the text and tooltip of View → Navigation panel."""
     window.labels.text(action, "accion.navegacion")
     window.labels.tooltip(action, "pista.navegacion")
 
 
 def build_toolbar(window: "MainWindow") -> None:
-    """Build the format toolbar: selection font and size, plus B/U/E."""
+    """Build the format toolbar: style, font, size, formats, highlight, color and grammar analysis."""
     toolbar = QToolBar(window)
     window.labels.title(toolbar, "barra.formato")
     toolbar.setObjectName("format_toolbar")
@@ -761,7 +761,7 @@ def build_toolbar(window: "MainWindow") -> None:
 
 
 def build_status_bar(window: "MainWindow") -> None:
-    """Build the fixed status bar: save state on the left; count and toggles on the right."""
+    """Build the status bar: save state on the left, and page, count and switches on the right."""
     bar = window.statusBar()
     window.saved_label = QLabel()
     bar.addWidget(window.saved_label)
@@ -816,7 +816,7 @@ def fill_style_combo(window: "MainWindow") -> None:
 
 
 def fill_highlight_menu(window: "MainWindow") -> None:
-    """Fill the document highlights, each with its color and name."""
+    """Fill the highlight and shading menus with the highlights of the document."""
     window.highlights_menu.clear()
     for highlight in window.data["resaltados"]:
         action = window.highlights_menu.addAction(
@@ -838,7 +838,7 @@ def fill_highlight_menu(window: "MainWindow") -> None:
 
 
 def fill_color_menu(window: "MainWindow") -> None:
-    """Fill the document text colors, with their light tone as a swatch."""
+    """Fill the color menu with the text colors of the document, in their light tone."""
     window.colors_menu.clear()
     for color in document.colors(window.data):
         action = window.colors_menu.addAction(color_icon(color["claro"]), color["nombre"].replace("&", "&&"))
@@ -859,7 +859,7 @@ def fill_color_menu(window: "MainWindow") -> None:
 
 
 def fill_recent(window: "MainWindow") -> None:
-    """File → Open recent: rebuilt every time the submenu opens."""
+    """Fill File → Open recent. The menu calls this each time it opens."""
     menu = window.recent_menu
     menu.clear()
     items = window._recent_items()
@@ -878,7 +878,7 @@ def fill_recent(window: "MainWindow") -> None:
 
 
 def show_context_menu(window: "MainWindow", pos) -> None:
-    """Right-click: furigana options based on what is under the cursor and, in a table, the Edit Table actions."""
+    """Show the context menu: furigana, clipboard and, inside a table, the table actions."""
 
     def show(state) -> None:
         state = state or {}

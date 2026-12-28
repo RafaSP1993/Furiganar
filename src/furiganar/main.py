@@ -1,4 +1,4 @@
-"""Application entry point."""
+"""Entry point of the app."""
 
 import asyncio
 import os

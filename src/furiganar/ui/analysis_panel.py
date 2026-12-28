@@ -1,4 +1,4 @@
-"""Grammar analysis panel: buttons, one checkbox per category, and options."""
+"""Grammar analysis panel: buttons, a checkbox for each category, and options."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -21,6 +21,8 @@ MODES = [("fondo", "analisis.modo_fondo"), ("subrayado", "analisis.modo_subrayad
 
 
 class AnalysisPanel(QDockWidget):
+    """The grammar analysis panel. Its signals tell the presenter what the user changes."""
+
     analyze_requested = Signal()
     clear_requested = Signal()
     categories_changed = Signal(list)
@@ -91,7 +93,7 @@ class AnalysisPanel(QDockWidget):
         self.retranslate()
 
     def retranslate(self) -> None:
-        """Set the panel texts in the current language (on creation and on language change)."""
+        """Set the panel texts in the current language."""
         self.setWindowTitle(t("panel.analisis"))
         self.analyze_button.setText(t("analisis.analizar"))
         self.analyze_button.setToolTip(t("pista.analizar"))
@@ -124,7 +126,7 @@ class AnalysisPanel(QDockWidget):
         self.categories_changed.emit(self.visible_categories())
 
     def set_count(self, count: dict[str, int] | None) -> None:
-        """Show "Verb (12)"; without analysis, just the name."""
+        """Show "Verb (12)" in each category, or only the name without an analysis."""
         self._count = count
         for key, checkbox in self.checkboxes.items():
             number = (count or {}).get(key)
@@ -133,7 +135,7 @@ class AnalysisPanel(QDockWidget):
         self.clear_button.setEnabled(count is not None)
 
     def disable(self, reason: str) -> None:
-        """Without CSS.highlights in the engine: the panel is visible but unusable."""
+        """Disable the panel and show the reason."""
         self.widget().setEnabled(False)
         self._reason = reason
         self.note.setText(reason)

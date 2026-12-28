@@ -1,4 +1,4 @@
-"""Atomic I/O helpers that protect user files."""
+"""Atomic file writing, to protect the user's files."""
 
 import os
 import tempfile
@@ -11,7 +11,7 @@ def atomic_write_text(
     encoding: str = "utf-8",
     newline: str | None = None,
 ) -> None:
-    """Write ``content`` to ``path`` atomically."""
+    """Write ``content`` to ``path`` atomically: a failure leaves the previous file as it was."""
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(

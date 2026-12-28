@@ -1,4 +1,4 @@
-"""Navigation panel: the document outline with its headings."""
+"""Navigation panel: the outline of the document."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -15,6 +15,8 @@ from ..texts import t
 
 
 class NavigationPanel(QDockWidget):
+    """The panel with the headings of the document. A click on one goes to it."""
+
     go_to = Signal(int, str)
     refresh_requested = Signal()
 
@@ -52,7 +54,7 @@ class NavigationPanel(QDockWidget):
         self.set_headings([])
 
     def retranslate(self) -> None:
-        """Set the panel texts in the current language (on creation and on language change)."""
+        """Set the panel texts in the current language."""
         self.setWindowTitle(t("panel.navegacion"))
         self.tree.setToolTip(t("pista.arbol_navegacion"))
         self.empty_label.setText(t("navegacion.vacio"))
@@ -61,7 +63,7 @@ class NavigationPanel(QDockWidget):
         self.note.setText(t("navegacion.nota"))
 
     def set_headings(self, headings: list[dict]) -> None:
-        """Rebuild the tree from ``[{level, text, line}]`` unless nothing changed."""
+        """Rebuild the tree from ``[{nivel, texto, linea}]``, only if the headings changed."""
         if headings == self._last:
             return
         self._last = headings
@@ -81,7 +83,7 @@ class NavigationPanel(QDockWidget):
         self.empty_label.setVisible(not headings)
 
     def headings(self) -> list[str]:
-        """Return the tree texts in order (for tests)."""
+        """Return the texts of the tree in order, for the tests."""
         out = []
 
         def walk(item, level):

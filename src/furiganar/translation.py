@@ -45,7 +45,7 @@ _MARKS = str.maketrans({"!": "！", "?": "？"})
 
 
 class MissingModelError(RuntimeError):
-    """The translation model is missing or cannot be loaded."""
+    """The translation model is missing or does not load."""
 
 
 class Decoder(Protocol):
@@ -123,7 +123,7 @@ def too_long(japanese: str, translation: str) -> bool:
 
 
 class Translator:
-    """Translates paragraphs to English."""
+    """Translates paragraphs from Japanese to English."""
 
     def __init__(self, decoder: Decoder) -> None:
         self._decoder = decoder
@@ -142,8 +142,7 @@ class Translator:
     def _translate(self, sentences: list[str]) -> list[str]:
         """Return the translations with the right names.
 
-        A sentence that loses a name is translated again with fewer stand-ins, and then with none.
-        """
+        If a sentence loses a name, translate it again with fewer stand-ins, and then with none."""
         tries = []
         for sentence in map(rewrite, sentences):
             words = tokens(sentence)
@@ -161,7 +160,7 @@ class Translator:
         return [done[index] for index in range(len(sentences))]
 
     def _decode(self, sentences: list[str]) -> list[str]:
-        """Return the model translations. Only the ones that fail are translated again, with other options."""
+        """Return the translations of the model. If one fails, translate its sentence once more with other options."""
         translations = self._decoder.decode(sentences)
         failed = [index for index, text in enumerate(translations) if self._fails(sentences[index], text)]
         if failed:
@@ -182,7 +181,7 @@ class OpusDecoder:
     """An int8 Opus-MT model on the CPU."""
 
     def __init__(self, folder: Path) -> None:
-        """Load the model. The libraries are imported here so that they do not slow down the app start."""
+        """Load the model. The imports are here so that they do not slow down the app start."""
         import ctranslate2
         import sentencepiece
 

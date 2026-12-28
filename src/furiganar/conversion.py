@@ -31,7 +31,7 @@ for _code_point in range(0x30A1, 0x30FB):
 
 
 def to_katakana(text: str) -> str:
-    """Convert hiragana (full-width) to katakana; leave everything else unchanged."""
+    """Return the text with hiragana converted to katakana. Everything else stays the same."""
     out = []
     for char in text:
         if "ぁ" <= char <= "ゖ" or char in "ゝゞ":
@@ -42,7 +42,7 @@ def to_katakana(text: str) -> str:
 
 
 def to_hiragana(text: str) -> str:
-    """Convert katakana to hiragana, including half-width katakana (ｶﾅ -> かな)."""
+    """Return the text with katakana converted to hiragana, including half-width katakana (ｶﾅ -> かな)."""
     out = []
     for char in _halfwidth_katakana_to_fullwidth(text):
         if "ァ" <= char <= "ヴ" or char in "ヽヾ":
@@ -53,7 +53,7 @@ def to_hiragana(text: str) -> str:
 
 
 def to_fullwidth(text: str) -> str:
-    """Convert half-width letters, digits, ASCII signs, spaces, and katakana to full-width."""
+    """Return the text with half-width letters, digits, ASCII signs, spaces and katakana in full-width."""
     out = []
     for char in _halfwidth_katakana_to_fullwidth(text, with_punctuation=True):
         if "!" <= char <= "~":
@@ -66,7 +66,7 @@ def to_fullwidth(text: str) -> str:
 
 
 def to_halfwidth(text: str) -> str:
-    """Convert full-width letters, digits, ASCII signs, spaces, and katakana to half-width."""
+    """Return the text with full-width letters, digits, ASCII signs, spaces and katakana in half-width."""
     out: list[str] = []
     for char in text:
         if "！" <= char <= "～":
@@ -89,7 +89,7 @@ _CONVERSIONS = {
 
 
 def convert(text: str, character_type: str) -> str:
-    """Convert text to a character type: ``hiragana``, ``katakana``, ``completo``, or ``medio``."""
+    """Return the text in a character type: ``hiragana``, ``katakana``, ``completo`` or ``medio``."""
     try:
         return _CONVERSIONS[character_type](text)
     except KeyError:
@@ -97,7 +97,7 @@ def convert(text: str, character_type: str) -> str:
 
 
 def _halfwidth_katakana_to_fullwidth(text: str, with_punctuation: bool = False) -> str:
-    """Convert runs of half-width katakana (and optionally punctuation) to full-width."""
+    """Return the text with half-width katakana (and, if asked, punctuation) in full-width."""
     out: list[str] = []
     run: list[str] = []
 

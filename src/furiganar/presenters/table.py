@@ -17,7 +17,7 @@ NOTICES = {
 
 
 class TablePresenter:
-    """Opens the table dialog, calls the editor and turns its answers into notices."""
+    """Shows the table dialog, calls the editor and turns its replies into notices."""
 
     def __init__(self, editor: EditorTable, view: TableView, request_format: Callable[[], None]) -> None:
         self.editor = editor
@@ -25,7 +25,7 @@ class TablePresenter:
         self.request_format = request_format
 
     def insert_table(self) -> None:
-        """Insert → Table…: the dialog with rows and columns, then insert the table at the cursor."""
+        """Ask for the rows and columns, and insert the table at the cursor (Insert → Table…)."""
         answer = self.view.ask_table()
         self.view.focus_editor()
         if answer is None:
@@ -39,7 +39,7 @@ class TablePresenter:
         self.editor.edit_table(action, lambda result: self._after(result, "aviso.tabla_columnas_max"))
 
     def _after(self, result: Any, invalid_key: str) -> None:
-        """Show the notice of an answer that is not "ok"; ``invalid_key`` is the one for "no-valida"."""
+        """Show the notice for a reply that is not "ok". ``invalid_key`` is the text for "no-valida"."""
         if result in NOTICES:
             self.view.show_notice(t(NOTICES[result]))
         elif result == "no-valida":

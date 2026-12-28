@@ -1,4 +1,4 @@
-"""Main-window presenter: it decides what to do; the window (view) paints. Does not import Qt."""
+"""Main window presenter: furigana, view, zoom, pages and counts. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -28,6 +28,8 @@ ZOOM_MIN, ZOOM_MAX, ZOOM_STEP = 0.5, 3.0, 0.1
 
 
 class MainPresenter:
+    """Decides what the main window does with furigana, view, zoom, pages and counts."""
+
     def __init__(
         self,
         editor: EditorMain,
@@ -44,7 +46,7 @@ class MainPresenter:
         ime_furigana: Callable[[str, str | None], str | None] = ime_furigana,
         candidate_readings: Callable[..., list[str]] = candidate_readings,
     ) -> None:
-        """Wire the other presenters' callables and the reading services."""
+        """The keyword callables come from other presenters and the reading functions."""
         self.editor, self.view, self.state = editor, view, state
         self.settings, self.jobs = settings, jobs
         self.schedule = schedule
@@ -57,11 +59,11 @@ class MainPresenter:
 
 
     def on_read_requested(self) -> None:
-        """Double-click on a furigana word: F2, outside the page signal."""
+        """Edit the reading after a double click on a word with furigana, once the editor signal ends."""
         self.schedule(0, self.edit_reading)
 
     def on_marks_requested(self) -> None:
-        """Ctrl+Shift+8 in the editor."""
+        """Show or hide the formatting marks (Ctrl+Shift+8 in the editor)."""
         self.view.toggle_marks()
 
     def on_selection_moved(self) -> None:
@@ -87,7 +89,7 @@ class MainPresenter:
         )
 
     def count(self) -> None:
-        """Ask the editor for content and show how many characters it has (and the selection)."""
+        """Show how many characters the document and the selection have."""
 
         def on_info(info: Any) -> None:
             info = info or {}
@@ -100,7 +102,7 @@ class MainPresenter:
         self.editor.statistics_data(on_info)
 
     def show_statistics(self) -> None:
-        """Document statistics and, when present, selection statistics."""
+        """Show the statistics of the document and, if there is one, of the selection."""
 
         def on_info(info: Any) -> None:
             info = info or {}
@@ -115,7 +117,7 @@ class MainPresenter:
 
 
     def apply_view(self) -> None:
-        """Apply text orientation to the editor and remember it. Font and size belong to the document."""
+        """Apply the text orientation to the editor and store it in the settings."""
         vertical = self.view.is_vertical()
         self.editor.apply_vertical(vertical)
         self.settings.write("vista/vertical", vertical)
@@ -126,7 +128,7 @@ class MainPresenter:
         self.update_page()
 
     def apply_page(self) -> None:
-        """View → Page mode or continuous. It belongs to the view: remembered, not saved in the document."""
+        """Switch between page mode and continuous view. The settings store it, not the document."""
         active = self.view.page_mode_checked()
         self.editor.page_mode(active)
         self.settings.write("vista/pagina", active)
@@ -134,12 +136,12 @@ class MainPresenter:
         self.update_page()
 
     def apply_marks(self, visible: bool) -> None:
-        """View → Show formatting marks (view-only: remembered, not saved)."""
+        """Show or hide the formatting marks. The settings store it, not the document."""
         self.editor.show_marks(visible)
         self.settings.write("vista/marcas", bool(visible))
 
     def change_zoom(self, step: int) -> None:
-        """View zoom: step > 0 zooms in, < 0 zooms out, 0 returns to 100%."""
+        """Zoom in (step > 0), zoom out (step < 0) or return to 100 % (step 0)."""
         new_zoom = 1.0 if step == 0 else self.zoom + step * ZOOM_STEP
         self.zoom = max(ZOOM_MIN, min(ZOOM_MAX, round(new_zoom, 2)))
         self.apply_zoom()
@@ -147,20 +149,20 @@ class MainPresenter:
         self.view.show_notice(t("aviso.zoom", pct=round(self.zoom * 100)))
 
     def apply_zoom(self) -> None:
-        """Zoom the whole editor in page mode and let Qt zoom in continuous mode."""
+        """Apply the zoom: the editor scales the sheets in page mode, and Qt scales the rest."""
         in_page = self.view.page_mode_checked() and not self.view.is_vertical()
         self.view.set_qt_zoom(1.0 if in_page else self.zoom)
         self.editor.set_view_zoom(self.zoom if in_page else 1)
 
     def update_page(self) -> None:
-        """Update "Page X of Y" in the status bar for page mode."""
+        """Update "Page X of Y" in the status bar, or hide it outside page mode."""
         if not (self.view.page_mode_checked() and self.view.page_mode_allowed()):
             self.view.set_page(None)
             return
         self.editor.page_info(lambda info: self.view.set_page(page_text(info)))
 
     def go_to_page(self) -> None:
-        """Edit → Go to page (Ctrl+G): move the cursor to the requested sheet."""
+        """Ask for a sheet and move the cursor to it (Edit → Go to page)."""
         if self.view.is_vertical():
             self.view.show_notice(t("aviso.go_to_page_en_vertical"))
             return
@@ -184,7 +186,7 @@ class MainPresenter:
         self.update_page()
 
     def prepare_editor(self) -> None:
-        """On editor load: search tables and the fixed page, the same one the PDF uses."""
+        """Send the search tables and the page size to the new editor."""
         self.editor.search_tables(conversion.search_tables())
         self.editor.configure_page(page.editor_metrics())
 
@@ -194,7 +196,7 @@ class MainPresenter:
         self.settings.write("furigana/auto", active)
 
     def add_furigana(self) -> None:
-        """Ask the editor for the selection, add furigana in the background, and reinsert it."""
+        """Add furigana to the selection in the background."""
         self.editor.request_furigana_selection(self._on_furigana_selection)
 
     def _on_furigana_selection(self, request: Any) -> None:
@@ -222,12 +224,12 @@ class MainPresenter:
         self.jobs.run_job("furigana", lambda: self._furiganize(content), on_done, on_error)
 
     def discard_furigana(self) -> None:
-        """When opening another document: in-flight furigana belonged to the previous one and is dropped."""
+        """Drop the furigana job of the previous document."""
         if self.jobs.discard_job("furigana"):
             self.view.end_wait(True)
 
     def on_furigana_requested(self, ident: int) -> None:
-        """The IME just confirmed a kanji text: add furigana."""
+        """Add furigana to the text that the user confirmed in the IME."""
 
         def on_pending(pending: Any) -> None:
             if not pending:
@@ -239,7 +241,7 @@ class MainPresenter:
         self.editor.request_pending_text(ident, on_pending)
 
     def edit_reading(self) -> None:
-        """List the readings of the word next to the cursor (or under the click). Apply the chosen or typed one."""
+        """List the readings of the word next to the cursor or under the click, and apply the chosen one."""
 
         def on_info(info: Any) -> None:
             if not info:
@@ -255,7 +257,7 @@ class MainPresenter:
         self.editor.word_reading(on_info)
 
     def manual_furigana(self) -> None:
-        """Set the selected text's reading by hand."""
+        """Ask for the reading of the selected text and apply it."""
 
         def on_info(info: Any) -> None:
             if not info or not info["texto"].strip():
@@ -274,7 +276,7 @@ class MainPresenter:
         self.editor.selected_text(on_info)
 
     def remove_furigana(self) -> None:
-        """Remove furigana from the selection, or from the word next to the cursor."""
+        """Remove the furigana of the selection or of the word next to the cursor."""
 
         def on_removed(removed: Any) -> None:
             if not removed:

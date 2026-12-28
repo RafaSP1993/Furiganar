@@ -1,4 +1,4 @@
-"""Read and encode images with Qt (``QImageReader``), for the image presenter."""
+"""Read and encode images with Qt."""
 
 from __future__ import annotations
 
@@ -13,10 +13,10 @@ _WRITERS = {"png": "PNG", "jpeg": "JPEG", "gif": "GIF", "webp": "WEBP"}
 
 
 class QtImageCodec:
-    """Implements ``ports.ImageCodec`` with Qt image readers and writers."""
+    """The ``ports.ImageCodec`` of the app, with the image readers and writers of Qt."""
 
     def read_file(self, path: str) -> LoadedImage | None:
-        """Return the image in the file, turned upright from the photo orientation, or None."""
+        """Return the image of a file in its right orientation, or None if it is not readable."""
         try:
             with open(path, "rb") as file:
                 data = file.read()
@@ -34,14 +34,14 @@ class QtImageCodec:
         return LoadedImage(_FORMATS.get(image_format, image_format), image.width(), image.height(), data, image)
 
     def read_clipboard(self) -> LoadedImage | None:
-        """Return the image on the clipboard, or None. Qt only reads the clipboard on the window thread."""
+        """Return the image of the clipboard, or None without one. Call it on the window thread."""
         image = QGuiApplication.clipboard().image()
         if image.isNull():
             return None
         return LoadedImage("clipboard", image.width(), image.height(), b"", image)
 
     def encode(self, image: LoadedImage, size: tuple[int, int], image_format: str, quality: int) -> bytes:
-        """Return the image scaled to ``size`` and saved in ``image_format``."""
+        """Return the image scaled to ``size`` in ``image_format``, or empty bytes if it fails."""
         picture = image.handle
         if not isinstance(picture, QImage):
             return b""

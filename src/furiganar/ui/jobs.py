@@ -1,4 +1,4 @@
-"""Heavy background jobs on a QThreadPool thread; results return to the UI thread by signal."""
+"""Background jobs on other threads. Their results return to the window thread by signal."""
 
 from __future__ import annotations
 
@@ -13,13 +13,15 @@ logger = get_logger(__name__)
 
 
 class _Signals(QObject):
-    """Signals for one job: a QRunnable is not a QObject and cannot own them."""
+    """The signals of one job, because a QRunnable cannot have its own."""
 
     finished = Signal(str, int, object)
     failed = Signal(str, int, object)
 
 
 class _Job(QRunnable):
+    """One function that runs in the background and sends its result or its error."""
+
     def __init__(self, key: str, turn: int, function: Callable[[], Any], signals: _Signals) -> None:
         super().__init__()
         self.key, self.turn, self.function, self.signals = key, turn, function, signals
@@ -34,7 +36,7 @@ class _Job(QRunnable):
 
 
 class Jobs(QObject):
-    """Run functions in the background; only the latest request per key is delivered."""
+    """Runs functions in the background. Only the latest job of each key gives a result."""
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -50,7 +52,7 @@ class Jobs(QObject):
         on_done: Callable[[Any], None],
         on_error: Callable[[Exception], None],
     ) -> int:
-        """Run ``function()`` in the background."""
+        """Run ``function`` in the background and return its turn. Then call ``on_done`` or ``on_error``."""
         turn = self._turns.get(key, 0) + 1
         self._turns[key] = turn
         signals = _Signals()
@@ -61,7 +63,7 @@ class Jobs(QObject):
         return turn
 
     def discard_job(self, key: str) -> bool:
-        """Forget the running job for ``key``: its result will not be delivered."""
+        """Ignore the results of the jobs of ``key``. Return whether there were any."""
         had_job = self.is_busy(key)
         self._turns[key] = self._turns.get(key, 0) + 1
         for pending_key in [pending_key for pending_key in self._pending if pending_key[0] == key]:
@@ -69,11 +71,11 @@ class Jobs(QObject):
         return had_job
 
     def is_busy(self, key: str) -> bool:
-        """Return whether a job for ``key`` has not been delivered yet."""
+        """Return whether a job of ``key`` has not given its result yet."""
         return any(pending_key == key for pending_key, _turn in self._pending)
 
     def wait_for_done(self, ms: int = 3000) -> bool:
-        """Wait for running jobs to finish (on window close)."""
+        """Wait for the running jobs, up to ``ms``. Return whether they all ended."""
         return bool(self._pool.waitForDone(ms))
 
     def _collect(self, key: str, turn: int) -> tuple[Callable[[Any], None], Callable[[Exception], None]] | None:

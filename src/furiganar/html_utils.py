@@ -41,7 +41,7 @@ def _parser() -> lxml.html.HTMLParser:
 
 
 class HtmlError(ValueError):
-    """An HTML reading error with a text key, so the view translates it (RF-43)."""
+    """An HTML reading error with a text key, so that the view translates it."""
 
     def __init__(self, key: str) -> None:
         super().__init__(key)
@@ -49,7 +49,7 @@ class HtmlError(ValueError):
 
 
 def tags_well_formed(html: str) -> bool:
-    """Return whether all tags in the fragment are well written, without lxml/libxml2."""
+    """Return whether all tags in the fragment are well written. Does not use lxml."""
     end = 0
     for opening in _OPENING.finditer(html):
         if opening.start() < end:
@@ -95,13 +95,13 @@ def new_element(tag: str, attributes: dict[str, str]) -> HtmlElement:
 
 
 def node_html(node: HtmlElement) -> str:
-    """Return the node's HTML without its tail. Raises ValueError if the tag is invalid."""
+    """Return the HTML of the node without its tail. Raise ValueError if the tag is invalid."""
     html: str = lxml.html.tostring(node, encoding="unicode", with_tail=False)
     return html
 
 
 def inner_html(node: HtmlElement) -> str:
-    """Return the node's inner HTML (like innerHTML): escaped text plus children with their tails."""
+    """Return the inner HTML of the node, like ``innerHTML``: escaped text, and children with their tails."""
     parts = [escape(node.text, quote=False) if node.text else ""]
     for child in node:
         parts.append(node_html(child))

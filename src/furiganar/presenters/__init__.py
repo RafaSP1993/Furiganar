@@ -1,4 +1,4 @@
-"""UI presenters: they decide what to do and do not import Qt."""
+"""Presenters: they decide what each window action does. They do not import Qt."""
 
 from .analysis import PANEL_LIMIT, AnalysisPresenter
 from .file import FilePresenter, document_filter, text_filter

@@ -11,20 +11,20 @@ def _path_key(path: str) -> str:
 
 
 def add(items: list[str], path: str, limit: int = MAX_RECENT) -> list[str]:
-    """Return the list with ``path`` first (moving it if present), capped at ``limit``."""
+    """Return the list with ``path`` first and without duplicates, with ``limit`` entries at most."""
     key = _path_key(path)
     rest = [item for item in items if _path_key(item) != key]
     return [path, *rest][:limit]
 
 
 def remove(items: list[str], path: str) -> list[str]:
-    """Return the list without ``path`` (for example, because the file no longer exists)."""
+    """Return the list without ``path``."""
     key = _path_key(path)
     return [item for item in items if _path_key(item) != key]
 
 
 def clean(value: object) -> list[str]:
-    """Normalize a QSettings value into a list of paths."""
+    """Return a QSettings value as a list of paths, without duplicates."""
     if isinstance(value, str):
         items: list[object] = [value]
     elif isinstance(value, (list, tuple)):

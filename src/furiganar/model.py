@@ -72,7 +72,7 @@ def core(text: str, start: int, end: int) -> tuple[int, int]:
 
 
 def features(text: str, start: int, end: int, n: int = 3) -> list[str]:
-    """Return character-context features around the core of ``text[start:end]``."""
+    """Return the features of the characters around the core of ``text[start:end]``."""
     start, end = core(text, start, end)
     left = text[max(0, start - n):start]
     right = text[end:end + n]
@@ -99,7 +99,7 @@ def context(
     number: int | str,
     suru: int | str,
 ) -> tuple[str, ...]:
-    """Return context features for a chunk: surrounding characters and MeCab types of the word and its neighbours."""
+    """Return the context features of a chunk: characters around it, and MeCab types of the word and its neighbors."""
     return (
         *features(sentence, i, j)[1:],
         f"pos={word[0]}|{word[1]}",
@@ -127,7 +127,7 @@ def mecab_context(
     starts: Sequence[int] | None = None,
     ends: Sequence[int] | None = None,
 ) -> tuple[str, ...]:
-    """Return the context of ``sentence[i:j]`` from the sentence's MeCab tokens."""
+    """Return the context features of ``sentence[i:j]`` from the MeCab tokens of the sentence."""
     if starts is None or ends is None:
         starts = [token.start for token in tokens]
         ends = [token.start + len(token.text) for token in tokens]
@@ -151,7 +151,7 @@ def mecab_context(
 
 
 def is_blocked(word_type: str, part: str, preferred: Iterable[str]) -> bool:
-    """Return whether the model must not act."""
+    """Return whether the model must not decide this word."""
     return word_type in NO_MODEL_TYPES or any(item in part for item in preferred)
 
 
@@ -166,7 +166,7 @@ def keeps_mecab(chunk: str, context_features: Iterable[str]) -> bool:
 
 
 def candidates_for(lexicon: dict[str, int] | None, mecab: str) -> list[str]:
-    """Return candidate readings: lexicon ones plus MeCab's; empty when there is nothing to decide."""
+    """Return the candidate readings: lexicon and MeCab. Empty when there is nothing to decide."""
     if not lexicon or not _HIRAGANA.fullmatch(mecab or ""):
         return []
     return list(lexicon) + ([mecab] if mecab not in lexicon else [])
@@ -199,7 +199,7 @@ def score(
     lexicon: dict[str, int],
     context_features: tuple[str, ...],
 ) -> tuple[str, float]:
-    """Return ``(best candidate, its probability among candidates)``."""
+    """Return ``(best candidate, its probability among the candidates)``."""
     points = [
         sum(
             weights.get(feature, 0.0)
@@ -214,7 +214,7 @@ def score(
 
 
 class ReadingModel:
-    """The exported model (pure Python)."""
+    """The exported reading model, in pure Python."""
 
     def __init__(self, data: ReadingModelData | dict[str, Any]):
         validated = data if isinstance(data, ReadingModelData) else ReadingModelData.model_validate(data)
@@ -228,7 +228,7 @@ class ReadingModel:
         return cls(validated)
 
     def decide(self, chunk: str, mecab: str, context_features: tuple[str, ...]) -> str:
-        """Return the chunk's final reading: MeCab's unless the model is confident about another."""
+        """Return the final reading of a chunk: MeCab's, unless the model is confident about another."""
         lexicon = self.lexicon.get(chunk)
         candidates = candidates_for(lexicon, mecab)
         if lexicon is None or len(candidates) < 2 or keeps_mecab(chunk, context_features):
@@ -237,12 +237,12 @@ class ReadingModel:
         return best if best != mecab and probability >= self.threshold else mecab
 
     def readings(self, text: str) -> list[str]:
-        """Return lexicon readings for a chunk (開 -> あ, ひら; １日 -> いちにち, ついたち)."""
+        """Return the lexicon readings of a chunk (開 -> あ, ひら; １日 -> いちにち, ついたち)."""
         return [reading for reading in self.lexicon.get(canonical(text), {}) if _HIRAGANA.fullmatch(reading)]
 
 
 class ReadingModelProvider:
-    """Injectable reading-model provider (lazy load with cache and thread lock)."""
+    """Loads the reading model on first use and keeps it. Several threads can use it."""
 
     def __init__(self, path: Path = MODEL_PATH) -> None:
         self.path = path
@@ -251,7 +251,7 @@ class ReadingModelProvider:
         self._lock = threading.Lock()
 
     def get(self, path: Path | None = None) -> ReadingModel | None:
-        """Return the app model, or None when there is no model file (the app works without it)."""
+        """Return the reading model, or None without a valid model file. The app works without it."""
         with self._lock:
             target = path if path is not None else self.path
             if not self._loaded or (path is not None and target != self.path):
@@ -269,7 +269,7 @@ class ReadingModelProvider:
             return self._model
 
     def reset(self, path: Path | None = None) -> None:
-        """Invalidate the model cache."""
+        """Forget the loaded model. The next ``get`` loads it again."""
         with self._lock:
             if path is not None:
                 self.path = path
@@ -281,5 +281,5 @@ _default_provider = ReadingModelProvider()
 
 
 def load(path: Path = MODEL_PATH) -> ReadingModel | None:
-    """Return the app's default model (delegated to ``ReadingModelProvider``)."""
+    """Return the reading model of the default provider, or None without a valid model file."""
     return _default_provider.get(path if path != MODEL_PATH else None)

@@ -1,4 +1,4 @@
-"""Presenter for grammar analysis and the outline; no Qt, only the latest request is painted."""
+"""Presenter of the grammar analysis and the outline. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ RETRY_DELAY_MS = 200
 
 
 class AnalysisPresenter:
+    """Analyzes the text in the background and updates the analysis and navigation panels."""
+
     def __init__(
         self,
         editor: EditorAnalysis,
@@ -37,7 +39,7 @@ class AnalysisPresenter:
 
 
     def prepare(self) -> None:
-        """On editor load: colors, mode, and categories; and whether the engine supports CSS.highlights."""
+        """Send the colors, mode and categories to the new editor. Disable the panel if the engine cannot analyze."""
         self.editor.apply_analysis_css(self._analysis_css())
         self.editor.analysis_mode(self.view.analysis_mode())
         self.editor.show_categories(self.view.visible_categories())
@@ -49,12 +51,12 @@ class AnalysisPresenter:
         self.editor.analysis_available(check)
 
     def analyze(self) -> None:
-        """Request text from the editor, analyze it, and paint the result."""
+        """Ask the editor for its text, analyze it and paint the result."""
         if self.view.editor_loaded() and self.view.analysis_enabled():
             self.editor.analysis_data(self._on_text)
 
     def _on_text(self, data: Any) -> None:
-        """Analyze in the background; only the latest request is painted and only if the text has not changed."""
+        """Analyze the text in the background and paint the result. If the text changed, try again."""
         if not data:
             return
         text, breaks, version = data["texto"], data["cortes"], int(data["version"])
@@ -103,12 +105,12 @@ class AnalysisPresenter:
             self.analyze()
 
     def on_analysis_panel_opened(self, open_: bool) -> None:
-        """When the panel opens, analyze if there is no analysis: that is what is expected."""
+        """Analyze when the panel opens without an analysis."""
         if open_ and self.analysis_count is None:
             self.analyze()
 
     def on_document_loaded(self) -> None:
-        """With another document in the editor: analyze if the panel is open, and refresh the outline."""
+        """Update the open panels for the new document."""
         if self.view.analysis_open():
             self.analyze()
         if self.view.navigation_open():
@@ -134,12 +136,12 @@ class AnalysisPresenter:
 
 
     def panels_up_to_date(self) -> bool:
-        """Return whether any open panel rebuilds itself while typing."""
+        """Return whether any open panel must update after typing."""
         analysis = self.view.analysis_open() and self.analysis_count is not None
         return analysis or self.view.navigation_open()
 
     def update_panels(self) -> None:
-        """After a typing pause: redo grammar analysis (if any) and the outline."""
+        """Update the open panels after a typing pause. Long documents do not update."""
         if self.state.characters > PANEL_LIMIT:
             return
         if self.view.navigation_open():

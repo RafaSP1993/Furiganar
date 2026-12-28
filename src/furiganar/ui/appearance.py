@@ -1,4 +1,4 @@
-"""The theme (light, sepia, dark, or system) and focus mode (F11 and Esc)."""
+"""The theme (light, sepia, dark or system) and focus mode."""
 
 from typing import TYPE_CHECKING
 
@@ -16,14 +16,14 @@ BACKGROUNDS = {"claro": "#eeece7", "sepia": "#e8dfcc", "oscuro": "#1b1b1d"}
 
 
 def css_theme(window: "MainWindow") -> str:
-    """Return the theme in use: the chosen one, or the one of the system."""
+    """Return the theme in use: the chosen one, or the one that matches the system."""
     if window.theme in BACKGROUNDS:
         return window.theme
     return "oscuro" if QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark else "claro"
 
 
 def apply_theme(window: "MainWindow") -> None:
-    """Apply the theme to the editor (CSS) and the Qt window, and remember it."""
+    """Apply the theme to the editor and the window, and store it in the settings."""
     scheme = Qt.ColorScheme
     hints = QApplication.styleHints()
     outline = {"claro": scheme.Light, "sepia": scheme.Light, "oscuro": scheme.Dark}.get(
@@ -38,7 +38,7 @@ def apply_theme(window: "MainWindow") -> None:
 
 
 def concentration_mode(window: "MainWindow", active: bool) -> None:
-    """Full screen without menus or bars: only the text (F11 / Esc)."""
+    """Enter or leave focus mode: full screen without menus or bars (F11, or Esc to leave)."""
     window.action_exit_focus.setEnabled(active)
     if active:
         window._previous_geometry = window.saveGeometry()

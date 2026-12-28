@@ -19,7 +19,7 @@ VALID_SRC = re.compile(r"^data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+
 
 
 class ImageError(ValueError):
-    """An image that cannot be inserted, with a text key so the view translates it."""
+    """An image error with a text key, so that the view translates it."""
 
     def __init__(self, key: str) -> None:
         super().__init__(key)
@@ -28,7 +28,7 @@ class ImageError(ValueError):
 
 @dataclass(frozen=True)
 class LoadedImage:
-    """A decoded image: format, size after the photo orientation, and the file bytes (none from the clipboard)."""
+    """A decoded image: format, size after the photo orientation, and file bytes (none from the clipboard)."""
 
     image_format: str
     width: int
@@ -39,7 +39,7 @@ class LoadedImage:
 
 @dataclass(frozen=True)
 class PreparedImage:
-    """An image ready for the editor: its data URI, its size in bytes and the width to insert it with."""
+    """An image ready for the editor: its data URI, its size in bytes and its width in the line."""
 
     src: str
     size: int
@@ -65,7 +65,7 @@ def target_size(width: int, height: int) -> tuple[int, int] | None:
 
 
 def output_format(image_format: str, reduced: bool) -> str:
-    """Return the format to save: PNG and JPEG keep theirs; a reduced GIF or WebP, or any other format, is PNG."""
+    """Return the format to save. PNG and JPEG stay the same, and so do GIF and WebP at full size. The rest is PNG."""
     if image_format in ("png", "jpeg"):
         return image_format
     if image_format in ("gif", "webp") and not reduced:
@@ -86,9 +86,9 @@ def data_uri(image_format: str, data: bytes) -> str:
 
 
 def prepare(image: LoadedImage, encode: Encode, from_file: bool) -> PreparedImage:
-    """Return the image for the editor: reduced and encoded only when needed, else the file bytes as they are.
+    """Return the image for the editor. It keeps the file bytes when the size and the format are valid.
 
-    A file must be PNG, JPEG, GIF or WebP; the clipboard has no file, so its image becomes PNG."""
+    A file must be PNG, JPEG, GIF or WebP. The clipboard has no file, so its image becomes PNG."""
     if from_file and image.image_format not in FORMATS:
         raise ImageError("error.imagen_formato")
     if image.width < 1 or image.height < 1:

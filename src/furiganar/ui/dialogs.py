@@ -1,4 +1,4 @@
-"""Dialogs: readings, links, highlights, styles, and page numbering."""
+"""Dialogs: readings, links, images, tables, colors, styles and page numbering."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
@@ -36,7 +36,7 @@ NEW_TEXT_COLOR = ("#6a1b9a", "#ce93d8")
 
 
 class ReadingDialog(QDialog):
-    """Reading for a word: type it or choose among the candidates."""
+    """Dialog for the reading of a word. The user types it or chooses a candidate."""
 
     def __init__(self, parent, title: str, base: str, candidates: list[str]):
         super().__init__(parent)
@@ -73,7 +73,7 @@ class ReadingDialog(QDialog):
 
 
 class LinkDialog(QDialog):
-    """Link text and address; OK only with a valid address (http, https or mailto)."""
+    """Dialog for the text and address of a link. OK needs a valid address."""
 
     def __init__(self, parent, text: str, address: str, text_editable: bool):
         super().__init__(parent)
@@ -118,7 +118,7 @@ class LinkDialog(QDialog):
 
 
 class ImageDialog(QDialog):
-    """Width, alignment and alternative text of the selected image."""
+    """Dialog for the width, alignment and alternative text of the selected image."""
 
     def __init__(self, parent, width: str, alignment: str, alt: str, vertical: bool):
         super().__init__(parent)
@@ -155,7 +155,7 @@ class ImageDialog(QDialog):
 
 
 class TableDialog(QDialog):
-    """Rows and columns of a new table, 3 × 3 by default."""
+    """Dialog for the rows and columns of a new table, 3 × 3 by default."""
 
     DEFAULT = 3
 
@@ -187,7 +187,7 @@ class TableDialog(QDialog):
 
 
 class ColorsDialog(QDialog):
-    """Table of the document's named colors: highlights and text colors."""
+    """Base dialog with a table of named colors, for highlights and text colors."""
 
     def __init__(self, parent, title: str, rows: list[dict], columns: list[tuple[str, str]],
                  uses: dict | None, help_text: str, prefix: str, new_entry: dict, kind: str):
@@ -241,7 +241,7 @@ class ColorsDialog(QDialog):
         return n
 
     def _color_cell(self, color: str) -> QTableWidgetItem:
-        """Color is chosen with the system dialog, not typed."""
+        """Return a cell with a color. The user changes it in the system dialog and cannot type in it."""
         cell = QTableWidgetItem(color)
         cell.setIcon(color_icon(color))
         cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
@@ -254,7 +254,7 @@ class ColorsDialog(QDialog):
         self.table.editItem(self.table.item(n, 0))
 
     def _new_id(self) -> str:
-        """An unused id: those in the text must remain valid."""
+        """Return an id that neither the table nor the text uses."""
         used_ids = {
             self.table.item(n, 0).data(Qt.ItemDataRole.UserRole)
             for n in range(self.table.rowCount())
@@ -315,7 +315,7 @@ class ColorsDialog(QDialog):
 
 
 class HighlightsDialog(ColorsDialog):
-    """Name and color of the document highlights ("Green: new vocabulary")."""
+    """Dialog for the names and colors of the highlights."""
 
     def __init__(self, parent, highlights: list[dict], uses: dict | None = None):
         super().__init__(
@@ -329,7 +329,7 @@ class HighlightsDialog(ColorsDialog):
 
 
 class TextColorsDialog(ColorsDialog):
-    """Named text colors, each with its shade for the dark theme."""
+    """Dialog for the text colors, each with a tone for the light and the dark theme."""
 
     def __init__(self, parent, colors: list[dict], uses: dict | None = None):
         super().__init__(
@@ -349,7 +349,7 @@ ALINEACIONES = [
 
 
 class StylesDialog(QDialog):
-    """The document's paragraph styles: Normal, Heading 1, Quote..."""
+    """Dialog for the paragraph styles of the document: Normal, Heading 1, Quote…"""
 
     def __init__(self, parent, styles: list[dict], base: dict | None = None,
                  uses: dict | None = None):
@@ -531,7 +531,7 @@ class StylesDialog(QDialog):
             self._set_color(chosen.name())
 
     def _new_style(self) -> None:
-        """New style using the formatting currently applied to the selected text."""
+        """Add a style with the format of the selected text."""
         self._save_current()
         new_style = {
             "id": self._new_id(),
@@ -557,7 +557,7 @@ class StylesDialog(QDialog):
         self.name_edit.selectAll()
 
     def _delete(self) -> None:
-        """Remove the current style; its paragraphs revert to Normal (except Normal, the base)."""
+        """Delete the current style. Its paragraphs return to Normal, which the user cannot delete."""
         row = self.list_widget.currentRow()
         if not 0 <= row < len(self.styles) or is_base_style(self.styles[row]["id"]):
             return
@@ -609,7 +609,7 @@ FORMATOS_NUMERO = [
 
 
 class NumberingDialog(QDialog):
-    """Page numbering dialog: changes document data, not text."""
+    """Dialog for the page numbering of the document."""
 
     def __init__(self, parent, numbering_data: dict):
         super().__init__(parent)
@@ -682,7 +682,7 @@ class NumberingDialog(QDialog):
         self._update_preview()
 
     def numbering(self) -> dict:
-        """The chosen options, using the document data keys."""
+        """Return the chosen options, with the keys of the document data."""
         return {
             **self._original,
             "activa": self.active_check.isChecked(),
@@ -696,7 +696,7 @@ class NumberingDialog(QDialog):
         }
 
     def _update_preview(self) -> None:
-        """The first two pages of a 12-page document, with the current options."""
+        """Show the first two page numbers of a 12-page document."""
         data = self.numbering()
         if not data["activa"]:
             self.preview.setText(t("dialogo.numeracion.sin_numeros"))

@@ -1,4 +1,4 @@
-"""Main window: the editor (``editor_view.py``), menus and bars (``actions.py``), and panels (``panels.py``)."""
+"""Main window: it builds the editor, the menus, the bars, the panels and the presenters."""
 
 from pathlib import Path
 
@@ -52,8 +52,10 @@ PANELS_PAUSE_MS = 600
 
 
 class MainWindow(QMainWindow, Delegates):
+    """The window of a document. It is the view of all the presenters."""
+
     def __init__(self, recovery_folder: Path | None = None) -> None:
-        """``recovery_folder``: where auto-recovery copies go (default: the app data folder; tests use another)."""
+        """Build the window. Without ``recovery_folder``, the recovery copies go to the app data folder."""
         super().__init__()
         self.labels = translations.Labels()
         self._state = DocumentState()
@@ -74,14 +76,12 @@ class MainWindow(QMainWindow, Delegates):
         initial_zoom = float(self.settings.value("vista/zoom", 1.0))
         self.theme = str(self.settings.value("vista/tema", "sistema"))
         self.view.editor_ready.connect(self._on_editor_loaded)
-
         geometry = self.settings.value("ventana/geometria")
         if geometry is None or not self.restoreGeometry(geometry):
             self.resize(900, 650)
         self._previous_geometry: bytes | None = None
 
         folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
-
         copies_folder = Path(recovery_folder or Path(folder) / recovery.RECOVERY_DIR)
         self._copies = AutoRecoveryService(copies_folder, QtLock)
         self._copies.acquire_lock()
@@ -272,7 +272,7 @@ class MainWindow(QMainWindow, Delegates):
             action.setChecked(percent == self.data.get("furigana"))
 
     def show_format(self, state: FormatState) -> None:
-        """Set the format toolbar to match the selection."""
+        """Show the selection format in the menus and toolbars."""
         for action, key in zip(self.format_actions, FORMATS, strict=True):
             action.setChecked(state.is_marked(key))
         self.action_tcy.setChecked(state.tcy)

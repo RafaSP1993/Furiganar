@@ -1213,7 +1213,7 @@ def language() -> str:
 
 
 def set_language(code: str) -> None:
-    """Change the text language."""
+    """Change the language of the texts."""
     global _current_language
     if code not in LANGUAGES:
         raise ValueError(f"Invalid language: {code!r}")
@@ -1221,7 +1221,7 @@ def set_language(code: str) -> None:
 
 
 def t(key: str, **values: object) -> str:
-    """Return the text for ``key`` in the current language, with placeholders filled."""
+    """Return the text of ``key`` in the current language, with its placeholders filled."""
     row = TEXTS.get(key)
     if row is None:
         log.warning("Unknown text key: %s", key)
@@ -1235,7 +1235,7 @@ def t(key: str, **values: object) -> str:
 
 
 def format_number(n: int) -> str:
-    """Format 1234 as "1.234" in Spanish and "1,234" in English and Japanese."""
+    """Return 1234 as "1.234" in Spanish and as "1,234" in English and Japanese."""
     return f"{n:,}".replace(",", _THOUSANDS[_current_language])
 
 
@@ -1246,12 +1246,12 @@ def language_from_locale(name: str) -> str:
 
 
 def default_name(table: str, ident: str, current: str) -> str:
-    """Return the default name of a style, highlight, or color for a new document."""
+    """Return the name of a style, highlight or color of a new document, in the current language."""
     key = f"nombre.{table}.{ident}"
     return t(key) if key in TEXTS else current
 
 
 def editor_texts() -> dict[str, str]:
-    """Return the editor's own texts (its notices and the page-break label) in the current language."""
+    """Return the texts of the editor (notices and page-break label) in the current language."""
     prefix = "editor."
     return {key[len(prefix):]: t(key) for key in TEXTS if key.startswith(prefix)}

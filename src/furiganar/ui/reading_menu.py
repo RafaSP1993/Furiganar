@@ -1,4 +1,4 @@
-"""The list of readings that opens below a word, painted like the page of the editor."""
+"""The list of readings that opens below a word, with the colors of the editor page."""
 
 from typing import TYPE_CHECKING
 
@@ -45,7 +45,7 @@ def _reading_font() -> QFont:
 
 
 class _Row:
-    """What the options and the text box share: the colors, the highlight and the sign on the left."""
+    """What the rows of the list share: colors, highlight and the sign on the left."""
 
     menu: "ReadingMenu"
 
@@ -61,7 +61,7 @@ class _Row:
 
 
 class ReadingOption(_Row, QAbstractButton):
-    """One reading of the list."""
+    """A row with one reading."""
 
     def __init__(self, menu: "ReadingMenu", reading: str, number: int, current: bool) -> None:
         super().__init__(menu)
@@ -88,7 +88,7 @@ class ReadingOption(_Row, QAbstractButton):
 
 
 class ReadingBox(_Row, QLineEdit):
-    """The last row: a reading typed by hand."""
+    """The last row, where the user types another reading."""
 
     def __init__(self, menu: "ReadingMenu") -> None:
         super().__init__(menu)
@@ -107,7 +107,7 @@ class ReadingBox(_Row, QLineEdit):
         self.textChanged.connect(lambda text: accept.setVisible(bool(text.strip())))
 
     def accept(self) -> None:
-        """Choose the typed reading; an empty box does nothing."""
+        """Choose the typed reading. An empty box does nothing."""
         reading = self.text().strip()
         if reading:
             self.menu.finish(reading)
@@ -128,7 +128,7 @@ class ReadingBox(_Row, QLineEdit):
 
 
 def _enter_icon(color: QColor) -> QIcon:
-    """Return the Enter arrow shown when there is a typed reading."""
+    """Return the Enter arrow of the box. It appears when there is a typed reading."""
     pixmap = QPixmap(32, 32)
     pixmap.setDevicePixelRatio(2)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -142,10 +142,9 @@ def _enter_icon(color: QColor) -> QIcon:
 
 
 class ReadingMenu(QWidget):
-    """Numbered readings, with the current one marked, and a box to type another.
+    """Numbered readings, with a mark on the current one, and a box to type another.
 
-    It is a window and not a popup, because the IME does not type in a popup.
-    """
+    It is a window and not a popup, because the IME does not type in a popup."""
 
     def __init__(self, parent, readings: list[str], current: str, theme: str) -> None:
         flags = Qt.WindowType
@@ -177,11 +176,11 @@ class ReadingMenu(QWidget):
         (self.options[0] if self.options else self.box).setFocus()
 
     def highlighted(self) -> QWidget | None:
-        """Return the row under the mouse or, without one, the row with the focus."""
+        """Return the reading under the mouse or, without one, the row with the focus."""
         return next((option for option in self.options if option.underMouse()), self.focusWidget())
 
     def choose(self) -> str | None:
-        """Show the list and wait. Return the reading, or None when closed."""
+        """Show the list and wait. Return the reading, or None if the user closes the list."""
         self.show()
         self.activateWindow()
         self._loop.exec()
@@ -194,7 +193,7 @@ class ReadingMenu(QWidget):
             self._loop.quit()
 
     def event(self, event: QEvent) -> bool:
-        """Close when the user goes to another window, as a menu does."""
+        """Close the list when the user goes to another window."""
         if event.type() in (QEvent.Type.WindowDeactivate, QEvent.Type.Close):
             self.finish(None)
         elif event.type() in (QEvent.Type.HoverMove, QEvent.Type.Enter, QEvent.Type.Leave):
@@ -239,7 +238,7 @@ class ReadingMenu(QWidget):
 
 
 def _place(window: "MainWindow", menu: ReadingMenu, box: dict[str, float]) -> QPoint:
-    """Return where the list goes: below the word or, without room, above it; always inside the screen."""
+    """Return the position of the list: below the word or, without room, above it. It never leaves the screen."""
     view, zoom = window.view, window.view.zoomFactor()
     x = min(max(0, round(box["x"] * zoom)), view.width())
     bottom = min(max(0, round((box["y"] + box["alto"]) * zoom) + GAP), view.height())
@@ -255,7 +254,7 @@ def _place(window: "MainWindow", menu: ReadingMenu, box: dict[str, float]) -> QP
 
 
 def choose_reading(window: "MainWindow", readings: list[str], current: str, box: dict[str, float]) -> str | None:
-    """List readings next to the word. Return the chosen or typed one, or None when closed."""
+    """List readings next to the word. Return the chosen or typed one, or None if the user closes the list."""
     menu = ReadingMenu(window, readings, current, css_theme(window))
     menu.move(_place(window, menu, box))
     reading = menu.choose()

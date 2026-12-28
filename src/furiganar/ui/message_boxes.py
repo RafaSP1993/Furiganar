@@ -1,4 +1,4 @@
-"""System dialogs the window opens as the presenters' view (``presenters/ports.py``)."""
+"""Message boxes of the window, and the page of the PDF."""
 
 from PySide6.QtCore import QMarginsF
 from PySide6.QtGui import QPageLayout, QPageSize
@@ -9,7 +9,7 @@ from ..texts import t
 
 
 def ask_save_changes(parent: QWidget) -> str | None:
-    """Return "guardar", "descartar", or None (Cancel)."""
+    """Ask about the unsaved changes. Return "guardar", "descartar", or None if the user cancels."""
     buttons = QMessageBox.StandardButton
     response = QMessageBox.question(
         parent,
@@ -26,7 +26,7 @@ def ask_save_changes(parent: QWidget) -> str | None:
 
 
 def ask_recovery(parent: QWidget, name: str, date: str) -> str | None:
-    """Return "recuperar", "descartar", or None ("Not now": leave it for next time)."""
+    """Offer a copy of a crash. Return "recuperar", "descartar", or None for later."""
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Icon.Question)
     box.setWindowTitle(t("cuadro.recuperar.titulo"))
@@ -45,7 +45,7 @@ def ask_recovery(parent: QWidget, name: str, date: str) -> str | None:
 
 
 def show_text(parent: QWidget, title: str, text: str) -> None:
-    """Show a box with a title and text (Qt HTML), such as the Statistics one."""
+    """Show a box with a title and a text in HTML."""
     box = QMessageBox(parent)
     box.setWindowTitle(title)
     box.setText(text)
@@ -53,7 +53,7 @@ def show_text(parent: QWidget, title: str, text: str) -> None:
 
 
 def pdf_page() -> QPageLayout:
-    """Return the fixed A4 page (``page.py``): the same one page mode uses."""
+    """Return the A4 page of the PDF, the same as in page mode."""
     margin = page.MARGIN_MM
     return QPageLayout(
         QPageSize(QPageSize.PageSizeId.A4),

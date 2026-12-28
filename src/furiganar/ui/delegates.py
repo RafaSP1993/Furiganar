@@ -1,4 +1,4 @@
-"""Delegates: the window names that the menus and the Qt tests call."""
+"""Window methods that call the presenters, for the menus and the Qt tests."""
 
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 
 def _state_property(name: str) -> property:
-    """A ``DocumentState`` field exposed under the window's established name."""
+    """Return a property that reads and writes a field of ``DocumentState``."""
     return property(
         lambda self: getattr(self._state, name),
         lambda self, value: setattr(self._state, name, value),
@@ -32,7 +32,7 @@ def _state_property(name: str) -> property:
 
 
 class Delegates:
-    """``MainWindow`` mixin: only delegations, no state of its own (the window sets attributes)."""
+    """Mixin of ``MainWindow`` that only calls other objects. The window sets its attributes."""
 
     _state: "DocumentState"
     _main: "MainPresenter"
@@ -99,7 +99,7 @@ class Delegates:
         help.show_about(self)
 
     def show_find(self, with_replace: bool) -> None:
-        """Show the search bar with the selected text (if any)."""
+        """Show the find bar with the selected text, if any."""
         self._editor.selected_text(
             lambda info: self.find_bar.show_bar(with_replace, (info or {}).get("texto", ""))
         )
@@ -120,7 +120,7 @@ class Delegates:
         self.set_count(count_text(total, selected))
 
     def _connect_notices(self) -> None:
-        """Editor notices as bridge signals go to ``MainPresenter``."""
+        """Connect the signals of the bridge to the presenters."""
         bridge, main = self.view.bridge, self._main
         bridge.document_changed.connect(main.on_document_changed)
         bridge.document_changed.connect(self._translation.on_document_changed)
@@ -379,7 +379,7 @@ class Delegates:
         return self._file.is_window_open(ident)
 
     def change_language(self, code: str) -> None:
-        """View → Language: switch language immediately and remember it (QSettings), without restarting."""
+        """Change the UI language now and store it in the settings (View → Language)."""
         if code != texts.language():
             translations.change_language(self.settings, code)
             self.retranslate()
@@ -387,7 +387,7 @@ class Delegates:
             action.setChecked(language == code)
 
     def retranslate(self) -> None:
-        """Reapply every window text in the current language (in the view)."""
+        """Set every window text in the current language."""
         self.analysis_panel.retranslate()
         self.translation_panel.retranslate()
         self.navigation_panel.retranslate()

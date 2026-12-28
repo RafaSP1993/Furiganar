@@ -1,4 +1,4 @@
-"""Auto-recovery: temporary copies of the document. Does not import Qt."""
+"""Auto-recovery copies of the document, one for each window. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ RECOVERY_DIR = "recuperacion"
 
 
 def new_id() -> str:
-    """Return a window identifier suitable as a file name."""
+    """Return a new window id that works as a file name."""
     return uuid.uuid4().hex[:12]
 
 
@@ -33,7 +33,7 @@ def save(
     data: dict[str, Any] | None,
     path: str | None,
 ) -> None:
-    """Create or refresh the copy for window ``ident``."""
+    """Create or update the copy of window ``ident``."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     document.save(str(folder / f"{ident}.html"), html, data)
@@ -42,14 +42,14 @@ def save(
 
 
 def delete(folder: Path, ident: str) -> None:
-    """Remove the copy for window ``ident``, if any."""
+    """Delete the copy of window ``ident``, if any."""
     for suffix in (".html", ".json", ".html.tmp", ".json.tmp"):
         with contextlib.suppress(FileNotFoundError):
             (Path(folder) / f"{ident}{suffix}").unlink()
 
 
 def pending(folder: Path, is_open: Callable[[str], bool]) -> list[dict[str, Any]]:
-    """Return copies left by windows that are no longer open, newest first."""
+    """Return the copies of windows that are no longer open, newest first."""
     folder = Path(folder)
     if not folder.is_dir():
         return []
@@ -70,5 +70,5 @@ def pending(folder: Path, is_open: Callable[[str], bool]) -> list[dict[str, Any]
 
 
 def load(folder: Path, ident: str) -> tuple[str, dict[str, Any]]:
-    """Return ``(editor content, document data)`` for a copy."""
+    """Return ``(editor content, document data)`` of a copy."""
     return document.load(str(Path(folder) / f"{ident}.html"))

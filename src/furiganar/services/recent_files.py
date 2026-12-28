@@ -1,4 +1,4 @@
-"""File → Open recent: the list stored in view preferences. Does not import Qt."""
+"""The recent file list, stored in the app settings. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ SETTINGS_KEY = "archivos/recientes"
 
 
 class SettingsReader(Protocol):
-    """View preferences (``QSettings``) for reading and writing."""
+    """Reads and writes the app settings (``QSettings``)."""
 
     def read(self, key: str) -> object: ...
 
@@ -19,19 +19,21 @@ class SettingsReader(Protocol):
 
 
 class RecentFilesService:
+    """The recent file list of File → Open recent."""
+
     def __init__(self, settings: SettingsReader) -> None:
         self._settings = settings
 
     def items(self) -> list[str]:
-        """Return the stored list, cleaned (QSettings gives a string for one item and None for none)."""
+        """Return the stored list, clean. QSettings gives a string for one item and None for none."""
         return recent_files.clean(self._settings.read(SETTINGS_KEY))
 
     def add(self, path: Path | str) -> None:
-        """Put an opened or saved document first."""
+        """Put a document first in the list."""
         self._settings.write(SETTINGS_KEY, recent_files.add(self.items(), str(path)))
 
     def remove(self, path: str) -> None:
-        """Drop an entry whose file no longer exists."""
+        """Remove a document from the list."""
         self._settings.write(SETTINGS_KEY, recent_files.remove(self.items(), path))
 
 

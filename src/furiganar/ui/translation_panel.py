@@ -1,4 +1,4 @@
-"""Translation panel: the translated paragraphs, read-only, with their progress."""
+"""Translation panel: the translated paragraphs and their progress."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QGuiApplication, QTextBlockFormat, QTextCursor
@@ -12,6 +12,8 @@ LINE_SEPARATOR = "\u2028"
 
 
 class TranslationPanel(QDockWidget):
+    """The panel with the translation. The user can read and copy it, but not change it."""
+
     copy_requested = Signal()
     cancel_requested = Signal()
 
@@ -57,7 +59,7 @@ class TranslationPanel(QDockWidget):
         self.retranslate()
 
     def retranslate(self) -> None:
-        """Set the panel texts in the current language (on creation and on language change)."""
+        """Set the panel texts in the current language."""
         self.setWindowTitle(t("panel.traduccion"))
         self.outdated_label.setText(t("traduccion.desactualizada"))
         self.cancel_button.setText(t("traduccion.cancelar"))

@@ -1,4 +1,4 @@
-"""The window's panels: Grammar analysis and Translation (right), and Navigation (left)."""
+"""Panels of the window: grammar analysis and translation on the right, navigation on the left."""
 
 from typing import TYPE_CHECKING
 
@@ -15,12 +15,12 @@ if TYPE_CHECKING:
 
 
 def is_open(panel) -> bool:
-    """Return whether the panel is open (the user has not closed it)."""
+    """Return whether the panel is open, also behind another tab."""
     return not panel.isHidden()
 
 
 def build_analysis_panel(window: "MainWindow") -> None:
-    """Create the right-hand panel, closed initially (View → Grammar analysis)."""
+    """Create the grammar analysis panel, closed, on the right."""
     visible = window.settings.value("analisis/visibles", grammar.CATEGORY_KEYS)
     visible = [visible] if isinstance(visible, str) else list(visible or [])
     window.analysis_panel = AnalysisPanel(
@@ -44,7 +44,7 @@ def build_analysis_panel(window: "MainWindow") -> None:
 
 
 def build_translation_panel(window: "MainWindow") -> None:
-    """Create the translation panel, closed initially, in a tab with the analysis one (Translate → Translation Pane)."""
+    """Create the translation panel, closed, in a tab next to the analysis panel."""
     window.translation_panel = TranslationPanel(window)
     window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, window.translation_panel)
     window.tabifyDockWidget(window.analysis_panel, window.translation_panel)
@@ -58,7 +58,7 @@ def build_translation_panel(window: "MainWindow") -> None:
 
 
 def build_navigation_panel(window: "MainWindow") -> None:
-    """Create the left-hand panel, closed initially (View → Navigation panel)."""
+    """Create the navigation panel, closed, on the left."""
     window.navigation_panel = NavigationPanel(window)
     window.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, window.navigation_panel)
     window.navigation_panel.hide()

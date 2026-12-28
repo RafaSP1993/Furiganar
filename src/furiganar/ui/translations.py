@@ -1,4 +1,4 @@
-"""The UI language in the view: labels that get re-applied and the Qt translation."""
+"""The UI language in the window: its texts and the Qt translation."""
 
 from collections.abc import Callable
 from typing import Any
@@ -17,13 +17,13 @@ _qt_translator: QTranslator | None = None
 
 
 class Labels:
-    """Functions that set the window's fixed texts; ``retranslate()`` calls them again."""
+    """Functions that set the fixed texts of the window. ``retranslate`` calls them again."""
 
     def __init__(self) -> None:
         self._functions: list[Callable[[], None]] = []
 
     def add(self, function: Callable[[], None]) -> None:
-        """Call ``function`` (which sets one or more texts with ``t()``) and keep it for the next language change."""
+        """Call ``function``, which sets some texts, and keep it for the next language change."""
         function()
         self._functions.append(function)
 
@@ -34,12 +34,12 @@ class Labels:
         self.add(lambda: control.setToolTip(texts.t(key, **values)))
 
     def title(self, control: Any, key: str) -> None:
-        """Set a menu title (``setTitle``) or a bar/panel window title (``setWindowTitle``)."""
+        """Set the title of a menu, a bar or a panel."""
         setter = control.setTitle if hasattr(control, "setTitle") else control.setWindowTitle
         self.add(lambda: setter(texts.t(key)))
 
     def retranslate(self) -> None:
-        """Re-apply every text in the current language. Controls Qt already deleted are forgotten."""
+        """Set every text in the current language. Forget the controls that Qt deleted."""
         alive = []
         for function in self._functions:
             try:
@@ -51,7 +51,7 @@ class Labels:
 
 
 def install_qt_translation(code: str) -> None:
-    """Switch Qt's own texts to language ``code``."""
+    """Set the language of the texts that Qt shows."""
     global _qt_translator
     app = QApplication.instance()
     if app is None:
@@ -71,7 +71,7 @@ def install_qt_translation(code: str) -> None:
 
 
 def initial_language(settings: QSettings) -> str:
-    """Return the stored language or, the first time, Windows' (English if not one of the three), and store it."""
+    """Return the stored language. The first time, store and return the one of the system, or English."""
     stored = str(settings.value(SETTINGS_KEY, "") or "")
     if stored in texts.LANGUAGES:
         return stored
@@ -81,14 +81,14 @@ def initial_language(settings: QSettings) -> str:
 
 
 def apply_initial_language(settings: QSettings) -> None:
-    """At app startup (``main.py``), before creating the window."""
+    """Set the language when the app starts, before the window exists."""
     code = initial_language(settings)
     texts.set_language(code)
     install_qt_translation(code)
 
 
 def change_language(settings: QSettings, code: str) -> None:
-    """View → Language: text table, Qt translation, and ``QSettings``. The window retranslates afterwards."""
+    """Change the language of the texts and of Qt, and store it. The window sets its texts later."""
     texts.set_language(code)
     settings.setValue(SETTINGS_KEY, code)
     install_qt_translation(code)

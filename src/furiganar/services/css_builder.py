@@ -1,4 +1,4 @@
-"""Shared CSS generation (document data, numbering, and WCAG analysis). Does not import Qt."""
+"""CSS for the document data, the page numbers and the grammar analysis. Does not import Qt."""
 
 from __future__ import annotations
 
@@ -88,12 +88,12 @@ def _number(value: float) -> str:
 
 
 def _css_string(text: str) -> str:
-    """Return text as a CSS string; quotes, backslash, and < > are escaped."""
+    """Return the text as a CSS string, with quotes, backslashes and < > escaped."""
     return '"' + "".join(f"\\{ord(char):x} " if char in '\\"<>' else char for char in text) + '"'
 
 
 def _numbering_css(numbering: dict[str, Any]) -> list[str]:
-    """Return PDF page numbers: ``@page`` with its margin box."""
+    """Return the rules for the page numbers of the PDF: ``@page`` with its margin box."""
     if not numbering["activa"]:
         return []
     style = NUMBER_STYLES[numbering["formato"]]
@@ -156,7 +156,7 @@ def _style_css(style: dict[str, Any], minimum: float = LINE_HEIGHT_MIN) -> str:
 
 
 def paragraph_css(minimum: float = LINE_HEIGHT_MIN) -> list[str]:
-    """Return the rules for direct paragraph format; they go after the styles so they win."""
+    """Return the rules for direct paragraph format. They go after the styles, so that they win."""
     lines = [f"  #editor .a-{name} {{ text-align: {value}; }}" for name, value in ALIGNMENTS.items()]
     lines += [f"  #editor .s-{em} {{ margin-inline-start: {em}em; }}" for em in range(INDENT_MAX + 1)]
     lines += ["  #editor .p-0 { text-indent: 0; }", "  #editor .p-1 { text-indent: 1em; }"]
@@ -168,9 +168,9 @@ def paragraph_css(minimum: float = LINE_HEIGHT_MIN) -> list[str]:
 
 
 def image_css() -> list[str]:
-    """Return the image rules: width in % of the line, alignment, and at most one page.
+    """Return the image rules: width in % of the line, alignment, and one page at most.
 
-    ``object-fit: contain`` keeps the aspect ratio when the size limit applies."""
+    ``object-fit: contain`` keeps the proportions when the size limit applies."""
     # The limit is the text area height minus 2 px for rounding; in vertical text, the text area width.
     width_mm, height_mm = content_mm()
     lines = [
@@ -191,11 +191,9 @@ def image_css() -> list[str]:
 
 
 def table_css() -> list[str]:
-    """Return the table rules: equal columns over the whole line, cell borders, and rows that do not split.
+    """Return the table rules: equal columns, cell borders, and rows that do not split.
 
-    Each cell starts its own list numbering, a paragraph that is not numbered starts it again, and after the table the
-    count starts at 1 (the table restarts it as any child of #editor). Inside a cell that paragraph sets the counter
-    instead of resetting it: Chromium would keep counting after a new counter in a cell."""
+    Each cell numbers its own lists. Its other paragraphs set the counter to 0: Chromium ignores a reset there."""
     not_numbered = "".join(f":not(.{_list_class(kind)})" for kind in NUMBERINGS)
     return [
         "  #editor table { border-collapse: collapse; table-layout: fixed; inline-size: 100%; margin-block: 0.5em; }",
@@ -211,7 +209,7 @@ def _list_class(kind: str) -> str:
 
 
 def _list_css() -> list[str]:
-    """Return the list rules: marker inside with a tab and a hanging indent, and the numbering counter."""
+    """Return the list rules: marker inside with a tab, hanging indent, and the numbering counter."""
     numbered = ", ".join(f"#editor .{_list_class(kind)}" for kind in NUMBERINGS)
     not_numbered = "".join(f":not(.{_list_class(kind)})" for kind in NUMBERINGS)
     symbols = " ".join(f'"{char}"' for char in CIRCLED)
@@ -230,7 +228,7 @@ def _list_css() -> list[str]:
 
 
 def _border_css() -> list[str]:
-    """Return the border rules; paragraphs in a row with the same border share one box."""
+    """Return the border rules. Paragraphs in a row with the same border share one box."""
     lines = [
         f"  #editor .b-caja {{ border: {BORDER}; padding-block: 0.2em; padding-inline: {_number(BOX_PADDING)}em; }}",
         f"  #editor .b-abajo {{ border-block-end: {BORDER}; padding-block-end: 0.2em; }}",
@@ -252,7 +250,7 @@ def _border_css() -> list[str]:
 
 
 def data_css(data: dict[str, Any] | None) -> str:
-    """Return CSS for document data. Pure function: a dict goes in, text comes out."""
+    """Return the CSS for the document data."""
     model = DocumentData.from_raw(data)
     lines: list[str] = []
     dark: list[str] = []
@@ -329,12 +327,12 @@ def theme_color(key: str, theme: str) -> str:
 
 
 def background(key: str, theme: str) -> str:
-    """Return a color background with transparency (#rrggbbaa)."""
+    """Return the background color of a category, with transparency (#rrggbbaa)."""
     return theme_color(key, theme) + f"{round(BACKGROUND_ALPHA[theme] * 255):02x}"
 
 
 def stroke(key: str, theme: str) -> str:
-    """Return the underline color: the category color, darkened (or lightened in dark theme)."""
+    """Return the underline color of a category, with enough contrast on the background of the theme."""
     color, paper = theme_color(key, theme), THEMES[theme][0]
     toward = "#ffffff" if theme == "oscuro" else "#000000"
     step = 0.0
@@ -345,7 +343,7 @@ def stroke(key: str, theme: str) -> str:
 
 
 def analysis_css() -> str:
-    """Return CSS for analysis colors. Screen only: the PDF has no analysis."""
+    """Return the CSS for the analysis colors. It is only for the screen: the PDF has no analysis."""
     rules = []
     for key, *_ in CATEGORIES:
         highlight = f"::highlight(g-{key})"
