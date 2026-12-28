@@ -74,15 +74,14 @@ MURA = ("彼は村の方に足を向けた。", [("彼", "カレ", "彼", "代�
                                    ("向け", "ムケ", "向ける", "動詞", "一般"), ("た", "タ", "た", "助動詞"), FIN])
 
 
-def test_json_format_and_size():
-    """Compact JSON ≤ 2 MB with {tipo, nota, umbral, lexico, pesos}: the chosen SVM."""
-    assert model.MODEL_PATH.stat().st_size <= 2_000_000, f"{model.MODEL_PATH.stat().st_size} bytes"
+def test_json_format():
+    """Compact JSON with {tipo, nota, umbral, lexico, pesos}: the chosen SVM."""
     data = json.loads(model.MODEL_PATH.read_text(encoding="utf-8"))
     assert set(data) == {"tipo", "nota", "umbral", "lexico", "pesos"}
     assert data["tipo"] == "svm-candidatas" and data["umbral"] == 0.4
     assert len(data["lexico"]) == 807
     assert all(len(reading) >= 2 for reading in data["lexico"].values())
-    assert all(abs(w) >= 0.05 for w in data["pesos"].values())
+    assert all(abs(w) >= 0.03 for w in data["pesos"].values())
     assert model.MODEL_PATH.read_text(encoding="utf-8") == json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -91,6 +90,41 @@ def test_model_note_names_only_training_corpora():
     note = json.loads(model.MODEL_PATH.read_text(encoding="utf-8"))["nota"]
     assert all(name in note for name in ("Tanaka", "Tatoeba", "ITA", "ROHAN", "Aozora"))
     assert "KWDLC" not in note and "Wikipedia" not in note
+
+
+def context_before(following, after="", word=("名詞", "固有名詞", "地名")):
+    return model.context(f"大分{after}", 0, 2, word, ("BOS", "", ""), following, 0, 0, 0)
+
+
+def test_model_does_not_change_a_place_name():
+    """大分に is the city. In 大分前 and 大分有名, MeCab sees a place too, but it is the adverb: the model decides."""
+    assert model.keeps_mecab("大分", context_before(("助詞", "格助詞", ""), "に"))
+    assert model.keeps_mecab("大分", context_before(("名詞", "普通名詞", "一般"), "市"))
+    assert not model.keeps_mecab("大分", context_before(("名詞", "普通名詞", "副詞可能"), "前"))
+    assert not model.keeps_mecab("大分", context_before(("形状詞", "一般", ""), "有名"))
+    assert not model.keeps_mecab("大分", context_before(("助詞", "格助詞", ""), "に", ("副詞", "", "")))
+
+
+def test_kome_is_the_country_only_before_some_nouns():
+    """米政府 keeps べい. 米を, 米一升 and 米不足 are left to the model."""
+    rice = ("名詞", "普通名詞", "一般")
+    noun, number = ("名詞", "普通名詞", "一般"), ("名詞", "数詞", "")
+    assert model.keeps_mecab("米", context_before(noun, "政府", rice))
+    assert not model.keeps_mecab("方", context_before(noun, "政府", rice))
+    assert not model.keeps_mecab("米", context_before(("助詞", "格助詞", ""), "を", rice))
+    assert not model.keeps_mecab("米", context_before(number, "一升", rice))
+    assert not model.keeps_mecab("米", context_before(noun, "不足", rice))
+
+
+@pytest.mark.mecab
+@pytest.mark.parametrize("text, word, expected", [
+    ("大分に１点返された。", "大分", "おおいた"), ("大分市の人口。", "大分", "おおいた"), ("大分は暑い。", "大分", "おおいた"),
+    ("大分良くなった。", "大分", "だいぶ"), ("大分前のことだ。", "大分", "だいぶ"), ("米政府は発表した。", "米", "べい"),
+    ("米大統領が来日した。", "米", "べい"), ("米を食べる。", "米", "こめ"), ("米不足が続く。", "米", "こめ"),
+])  # fmt: skip
+def test_city_and_country_with_the_real_dictionary(text, word, expected):
+    pytest.importorskip("fugashi")
+    assert reading_of(add_furigana(text), text, word) == expected
 
 
 def test_time_per_decision():

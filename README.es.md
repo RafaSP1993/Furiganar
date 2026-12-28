@@ -204,8 +204,8 @@ una copia del documento.
 ## Datos y modelo
 
 El modelo de lecturas se entrenó solo con corpus japoneses de licencia abierta: Tanaka y Tatoeba (CC BY 2.0 FR), el corpus
-con furigana de Aozora Bunko de NDL Lab, ITA y ROHAN. Los **pesos del modelo** (`src/furiganar/model_readings.json`, menos
-de 2 MB) tienen la licencia del proyecto. El código de entrenamiento es público, en [ml/](ml/README.md); los corpus no se
+con furigana de Aozora Bunko de NDL Lab, ITA y ROHAN. Los **pesos del modelo** (`src/furiganar/model_readings.json`)
+tienen la licencia del proyecto. El código de entrenamiento es público, en [ml/](ml/README.md); los corpus no se
 distribuyen.
 
 El traductor usa un modelo OPUS-MT de la Universidad de Helsinki (Helsinki-NLP), con licencia Apache 2.0,

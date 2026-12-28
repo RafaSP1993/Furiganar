@@ -116,15 +116,6 @@ def test_measured_corpora_keep_numbers_without_reading():
     assert [(item.chunk, item.reading) for item in found] == [("話", "はなし")]
 
 
-def test_model_is_pruned_until_it_fits(monkeypatch):
-    weights = {f"rasgo{n}": n / 1000 for n in range(1000)}
-    assert choose_variant.cm.cutoff_that_fits({}, weights) == 0.05
-    monkeypatch.setattr(choose_variant.cm, "MAX_BYTES", choose_variant.cm.size_of({}, {}) + 9000)
-    cutoff = choose_variant.cm.cutoff_that_fits({}, weights)
-    size = [choose_variant.cm.size_of({}, choose_variant.cm.prune(weights, c)) for c in (cutoff, cutoff - 0.01)]
-    assert size[0] <= choose_variant.cm.MAX_BYTES < size[1]
-
-
 def test_tuning_ties_are_decided_by_tatoeba():
     good, worse = [True] * 100, [True] * 80 + [False] * 20
     answers = {"a": (good, choose_variant.Score(10, 5)), "b": (good[:99] + [False], choose_variant.Score(12, 5)),

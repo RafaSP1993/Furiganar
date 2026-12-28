@@ -28,6 +28,16 @@ _DIGITS = "0123456789０１２３４５６７８９"
 _DIGITS_RE = re.compile(r"[0-9０-９]+")
 _KANJI_DIGITS = "一二三四五六七八九"
 NO_MODEL_TYPES = ("接尾辞", "接頭辞")
+# After 大分, these words show that it is the adverb (大分前, 大分有名), not the city that MeCab sees.
+_AFTER_ADVERB = ("形状詞", "形容詞", "副詞")
+_AFTER_ADVERB_NOUN = ("副詞可能", "助数詞可能")
+# Before a noun, 米 is the country (米政府), except before a number or these words about rice, where the model decides.
+_RICE_NOUNS = (
+    "不足", "農家", "価格", "騒動", "生産", "消費", "離れ", "流通", "相場", "高騰", "増産", "減産", "輸入", "輸出",
+    "備蓄", "在庫", "需要", "需給", "収穫", "栽培", "不作", "豊作", "作付", "卸", "味噌", "大豆", "少々",
+)  # fmt: skip
+
+Word = tuple[str, str, str]
 
 
 def to_kanji(number: int) -> str:
@@ -82,22 +92,22 @@ def context(
     sentence: str,
     i: int,
     j: int,
-    pos1: str,
-    pos2: str,
-    previous1: str,
-    previous2: str,
-    following1: str,
-    following2: str,
+    word: Word,
+    previous: Word,
+    following: Word,
     particle: int | str,
     number: int | str,
     suru: int | str,
 ) -> tuple[str, ...]:
-    """Return context features for a chunk: surrounding characters and MeCab neighbours."""
+    """Return context features for a chunk: surrounding characters and MeCab types of the word and its neighbours."""
     return (
         *features(sentence, i, j)[1:],
-        f"pos={pos1}|{pos2}",
-        f"ant={previous1}|{previous2}",
-        f"sig={following1}|{following2}",
+        f"pos={word[0]}|{word[1]}",
+        f"ant={previous[0]}|{previous[1]}",
+        f"sig={following[0]}|{following[1]}",
+        "pos3=" + "|".join(word),
+        "ant3=" + "|".join(previous),
+        "sig3=" + "|".join(following),
         f"part={particle}",
         f"num={number}",
         f"suru={suru}",
@@ -131,12 +141,9 @@ def mecab_context(
         sentence,
         i,
         j,
-        word.type if word else "",
-        word.pos2 if word else "",
-        previous.type if previous else "BOS",
-        previous.pos2 if previous else "",
-        following.type if following else "EOS",
-        following.pos2 if following else "",
+        (word.type, word.pos2, word.pos3) if word else ("", "", ""),
+        (previous.type, previous.pos2, previous.pos3) if previous else ("BOS", "", ""),
+        (following.type, following.pos2, following.pos3) if following else ("EOS", "", ""),
         int(previous is not None and previous.type == "助詞"),
         int(is_number),
         int(following is not None and following.base in ("する", "為る")),
@@ -146,6 +153,16 @@ def mecab_context(
 def is_blocked(word_type: str, part: str, preferred: Iterable[str]) -> bool:
     """Return whether the model must not act."""
     return word_type in NO_MODEL_TYPES or any(item in part for item in preferred)
+
+
+def keeps_mecab(chunk: str, context_features: Iterable[str]) -> bool:
+    """Return whether MeCab's reading stays: a place name (大分に), or 米 as the country before a noun (米政府)."""
+    values = dict(feature.split("=", 1) for feature in context_features)
+    following = [*values.get("sig3", "").split("|"), "", ""][:3]
+    if "地名" in values.get("pos3", ""):
+        return following[0] not in _AFTER_ADVERB and following[2] not in _AFTER_ADVERB_NOUN
+    after = "".join(values.get(name, "") for name in ("D1", "D2"))
+    return chunk == "米" and following[0] == "名詞" and following[1] != "数詞" and not after.startswith(_RICE_NOUNS)
 
 
 def candidates_for(lexicon: dict[str, int] | None, mecab: str) -> list[str]:
@@ -214,7 +231,7 @@ class ReadingModel:
         """Return the chunk's final reading: MeCab's unless the model is confident about another."""
         lexicon = self.lexicon.get(chunk)
         candidates = candidates_for(lexicon, mecab)
-        if lexicon is None or len(candidates) < 2:
+        if lexicon is None or len(candidates) < 2 or keeps_mecab(chunk, context_features):
             return mecab
         best, probability = score(self.weights, chunk, candidates, mecab, lexicon, context_features)
         return best if best != mecab and probability >= self.threshold else mecab

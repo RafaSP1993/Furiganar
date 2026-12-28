@@ -179,13 +179,12 @@ class System(NamedTuple):
 
 def build(system: System, parts: Sequence[str] = ("train",), threshold: float = cm.THRESHOLD
           ) -> tuple[ReadingModel, dict[str, float]]:
-    """Train a system and prune it until it fits in the app's size limit."""
+    """Train a system and prune its smallest weights."""
     words = lexicon(clean_dataset.training_counts(system.review), system.sources, parts, system.minimum)
     weights, summary = cm.fit(examples(system.sources, parts, system.caps, system.review, system.weight), words, system.c)
-    cutoff = cm.cutoff_that_fits(words, weights)
-    pruned = cm.prune(weights, cutoff)
+    pruned = cm.prune(weights)
     model = ReadingModel({"tipo": cm.MODEL_TYPE, "nota": "", "umbral": threshold, "lexico": words, "pesos": pruned})
-    return model, {**summary, "poda": cutoff, "palabras": len(words), "bytes": cm.size_of(words, pruned)}
+    return model, {**summary, "palabras": len(words), "pesos": len(pruned)}
 
 
 def systems() -> list[System]:
@@ -207,8 +206,8 @@ def compare(chosen: Sequence[System], cases: Sequence[Case], workers: int = 1, l
             ) -> dict[System, list[bool]]:
     """Train and measure each system. Print a row of the report for each one."""
     log(f"{len(cases)} puntos de decisión; MeCab falla en {sum(c.mecab not in c.expected for c in cases)}")
-    log("| Variante | Tope NDL | Mínimo | C | Además | Mistral quita | Corrige | Estropea | Netas | Palabras | Poda | KB |")
-    log("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    log("| Variante | Tope NDL | Mínimo | C | Además | Mistral quita | Corrige | Estropea | Netas | Palabras | Pesos |")
+    log("|---|---|---|---|---|---|---|---|---|---|---|")
     answers = {}
     with ProcessPoolExecutor(workers) as pool:
         for system, found, summary in pool.map(_answers, chosen, [cases] * len(chosen)):
@@ -216,7 +215,7 @@ def compare(chosen: Sequence[System], cases: Sequence[Case], workers: int = 1, l
             score = measure(cases, found)
             log(f"| {system.variant} | {system.cap or '—'} | {system.minimum} | {system.c} | "
                 f"{'+'.join(system.extra) or '—'} | {system.review} | {score.fixed} | {score.broken} | {score.net} | "
-                f"{summary['palabras']} | {summary['poda']} | {int(summary['bytes']) // 1024} |")
+                f"{summary['palabras']} | {summary['pesos']} |")
     return answers
 
 
@@ -302,20 +301,20 @@ def tune(cases: Sequence[Case], workers: int, log: Callable[[str], None]) -> Non
     save_choice(*winner)
 
 
-def note_of(system: System, threshold: float, cutoff: float) -> str:
+def note_of(system: System, threshold: float) -> str:
     """Describe the training data in the app's JSON."""
     names = [CREDITS[corpus] for corpus in system.sources]
     limits = f"; tope NDL {system.cap}" * ("ndl" in system.sources) + (
         f"; tope Aozora {AOZORA_CAP}, con peso {system.weight}" * ("aozora" in system.sources))
     return (f"SVM lineal de candidatas: LinearSVC(C={system.c}), train + dev de {', '.join(names)}{limits}; "
-            f"mínimo {system.minimum}, umbral {threshold}, poda {cutoff}. Ver ml/README.md")
+            f"mínimo {system.minimum}, umbral {threshold}, poda {cm.PRUNE}. Ver ml/README.md")
 
 
 def export(log: Callable[[str], None]) -> None:
     """Train the chosen system with train and dev, and write the app's model."""
     system, threshold = load_choice()
     model, summary = build(system, ("train", "dev"), threshold)
-    size = cm.write(model.lexicon, model.weights, note_of(system, threshold, summary["poda"]), threshold)
+    size = cm.write(model.lexicon, model.weights, note_of(system, threshold), threshold)
     log(f"{cm.OUTPUT.name}: {size} bytes · {summary}")
 
 

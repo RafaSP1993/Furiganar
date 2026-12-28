@@ -6,8 +6,11 @@ MeCab's readings. The corpora are not in the repository: each one is downloaded 
 ## What the model does
 
 MeCab always gives the first reading. For a word with several readings in the lexicon, a linear SVM scores each
-candidate with the surrounding characters and MeCab's neighbouring words. It changes MeCab's reading only when the
-probability of another candidate reaches the threshold.
+candidate with the surrounding characters and the MeCab type of the word and of its neighbours (noun, proper noun, place,
+adverb...). It changes MeCab's reading only when the probability of another candidate reaches the threshold.
+
+Two rules go before the model (`keeps_mecab` in `src/furiganar/model.py`). MeCab's reading stays when the word is a place name
+(大分に is おおいた), and when 米 is the country before a noun (米政府 is べい).
 
 ## Training data
 
