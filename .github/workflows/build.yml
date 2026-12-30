@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   PYTHON_VERSION: "3.12.10"
 
@@ -69,7 +73,7 @@ jobs:
         run: python -m pip install --require-hashes -r packaging/requirements.txt
       - name: Look for a ctranslate2 wheel built before
         id: ctranslate2
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ctranslate2-wheel
           key: ctranslate2-${{ runner.os }}-${{ env.PYTHON_VERSION }}-${{ hashFiles('packaging/build_ctranslate2.py') }}
@@ -79,6 +83,12 @@ jobs:
           python -m venv C:\ct2-venv
           C:\ct2-venv\Scripts\python -m pip install pybind11==2.13.6 setuptools==78.1.0 wheel==0.45.1
           C:\ct2-venv\Scripts\python packaging\build_ctranslate2.py C:\ct2 ctranslate2-wheel
+      - name: Keep the wheel, even if a later step fails
+        if: steps.ctranslate2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ctranslate2-wheel
+          key: ${{ steps.ctranslate2.outputs.cache-primary-key }}
       - name: Install ctranslate2
         run: python -m pip install --no-deps (Get-Item ctranslate2-wheel\ctranslate2-*.whl).FullName
       - name: Download the translation model
