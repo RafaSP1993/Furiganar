@@ -248,9 +248,9 @@ def test_pages_match_pdf(window):
     REPORT_PATH.append("")
     ok &= check("las hojas de la pantalla son las páginas del PDF en todos los textos (desvío 0)", ok)
     set_html(v, pp.texts()["con salto manual"])
-    with_mode = pdf_texts(v, "con.pdf")
+    with_mode = pdf_texts(v, "con_modo.pdf")
     page_mode(v, False)
-    without_mode = pdf_texts(v, "sin.pdf")
+    without_mode = pdf_texts(v, "sin_modo.pdf")
     ok &= check("el PDF sale igual con el modo página que sin él", with_mode == without_mode, f"{len(with_mode)} y {len(without_mode)} páginas")
     assert ok
 

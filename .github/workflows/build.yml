@@ -53,17 +53,8 @@ jobs:
           npm run build
       - name: Check that the built editor is the one in the repository
         run: git diff --exit-code --stat --ignore-space-at-eol -- src/furiganar/ui/editor.html
-      - name: TEMPORARY compare the page mode without Japanese fonts
-        continue-on-error: true
-        run: |
-          python -m pytest tests/test_page_mode_qt.py -k "match_pdf" --tb=no
-          Get-ChildItem tests -Recurse -Filter "*page_mode*" | Where-Object Extension -ne ".py" | Select-Object FullName
-          Get-ChildItem tests -Recurse -Filter "*page_mode_qt*.md" | Get-Content -Encoding utf8
-          Get-ChildItem C:\Windows\Fonts | Where-Object Name -match "yu|msgothic|msmincho|meiryo|biz|ud" | Select-Object Name
       - name: Install the Japanese fonts of Windows
-        run: |
-          Add-WindowsCapability -Online -Name "Language.Fonts.Jpan~~~und-JPAN~0.0.1.0"
-          Get-ChildItem C:\Windows\Fonts | Where-Object Name -match "yumin|biz|ud" | Select-Object Name
+        run: Add-WindowsCapability -Online -Name "Language.Fonts.Jpan~~~und-JPAN~0.0.1.0"
       - name: Test the application
         run: python -m pytest -m "not slow"
       - name: Show the page mode report
