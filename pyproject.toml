@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "furiganar"
-version = "0.1.0"
+version = "1.1.0"
 description = "Editor de texto japonés con furigana sobre los kanjis (WYSIWYG)"
 requires-python = ">=3.11"
 # Dependencias de la app (RNF-04): no se añade ninguna sin su ADR (ADR-17).

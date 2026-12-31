@@ -8,7 +8,7 @@
 ; Deja el instalador en packaging\salida\Furiganar-Setup.exe (esa carpeta está en .gitignore). Se instala por usuario
 ; (sin administrador) en %LOCALAPPDATA%\Programs\Furiganar y lleva el icono de la app.
 #define MiApp "Furiganar"
-#define MiVersion "0.1.0"
+#define MiVersion "1.1.0"
 
 [Setup]
 AppId={{55A16BB2-FF08-4A8A-91D0-18254169B393}

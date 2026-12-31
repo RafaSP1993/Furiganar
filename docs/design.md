@@ -168,6 +168,10 @@ a Start-menu entry, an optional desktop shortcut and an uninstaller.
 The build stops if a file of the translation model is missing or has an unexpected SHA-256. It also stops if CTranslate2
 is not the project's own build, because the PyPI package contains components that are not open source.
 
+GitHub Actions runs the tests and builds the installer for every pull request and every change in `main`. The Python
+packages have fixed versions and hashes, and the translation model is downloaded from its own release. A version tag
+leaves a draft release with the installer and its SHA-256.
+
 The application folder takes about 940 MB and the installer about 244 MB; Qt WebEngine, the UniDic dictionary and the
 translation model account for most of it. The executable is unsigned, so Windows SmartScreen shows its standard
 warning on first launch; the README explains how to continue. The `v0.1.0` installer was tested on a clean Windows virtual
@@ -199,8 +203,10 @@ and the training and measuring code is public in `ml/`.
 The corpora are not in the repository or in the installer. [ml/README.md](../ml/README.md) lists the source, the licence
 and the SHA-256 of each one, and the steps to train an equivalent model.
 
-The translation model is distributed only inside the application. Its weights are not in the repository, but its licence,
-its notices and the card of the original model are in `src/furiganar/translation_models/`.
+The translation model is distributed inside the application and in the release
+[`translation-model-1`](https://github.com/RafaSP1993/Furiganar/releases/tag/translation-model-1). Its
+weights are not in the repository, but its licence, its notices and the card of the original model are in
+`src/furiganar/translation_models/`.
 
 ## 11. Licensing
 

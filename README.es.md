@@ -7,11 +7,8 @@ en un libro. Es WYSIWYG: las lecturas aparecen sobre los kanjis mientras escribe
 
 ## Estado
 
-Última versión publicada: [`v0.1.0`](https://github.com/RafaSP1993/Furiganar/releases/tag/v0.1.0) (2026-12-04) · Windows
+Última versión publicada: [`v1.1.0`](https://github.com/RafaSP1993/Furiganar/releases/tag/v1.1.0) (2026-12-30) · Windows
 10 y 11.
-
-La versión 1.1 está en desarrollo. Esta página describe el código de `main`, así que algunas funciones aún no están en la
-versión publicada; la sección *Unreleased* del [registro de cambios](CHANGELOG.md) (en inglés) las enumera.
 
 ## Funciones
 
@@ -68,7 +65,8 @@ python -m furiganar.main
 ```
 
 El editor ya está compilado en `src/furiganar/ui/editor.html`, así que para ejecutar la app no hace falta Node.js.
-Para traducir hace falta el modelo de traducción, que no está en el repositorio; todo lo demás funciona sin él.
+Para traducir hace falta el modelo de traducción, que no está en el repositorio; todo lo demás funciona sin él. Para
+descargarlo (unos 80 MB), ejecuta `python packaging/fetch_translation_model.py`.
 En el primer comando, usa la versión de Python 3.11 o posterior que tengas instalada (por ejemplo `py -3.12`).
 
 ## Compilar el editor y el instalador
@@ -88,14 +86,17 @@ ISCC.exe packaging\installer.iss
 - `ISCC.exe` es el compilador de Inno Setup; si no está en el `PATH`, ejecútalo desde
   `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe` o `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`.
 - PyInstaller se para si falta un archivo del modelo de traducción, si su SHA-256 no es el de
-  `packaging/translation_models.json` o si hay otro modelo. El modelo va en `src/furiganar/translation_models/en/`, no
-  está en el repositorio y no se publica por separado.
+  `packaging/translation_models.json` o si hay otro modelo. El modelo va en
+  `src/furiganar/translation_models/en/`; `python packaging/fetch_translation_model.py` lo descarga y lo comprueba.
 - PyInstaller también se para si `ctranslate2` no es el compilado con `packaging/build_ctranslate2.py`. El paquete de PyPI
   lleva componentes de Intel y de NVIDIA que no son de código abierto.
 - PyInstaller deja la carpeta de la aplicación en `dist\Furiganar\` (`dist\Furiganar\Furiganar.exe`).
 - Inno Setup deja el instalador en `packaging\salida\Furiganar-Setup.exe`.
 - La carpeta de la aplicación ocupa unos 940 MB y el instalador, unos 244 MB. Casi todo es Qt WebEngine, el diccionario
   UniDic y el modelo de traducción.
+
+El instalador publicado lo compila GitHub Actions ([build.yml](.github/workflows/build.yml)), con las versiones exactas de
+`packaging/requirements.txt`.
 
 ## Atajos de teclado
 
@@ -222,7 +223,8 @@ tienen la licencia del proyecto. El código de entrenamiento es público, en [ml
 distribuyen.
 
 El traductor usa un modelo OPUS-MT de la Universidad de Helsinki (Helsinki-NLP), con licencia Apache 2.0,
-afinado con traducciones generadas por Mistral Large 3 y convertido a int8. Solo se distribuye dentro de la aplicación.
+afinado con traducciones generadas por Mistral Large 3 y convertido a int8. Se distribuye dentro de la aplicación y en la
+release [`translation-model-1`](https://github.com/RafaSP1993/Furiganar/releases/tag/translation-model-1).
 
 Las licencias y atribuciones del software y los datos de terceros están en
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -262,5 +264,5 @@ Los marcadores de pytest son `mecab`, `slow`, `data` y `qt`. Los tests del edito
 
 ## Licencia
 
-Furiganar se publica bajo la licencia MIT. Consulta [LICENSE](LICENSE). El software y los datos de terceros están en
+© 2026 RafaSP1993. Furiganar se publica bajo la licencia MIT. Consulta [LICENSE](LICENSE). El software y los datos de terceros están en
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

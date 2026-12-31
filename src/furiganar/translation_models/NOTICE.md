@@ -13,4 +13,6 @@ sources of the sentences.
 
 `opus-mt-ja-en.md` is the model card of that revision, which states the licence.
 
-The weights are not in the git repository. `packaging/translation_models.json` has the SHA-256 of each file.
+The weights are not in the git repository. They are in the release
+[`translation-model-1`](https://github.com/RafaSP1993/Furiganar/releases/tag/translation-model-1), and
+`packaging/translation_models.json` has the SHA-256 of each file.
