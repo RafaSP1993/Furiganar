@@ -141,11 +141,21 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with:
           name: Furiganar-Setup
       - name: Leave the installer in a draft release
-        run: gh release create "$GITHUB_REF_NAME" Furiganar-Setup.exe SHA256SUMS.txt --draft --verify-tag --title "Furiganar ${GITHUB_REF_NAME#v}" --notes "SHA-256 in SHA256SUMS.txt."
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          {
+            echo "Download \`Furiganar-Setup.exe\` below. It needs Windows 10 or 11 (64-bit) and no administrator rights, and it"
+            echo "updates an earlier version. The file is not code-signed: if Windows shows \"Windows protected your PC\", choose"
+            echo "**More info → Run anyway**. Its SHA-256 is in \`SHA256SUMS.txt\`."
+            awk -v start="## [$version]" 'index($0, "## [") == 1 { on = index($0, start) == 1; next } on' CHANGELOG.md
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" Furiganar-Setup.exe SHA256SUMS.txt --draft --verify-tag \
+            --title "Furiganar $version" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
