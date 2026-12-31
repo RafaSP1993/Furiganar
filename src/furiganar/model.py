@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
+from .joined_words import WordJoiner
 from .log import get_logger
 from .schemas import ReadingModelData
 
@@ -221,6 +222,9 @@ class ReadingModel:
         self.lexicon: dict[str, dict[str, int]] = validated.lexico
         self.weights: dict[str, float] = validated.pesos
         self.threshold: float = validated.umbral
+        self.joiner = WordJoiner(
+            validated.palabras, validated.pesos_palabras, validated.sesgo_palabras, validated.umbral_palabras
+        )
 
     @classmethod
     def load(cls, path: Path = MODEL_PATH) -> ReadingModel:

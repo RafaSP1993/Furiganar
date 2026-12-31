@@ -5,6 +5,7 @@ import time
 import pytest
 
 from furiganar import model, readings
+from furiganar.joined_words import WordJoiner
 from furiganar.readings import Token, add_furigana
 
 N, P, J, K = "名詞", "普通名詞", "助詞", "格助詞"
@@ -48,6 +49,7 @@ def use_stubborn_model(monkeypatch, chunk, reading):
 
     class StubbornModel:
         lexicon = {chunk: {reading: 1}}
+        joiner = WordJoiner({}, {}, 0.0, 0.0)
 
         def decide(self, _chunk, _mecab, _features):
             return reading
@@ -75,9 +77,10 @@ MURA = ("彼は村の方に足を向けた。", [("彼", "カレ", "彼", "代�
 
 
 def test_json_format():
-    """Compact JSON with {tipo, nota, umbral, lexico, pesos}: the chosen SVM."""
+    """Compact JSON with the chosen SVM and the words that MeCab splits."""
     data = json.loads(model.MODEL_PATH.read_text(encoding="utf-8"))
-    assert set(data) == {"tipo", "nota", "umbral", "lexico", "pesos"}
+    assert set(data) == {"tipo", "nota", "umbral", "lexico", "pesos", "palabras", "pesos_palabras",
+                         "sesgo_palabras", "umbral_palabras"}
     assert data["tipo"] == "svm-candidatas" and data["umbral"] == 0.4
     assert len(data["lexico"]) == 807
     assert all(len(reading) >= 2 for reading in data["lexico"].values())
@@ -250,6 +253,7 @@ def test_full_reading_order(monkeypatch):
 
     class FakeModel:
         lexicon = {"方": {"かた": 10, "ほう": 10}}
+        joiner = WordJoiner({}, {}, 0.0, 0.0)
 
         def decide(self, chunk, mecab, _features):
             return "かた" if chunk == "方" else mecab

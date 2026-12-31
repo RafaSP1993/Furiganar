@@ -446,6 +446,10 @@ class ReadingModelData(BaseModel):
     umbral: float
     lexico: dict[str, dict[str, int]]
     pesos: dict[str, float]
+    palabras: dict[str, dict[str, int]] = {}
+    pesos_palabras: dict[str, float] = {}
+    sesgo_palabras: float = 0.0
+    umbral_palabras: float = 0.0
 
 
 class RecoveryMeta(BaseModel):

@@ -193,7 +193,7 @@ verified by hand on a real Microsoft IME.
 ## 10. Data and model distribution
 
 The reading model is a linear SVM over candidate readings. It was trained only on Japanese corpora whose licence allows
-publishing the weights. The **weights** (`src/furiganar/model_readings.json`, about 4.8 MB) ship with the application,
+publishing the weights. The **weights** (`src/furiganar/model_readings.json`, about 5.9 MB) ship with the application,
 and the training and measuring code is public in `ml/`.
 
 The corpora are not in the repository or in the installer. [ml/README.md](../ml/README.md) lists the source, the licence

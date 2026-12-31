@@ -26,6 +26,8 @@ Changes in `main` for version 1.1.
   types of MeCab.
 - The reading model no longer changes the readings of place names, or of 米 as a country name, except in some
   ambiguous cases.
+- The reading model checks the whole text after MeCab and gives one reading to words that MeCab splits, such as 魚市場
+  and 世界中.
 - Counters after a number written in kanji (三日, 二十一回) follow the same rules as those after digits.
 
 ## [0.1.0] - 2026-12-04
