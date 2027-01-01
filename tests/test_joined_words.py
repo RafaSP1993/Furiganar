@@ -36,6 +36,9 @@ FISH_TOKENS = tokens_of(("魚", "サカナ"), ("市場", "シジョウ"))
     ("世界中の人", ("世界中", "せかいじゅう")),
     ("仕事を今年中に終える", ("今年中", "ことしじゅう")),
     ("今日中に送る", ("今日中", "きょうじゅう")),
+    ("児相への取材", ("児相", "じそう")),
+    ("物価高の影響", ("物価高", "ぶっかだか")),
+    ("旅行会社に電話した", ("旅行会社", "りょこうがいしゃ")),
 ])
 def test_word_that_mecab_splits_gets_one_reading(text, expected):
     pytest.importorskip("fugashi")
@@ -45,7 +48,7 @@ def test_word_that_mecab_splits_gets_one_reading(text, expected):
 @pytest.mark.mecab
 def test_model_leaves_unknown_words_to_mecab():
     pytest.importorskip("fugashi")
-    assert rubies("鬼滅の刃") == [("鬼", "おに"), ("滅", "めつ"), ("刃", "は")]
+    assert rubies("断捨離") == [("断", "だん")]
     assert rubies("市場へ行って") == [("市場", "いちば"), ("行", "い")]
 
 

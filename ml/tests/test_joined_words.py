@@ -1,6 +1,8 @@
 """Training of the words that MeCab splits (needs ml/)."""
+import re
 from collections import Counter
 
+from furiganar import model
 from ml import joined_words as jw
 
 
@@ -21,7 +23,27 @@ def test_valid_readings_join_the_words_of_the_reference():
     assert jw.valid_readings(reference, 0, 2) is None
 
 
-def test_export_keeps_the_fields_of_the_other_model(tmp_path):
+def test_written_words_are_kanji_with_a_hiragana_reading():
+    words = jw.written_words()
+    assert words
+    for word, reading in words.items():
+        assert len(word) > 1 and not re.search("[ぁ-ゖ]", word), word
+        assert re.fullmatch("[ぁ-ゖー]+", reading), word
+
+
+def test_written_words_keep_the_readings_of_the_corpora():
+    words = {"相談所": {"そうだんしょ": 4}, "市場": {"いちば": 90}}
+    assert jw.with_written(words, {"相談所": "そうだんじょ", "市場": "いちば"}) == {
+        "市場": {"いちば": 90}, "相談所": {"そうだんしょ": 4, "そうだんじょ": jw.WRITTEN_EXAMPLES}}
+
+
+def test_app_model_has_the_written_words():
+    words = model.ReadingModel.load().joiner.words
+    assert all(reading in words[word] for word, reading in jw.written_words().items())
+
+
+def test_export_keeps_the_fields_of_the_other_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(jw, "written_words", dict)
     path = tmp_path / "m.json"
     path.write_text('{"tipo":"svm-candidatas","palabras":{"古":{"ふる":1}}}', encoding="utf-8")
     size = jw.export({"palabras": {"魚市場": {"うおいちば": 3}}}, path)

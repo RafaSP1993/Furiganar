@@ -1,4 +1,4 @@
-"""Train the words that MeCab splits: ``python -m ml.joined_words measure | export``."""
+"""Train the words that MeCab splits: ``python -m ml.joined_words measure | export | add``."""
 
 import json
 import re
@@ -27,6 +27,9 @@ AOZORA_WEIGHT = 0.1
 MODERN_WEIGHT = 3.0
 PRUNE = 0.03
 THRESHOLD = 0.4
+# Modern words that the corpora do not have: written by Claude, and kept when Mistral gave the same reading.
+WRITTEN = Path(__file__).with_name("written_words.tsv")
+WRITTEN_EXAMPLES = 15
 
 # {word: {reading: examples}}
 Words = dict[str, dict[str, int]]
@@ -228,9 +231,24 @@ def train(parts: Sequence[str]) -> dict[str, Any]:
     return data
 
 
+def written_words(path: Path = WRITTEN) -> dict[str, str]:
+    """Return ``{word: reading}`` of the words that do not come from the corpora."""
+    return dict(line.split("\t") for line in path.read_text(encoding="utf-8").splitlines())
+
+
+def with_written(words: Words, written: Mapping[str, str]) -> Words:
+    """Return the vocabulary with the written words, as if each one had a few examples."""
+    out = {word: dict(found) for word, found in words.items()}
+    for word, reading in written.items():
+        found = out.setdefault(word, {})
+        found[reading] = max(WRITTEN_EXAMPLES, found.get(reading, 0))
+    return dict(sorted(out.items()))
+
+
 def with_words(data: Mapping[str, Any], path: Path = model.MODEL_PATH) -> dict[str, Any]:
-    """Return the content of the app's JSON with the joined words."""
-    return {**json.loads(path.read_text(encoding="utf-8")), **data}
+    """Return the content of the app's JSON with the joined words, also the written ones."""
+    out = {**json.loads(path.read_text(encoding="utf-8")), **data}
+    return {**out, "palabras": with_written(out["palabras"], written_words())}
 
 
 def changes(analyzer: ReadingAnalyzer, corpus_parts: Sequence[str]) -> Iterator[Change]:
@@ -287,5 +305,7 @@ if __name__ == "__main__":
         trained = train(clean_dataset.PARTS)
         print(f"{model.MODEL_PATH.name}: {export(trained)} bytes")
         measure(trained, ("train", "test"))
+    elif sys.argv[1:] == ["add"]:
+        print(f"{model.MODEL_PATH.name}: {export({})} bytes")
     else:
-        sys.exit("Uso: python -m ml.joined_words measure | export")
+        sys.exit("Uso: python -m ml.joined_words measure | export | add")

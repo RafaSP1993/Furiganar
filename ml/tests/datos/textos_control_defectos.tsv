@@ -4,24 +4,14 @@
 texto	palabra	aparición	esperada	nota
 shuri	高良	1	たから	nombre propio
 shuri	高良	2	たから	nombre propio
-itami	児相	1	じそう	abreviatura: MeCab corta 児 + 相
-itami	児相	2	じそう	abreviatura: MeCab corta 児 + 相
-itami	児相	3	じそう	abreviatura: MeCab corta 児 + 相
 itami	徠音	1	らのん	nombre propio (el texto da la lectura entre paréntesis)
-itami	相談所	1	そうだんじょ	lectura oficial じょ; la app da しょ (también se oye)
 itami	行	1	おこな	行った: いった/おこなった
-itami	児相	4	じそう	abreviatura: MeCab corta 児 + 相
 itami	徠音	2	らのん	nombre propio (el texto da la lectura entre paréntesis)
-itami	児相	5	じそう	abreviatura: MeCab corta 児 + 相
-itami	児相	6	じそう	abreviatura: MeCab corta 児 + 相
 itami	徠音	3	らのん	nombre propio (el texto da la lectura entre paréntesis)
-itami	児相	7	じそう	abreviatura: MeCab corta 児 + 相
-itami	児相	8	じそう	abreviatura: MeCab corta 児 + 相
 kataller	股抜	1	またぬ	MeCab lee 股 como こ
 kataller	分	2	わけ	分 de empate (勝敗): la regla de contadores no lo contempla
 kataller	本	1	ほん	contador 本: cambio de sonido
 imizu	佑青	1	ゆうせい	nombre propio (el texto da la lectura entre paréntesis)
-imizu	意気込	1	いきご	連濁 (ごむ)
 takamachi	福岡町	1	ふくおかまち	topónimo: まち/ちょう
 tienda	人気	2	ひとけ	人気 = ひとけ
 tienda	側	2	がわ	el modelo pierde (MeCab daba がわ)
@@ -30,7 +20,6 @@ numeros	本	3	ほん	contador 本: cambio de sonido
 numeros	匹	1	ぴき	contador 匹: cambio de sonido
 numeros	匹	2	びき	contador 匹: cambio de sonido
 numeros	杯	1	ぱい	contador 杯: cambio de sonido
-nanji	何本	1	なんぼん	contador 本: cambio de sonido
 nanji	三本	1	さんぼん	contador 本 con número en kanji
 nanji	何時	3	いつ	何時 = なんどき/いつ (poco habitual hoy)
 ambiguos	生物	1	なまもの	生物 = なまもの

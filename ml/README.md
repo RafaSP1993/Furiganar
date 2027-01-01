@@ -54,6 +54,17 @@ An AI model, Mistral Large 3 (`mistral-large-2512`), read the examples that do n
 reading of the corpus. Those that it read in another way, or doubted about, were dropped. It never changed a label, and no
 sentence of the model was written by it. It had to pass an exam first (97.8 % of 400 known readings and all of the 100 wrong ones).
 
+## Words written by an AI model
+
+The corpora have few modern words (児相, 物価高). `written_words.tsv` adds some to the words that MeCab splits:
+
+- Claude (Anthropic) wrote about 6,000 words with their readings, without a dictionary. Only those that the app read wrong were kept.
+- Mistral Large 3 read them without knowing that reading. A word was dropped when it gave another one, or when it also accepted
+  the one that the app already gave.
+- Words that broke more readings than they fixed in KWDLC and Wikipedia were dropped, and also those that the model did not join.
+
+They are only data: the weights do not change, and the model still decides whether to join each word.
+
 ## Limits and partition
 
 - Aozora: the first 50 examples of each reading, in an order fixed by the seed (0), with less weight than the others. A reading
@@ -83,6 +94,7 @@ python -m ml.choose_variant tune
 python -m ml.choose_variant export      # writes src/furiganar/model_readings.json
 python -m ml.joined_words measure       # words that MeCab splits: trains on train, measures on dev
 python -m ml.joined_words export        # adds them to model_readings.json (about 3 minutes)
+python -m ml.joined_words add           # adds only the words of written_words.tsv, without training
 ```
 
 `choose_variant export` writes the JSON again without the joined words, so run `joined_words export` after it.

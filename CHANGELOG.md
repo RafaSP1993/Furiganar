@@ -28,6 +28,7 @@ Changes in `main` for version 1.1.
   ambiguous cases.
 - The reading model checks the whole text after MeCab and gives one reading to words that MeCab splits, such as 魚市場
   and 世界中.
+- The reading model knows about 450 more modern words, such as 児相, 物価高 and 旅行会社. They were written by an AI model.
 - Counters after a number written in kanji (三日, 二十一回) follow the same rules as those after digits.
 
 ## [0.1.0] - 2026-12-04
