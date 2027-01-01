@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from . import model
-from .joined_words import Piece, spans
+from .joined_words import Piece, Vocabulary, spans
 
 Neighbors = tuple[list["Token"], list[int], list[int]]
 
@@ -200,6 +200,7 @@ class ReadingAnalyzer:
         reading_model = self._model_provider.get()
         if reading_model is None:
             return segments
+        segments = _with_known_words(segments, reading_model.joiner.words)
         # The model corrects the first pass: MeCab and the counters, without the readings that it chose itself.
         first_pass = _pieces(segments)
         if not any(spans(text, first_pass, reading_model.joiner.words)):
@@ -364,14 +365,20 @@ def _neighbors(tokens_list: list[Token], start: int) -> Neighbors:
 
 
 def _pieces(segments: list[Segment]) -> list[Piece]:
-    """Return the segments with furigana in the first pass and their places in the text."""
+    """Return the kanji segments of the first pass and their places. The reading is empty when MeCab has none."""
     out, pos = [], 0
     for segment in segments:
         end = pos + len(segment.text)
-        if segment.ruby:
-            out.append(Piece(pos, end, segment.first or segment.ruby))
+        if segment.ruby or has_kanji(segment.text):
+            out.append(Piece(pos, end, segment.first or segment.ruby or ""))
         pos = end
     return out
+
+
+def _with_known_words(segments: list[Segment], words: Vocabulary) -> list[Segment]:
+    """Return the segments with the usual reading of the whole words that MeCab cannot read (妊活)."""
+    return [Segment(segment.text, max(found, key=found.__getitem__))
+            if segment.ruby is None and (found := words.get(segment.text)) else segment for segment in segments]
 
 
 def _after_number(text: str, start: int) -> bool:

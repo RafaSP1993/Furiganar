@@ -63,6 +63,9 @@ The corpora have few modern words (児相, 物価高). `written_words.tsv` adds 
   the one that the app already gave.
 - Words that broke more readings than they fixed in KWDLC and Wikipedia were dropped, and also those that the model did not join.
 
+Each line has a word without kana and its only reading in hiragana, and a test checks it. Unlike in the corpora, ー stays (拉麺 is
+らーめん). Words with two readings do not go here: they need sentences.
+
 They are only data: the weights do not change, and the model still decides whether to join each word.
 
 ## Limits and partition

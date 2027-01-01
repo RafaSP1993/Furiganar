@@ -4,6 +4,7 @@ from collections import Counter
 
 from furiganar import model
 from ml import joined_words as jw
+from ml.clean import LONGEST
 
 
 def test_vocabulary_keeps_words_with_one_reading_and_drops_numbers():
@@ -23,12 +24,17 @@ def test_valid_readings_join_the_words_of_the_reference():
     assert jw.valid_readings(reference, 0, 2) is None
 
 
-def test_written_words_are_kanji_with_a_hiragana_reading():
+def test_written_words_have_one_format():
+    lines = jw.WRITTEN.read_text(encoding="utf-8").splitlines()
     words = jw.written_words()
-    assert words
+    assert lines == sorted(lines)
+    assert len(words) == len(lines), "repeated word"
     for word, reading in words.items():
-        assert len(word) > 1 and not re.search("[ぁ-ゖ]", word), word
-        assert re.fullmatch("[ぁ-ゖー]+", reading), word
+        assert re.fullmatch("[一-鿿々〆ヶ]{2,}", word), word
+        # Unlike the corpora, the long vowel stays: 拉麺 is らーめん.
+        assert re.fullmatch("[ぁ-ゖ][ぁ-ゖー]*", reading), word
+        assert len(reading) <= LONGEST * len(word), word
+        assert jw.keeps_preferred(word, reading), word
 
 
 def test_written_words_keep_the_readings_of_the_corpora():
