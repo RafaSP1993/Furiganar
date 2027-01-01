@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-Changes in `main` for version 1.1.
+## [1.1.0] - 2026-12-30
 
 ### Added
 
@@ -29,6 +29,10 @@ Changes in `main` for version 1.1.
 - The reading model checks the whole text after MeCab and gives one reading to words that MeCab splits, such as 魚市場
   and 世界中.
 - Counters after a number written in kanji (三日, 二十一回) follow the same rules as those after digits.
+- The installer no longer has development tools or the parts of Qt that the application does not use.
+- The installer shows the licence, and its own texts are in Spanish, English or Japanese. An update removes the files of the
+  earlier version.
+- Windows shows the product, the version and the copyright in the properties of `Furiganar.exe` and of the installer.
 
 ## [0.1.0] - 2026-12-04
 

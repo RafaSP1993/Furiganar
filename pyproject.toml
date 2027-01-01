@@ -1,12 +1,14 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "furiganar"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Editor de texto japonés con furigana sobre los kanjis (WYSIWYG)"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 # Dependencias de la app (RNF-04): no se añade ninguna sin su ADR (ADR-17).
 dependencies = [
     "PySide6",               # interfaz (ADR-01)
@@ -41,6 +43,9 @@ furiganar = "furiganar.main:main"
 Homepage = "https://github.com/RafaSP1993/Furiganar"
 Repository = "https://github.com/RafaSP1993/Furiganar"
 Issues = "https://github.com/RafaSP1993/Furiganar/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "furiganar.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,11 +1,11 @@
 # Third-party notices
 
-Furiganar `v0.1.0` (2026-12-04) is licensed under the MIT License; see [LICENSE](LICENSE).
+Furiganar is © 2026 RafaSP1993 and is licensed under the MIT License; see [LICENSE](LICENSE).
 
 This file lists the third-party software and data used by, or distributed with, Furiganar, with their licences and
-sources. Versions are those of the development environment used to build `v0.1.0` (PySide6 6.12.0, CPython 3.12.0,
-Node.js packages from `frontend/package-lock.json`). The translation components (CTranslate2, SentencePiece and the
-models of section 6) were added after `v0.1.0`.
+sources. Versions are those used to build `v1.1.0`: `packaging/requirements.txt` for the Python packages and
+`frontend/package-lock.json` for the Node.js ones. The translation components (CTranslate2, SentencePiece and the
+model of section 6) are not in `v0.1.0`.
 
 ## 1. Runtime: Python and libraries
 
@@ -14,7 +14,7 @@ libraries inside `dist\Furiganar\`, which the Inno Setup installer copies to `%L
 
 | Component | Version | Licence | Upstream |
 |---|---|---|---|
-| Python | 3.12.0 (requires 3.11+) | PSF-2.0 | https://www.python.org/ · https://docs.python.org/3/license.html |
+| Python | 3.12.10 (requires 3.11+) | PSF-2.0 | https://www.python.org/ · https://docs.python.org/3/license.html |
 | PySide6 (Essentials, Addons, WebEngine) | 6.12.0 | LGPL-3.0-only (also offered under GPL-2.0-only or GPL-3.0-only) | https://pypi.org/project/PySide6/ · https://code.qt.io/cgit/pyside/pyside-setup.git/ |
 | Qt 6.12 and Qt WebEngine 6.12 | 6.12.0 | LGPL-3.0 | https://www.qt.io/ · https://code.qt.io/cgit/qt/ |
 | shiboken6 | 6.12.0 | LGPL-3.0-only (also GPL-2.0-only or GPL-3.0-only) | https://code.qt.io/cgit/pyside/pyside-setup.git/ |
@@ -32,6 +32,33 @@ libraries inside `dist\Furiganar\`, which the Inno Setup installer copies to `%L
 | CTranslate2 (own build, see below) | 4.9.2 | MIT, © 2018 SYSTRAN, © 2019 The OpenNMT Authors | https://github.com/OpenNMT/CTranslate2 |
 | SentencePiece | 0.2.3 | Apache-2.0 | https://github.com/google/sentencepiece |
 
+### Libraries inside the components above
+
+| Component | Version | Licence | Where it is |
+|---|---|---|---|
+| OpenSSL | 3.0.16 | Apache-2.0 | `libcrypto-3.dll` and `libssl-3.dll`, from Python · https://openssl-library.org/ |
+| libffi | 3.4.4 | MIT | `libffi-8.dll`, from Python · https://github.com/libffi/libffi |
+| zlib | 1.3.1 in Python, 1.3.2 in lxml | Zlib | Python and lxml · https://zlib.net/ |
+| bzip2 | 1.0.8 | bzip2-1.0.6 | `_bz2.pyd`, from Python · https://sourceware.org/bzip2/ |
+| XZ Utils (liblzma) | 5.2.5 | Public domain | `_lzma.pyd`, from Python · https://tukaani.org/xz/ |
+| Expat | 2.7.1 | MIT | `pyexpat.pyd`, from Python · https://github.com/libexpat/libexpat |
+| MeCab | 0.996 | BSD-3-Clause (chosen; also offered under GPL or LGPL) | `fugashi.libs\libmecab-*.dll` · https://taku910.github.io/mecab/ |
+| libxml2 | 2.11.9 | MIT | lxml · https://gitlab.gnome.org/GNOME/libxml2 |
+| libxslt and libexslt | 1.1.45 | MIT | lxml · https://gitlab.gnome.org/GNOME/libxslt |
+| GNU libiconv | as built by lxml 6.1.3 | LGPL-2.1-or-later | lxml · https://www.gnu.org/software/libiconv/ |
+| Mesa 3D (llvmpipe) | 11.2.2 | MIT | `PySide6\opengl32sw.dll`, from Qt · https://mesa3d.org/ |
+| LLVM | 3.6.2 | University of Illinois/NCSA | `PySide6\opengl32sw.dll`, from Qt · https://llvm.org/ |
+
+GNU libiconv is linked inside the `lxml` modules of the official lxml package, which Furiganar does not modify. The lxml
+sources, with the scripts that build those modules with any version of libiconv, are at
+https://github.com/lxml/lxml/tree/lxml-6.1.3.
+
+### Microsoft runtimes
+
+Python, Qt, CTranslate2 and SentencePiece need the C, C++ and OpenMP runtimes of Microsoft (`ucrtbase.dll`,
+`api-ms-win-*.dll`, `vcruntime140*.dll`, `msvcp140*.dll` and `vcomp140*.dll`). They are included unmodified, as the licence
+terms of Visual Studio and of the Windows SDK allow for redistributable files. They are not open source.
+
 ### CTranslate2
 
 Furiganar uses its own build of CTranslate2, made from the unmodified sources by `packaging/build_ctranslate2.py`. It
@@ -43,9 +70,6 @@ has no Intel MKL, Intel OpenMP or NVIDIA files. `ctranslate2.dll` contains these
 | spdlog | as pinned by CTranslate2 4.9.2 | MIT, © 2016 Gabi Melman | https://github.com/gabime/spdlog |
 | cpu_features | as pinned by CTranslate2 4.9.2 | Apache-2.0 | https://github.com/google/cpu_features |
 
-CTranslate2 and SentencePiece need the OpenMP and C++ runtimes of Microsoft Visual C++ (`vcomp140.dll`,
-`msvcp140.dll`). They are included unmodified, as the Visual Studio licence terms allow for redistributable files.
-
 ### Qt, Qt WebEngine and the LGPL
 
 Qt 6, Qt WebEngine and PySide6 are used under the **GNU Lesser General Public License version 3 (LGPL-3.0)**. The
@@ -53,6 +77,9 @@ LGPL-3.0 text is available at https://www.gnu.org/licenses/lgpl-3.0.html.
 
 - Furiganar links to Qt **dynamically**. The Qt DLLs shipped in the application folder are unmodified upstream
   binaries, and they can be replaced with compatible builds of the same libraries.
+- The application only includes these Qt libraries: Core, Gui, Widgets, Network, Print Support, SVG, OpenGL, Positioning,
+  WebChannel, WebEngine Core, WebEngine Widgets, Qml, Qml Meta, Qml Models, Qml Worker Script, Quick and Quick Widgets. The
+  Qt modules that are only offered under the GPL are not included.
 - The corresponding source code for Qt 6.12 is published by The Qt Company at https://download.qt.io/ and
   https://code.qt.io/cgit/qt/; the source for the PySide6 bindings is at
   https://code.qt.io/cgit/pyside/pyside-setup.git/.
@@ -140,7 +167,9 @@ model card states.
 
 - The modified model keeps the Apache License 2.0. Its text, the notice of changes and a copy of the model card are in
   `src/furiganar/translation_models/`, and the installer puts them next to the model.
-- The weights are distributed only inside the application. They are not in this repository.
+- The weights are distributed inside the application and, with the same licence and notices, in the release
+  [`translation-model-1`](https://github.com/RafaSP1993/Furiganar/releases/tag/translation-model-1).
+  They are not in the git repository.
 - The model was fine-tuned on about 19,700 Japanese sentences. The final weights are 55 % of the fine-tuned model and
   45 % of the original one. The English translations of the sentences were **generated by an AI model**, Mistral Large 3
   (`mistral-large-2512`), through the Mistral API. The sentences and translations are not distributed. They come from:
@@ -158,7 +187,7 @@ model card states.
 ## 7. Questions and corrections
 
 If you believe a component is missing from this file or is attributed incorrectly, please open an issue in the
-project repository once it is published. Licence texts for the standard licences mentioned here:
+project repository. Licence texts for the standard licences mentioned here:
 
 - MIT: https://opensource.org/license/mit
 - BSD-2-Clause: https://opensource.org/license/bsd-2-clause
