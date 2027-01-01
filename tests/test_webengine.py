@@ -1,6 +1,7 @@
 """The decision to disable the QtWebEngine sandbox (`webengine.py`), with no view opened."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -153,7 +154,8 @@ def test_probe_uses_argument_when_sys_executable_is_not_python(monkeypatch):
 
 
 def test_probe_uses_dash_m_when_running_as_python(monkeypatch):
-    for executable in (r"C:\Python312\python.exe", r"C:\Python312\pythonw.exe"):
+    for name in ("python.exe", "pythonw.exe"):
+        executable = str(Path("Python312") / name)
         monkeypatch.setattr(webengine.sys, "executable", executable)
         assert webengine._test_command() == [executable, "-m", "furiganar.webengine"]
 
