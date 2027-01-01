@@ -58,13 +58,15 @@ sentence of the model was written by it. It had to pass an exam first (97.8 % of
 
 The corpora have few modern words (児相, 物価高). `written_words.tsv` adds some to the words that MeCab splits:
 
-- Claude (Anthropic) wrote about 6,000 words with their readings, without a dictionary. Only those that the app read wrong were kept.
+- Claude (Anthropic) wrote about 7,200 words with their readings, without a dictionary. Only those that the app read wrong were kept.
 - Mistral Large 3 read them without knowing that reading. A word was dropped when it gave another one, or when it also accepted
-  the one that the app already gave.
+  the one that the app already gave, except a few daily words with a clear usual reading (鶏肉, 昼飯).
 - Words that broke more readings than they fixed in KWDLC and Wikipedia were dropped, and also those that the model did not join.
 
 Each line has a word without kana and its only reading in hiragana, and a test checks it. Unlike in the corpora, ー stays (拉麺 is
 らーめん). Words with two readings do not go here: they need sentences.
+
+The app also uses the list (`lecturas` in the JSON) for the words that MeCab reads whole but wrong (鶏肉), or cannot read (妊活).
 
 They are only data: the weights do not change, and the model still decides whether to join each word.
 

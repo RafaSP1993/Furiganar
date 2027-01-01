@@ -43,8 +43,21 @@ FISH_TOKENS = tokens_of(("魚", "サカナ"), ("市場", "シジョウ"))
     ("最近の担々麺", ("担々麺", "たんたんめん")),
     ("腐女子の友達", ("腐女子", "ふじょし")),
     ("妊活を始める", ("妊活", "にんかつ")),
+    ("掛け軸と羽毛布団", ("羽毛布団", "うもうぶとん")),
 ])
 def test_word_that_mecab_splits_gets_one_reading(text, expected):
+    pytest.importorskip("fugashi")
+    assert expected in rubies(text)
+
+
+@pytest.mark.mecab
+@pytest.mark.parametrize("text, expected", [
+    ("鶏肉を買う", ("鶏肉", "とりにく")),
+    ("昼飯を食べた", ("昼飯", "ひるめし")),
+    ("餃子の店", ("餃子", "ぎょうざ")),
+    ("後払いにする", ("後払", "あとばら")),
+])
+def test_known_word_that_mecab_reads_wrong_gets_its_reading(text, expected):
     pytest.importorskip("fugashi")
     assert expected in rubies(text)
 

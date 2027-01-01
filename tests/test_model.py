@@ -50,6 +50,7 @@ def use_stubborn_model(monkeypatch, chunk, reading):
     class StubbornModel:
         lexicon = {chunk: {reading: 1}}
         joiner = WordJoiner({}, {}, 0.0, 0.0)
+        known_words: dict[str, str] = {}
 
         def decide(self, _chunk, _mecab, _features):
             return reading
@@ -80,7 +81,7 @@ def test_json_format():
     """Compact JSON with the chosen SVM and the words that MeCab splits."""
     data = json.loads(model.MODEL_PATH.read_text(encoding="utf-8"))
     assert set(data) == {"tipo", "nota", "umbral", "lexico", "pesos", "palabras", "pesos_palabras",
-                         "sesgo_palabras", "umbral_palabras"}
+                         "sesgo_palabras", "umbral_palabras", "lecturas"}
     assert data["tipo"] == "svm-candidatas" and data["umbral"] == 0.4
     assert len(data["lexico"]) == 807
     assert all(len(reading) >= 2 for reading in data["lexico"].values())
@@ -254,6 +255,7 @@ def test_full_reading_order(monkeypatch):
     class FakeModel:
         lexicon = {"方": {"かた": 10, "ほう": 10}}
         joiner = WordJoiner({}, {}, 0.0, 0.0)
+        known_words: dict[str, str] = {}
 
         def decide(self, chunk, mecab, _features):
             return "かた" if chunk == "方" else mecab

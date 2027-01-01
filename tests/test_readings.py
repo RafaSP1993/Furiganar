@@ -490,3 +490,17 @@ def test_kanji_counters_real_sentences():
     assert not wrong, wrong
     ordinal = pairs(add_furigana("琉球史研究の第一人者として"))
     assert ("一", "いち") in ordinal and ("人", "にん") in ordinal, ordinal
+
+
+@pytest.mark.mecab
+@pytest.mark.parametrize("text, expected", [
+    ("これは丸いです。", "まる"),
+    ("顔が四角い。", "しかく"),
+    ("味が不味い。", "まず"),
+    ("お茶が温い。", "ぬる"),
+    ("体が怠い。", "だる"),
+    ("興味深い。", "ぶか"),
+])
+def test_adjective_at_the_end_of_the_sentence_keeps_its_usual_reading(text, expected):
+    pytest.importorskip("fugashi")
+    assert expected in [segment.ruby for segment in add_furigana(text)]

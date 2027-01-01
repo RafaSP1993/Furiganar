@@ -450,6 +450,7 @@ class ReadingModelData(BaseModel):
     pesos_palabras: dict[str, float] = {}
     sesgo_palabras: float = 0.0
     umbral_palabras: float = 0.0
+    lecturas: dict[str, str] = {}
 
 
 class RecoveryMeta(BaseModel):

@@ -222,6 +222,7 @@ class ReadingModel:
         self.lexicon: dict[str, dict[str, int]] = validated.lexico
         self.weights: dict[str, float] = validated.pesos
         self.threshold: float = validated.umbral
+        self.known_words: dict[str, str] = validated.lecturas
         self.joiner = WordJoiner(
             validated.palabras, validated.pesos_palabras, validated.sesgo_palabras, validated.umbral_palabras
         )

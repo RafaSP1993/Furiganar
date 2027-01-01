@@ -248,7 +248,8 @@ def with_written(words: Words, written: Mapping[str, str]) -> Words:
 def with_words(data: Mapping[str, Any], path: Path = model.MODEL_PATH) -> dict[str, Any]:
     """Return the content of the app's JSON with the joined words, also the written ones."""
     out = {**json.loads(path.read_text(encoding="utf-8")), **data}
-    return {**out, "palabras": with_written(out["palabras"], written_words())}
+    written = written_words()
+    return {**out, "palabras": with_written(out["palabras"], written), "lecturas": written}
 
 
 def changes(analyzer: ReadingAnalyzer, corpus_parts: Sequence[str]) -> Iterator[Change]:

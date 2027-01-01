@@ -53,5 +53,5 @@ def test_export_keeps_the_fields_of_the_other_model(tmp_path, monkeypatch):
     path = tmp_path / "m.json"
     path.write_text('{"tipo":"svm-candidatas","palabras":{"古":{"ふる":1}}}', encoding="utf-8")
     size = jw.export({"palabras": {"魚市場": {"うおいちば": 3}}}, path)
-    assert path.read_text(encoding="utf-8") == '{"tipo":"svm-candidatas","palabras":{"魚市場":{"うおいちば":3}}}'
+    assert path.read_text(encoding="utf-8") == '{"tipo":"svm-candidatas","palabras":{"魚市場":{"うおいちば":3}},"lecturas":{}}'
     assert size == path.stat().st_size

@@ -3,11 +3,12 @@
 import re
 import threading
 import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 from . import model
-from .joined_words import Piece, Vocabulary, spans
+from .joined_words import Piece, spans
 
 Neighbors = tuple[list["Token"], list[int], list[int]]
 
@@ -18,6 +19,8 @@ _CHUNKS = re.compile(r"[㐀-䶿一-鿿々〆ヶ]+|[^㐀-䶿一-鿿々〆ヶ]+")
 PREFERRED_READINGS = {
     "日本": "ニホン",
     "私": "ワタシ",
+    "温い": "ヌルイ",
+    "怠い": "ダルイ",
 }
 NO_PREFERENCE = {
     "日本": ("銀行", "放送", "郵便", "武道館"),
@@ -144,6 +147,15 @@ def _field(word: Any, name: str) -> str | None:
     return str(value) if value and value != "*" else None
 
 
+def _kana(word: Any) -> str | None:
+    """Return the reading of a MeCab word, without the colloquial form of some adjectives (丸い: マリイ -> マルイ)."""
+    kana, plain = _field(word, "kana"), _field(word, "kanaBase")
+    if kana and plain and _field(word, "pos1") == "形容詞" and word.surface == _field(word, "orthBase"):
+        # A voiced start is right inside a compound (興味深い, ぶかい).
+        return plain if plain[0] == kana[0] else kana
+    return kana
+
+
 class ReadingAnalyzer:
     """Splits text into words with MeCab and gives readings to the kanji."""
 
@@ -180,7 +192,7 @@ class ReadingAnalyzer:
             pos = start + len(surface)
             base = _field(word, "orthBase") or (_field(word, "lemma") or surface).split("-")[0]
             out.append(Token(
-                start, surface, _field(word, "kana"), base, _field(word, "pos1") or "",
+                start, surface, _kana(word), base, _field(word, "pos1") or "",
                 _field(word, "pos2") or "", _field(word, "pos3") or "", _field(word, "pos4") or "",
             ))
         return out
@@ -200,7 +212,7 @@ class ReadingAnalyzer:
         reading_model = self._model_provider.get()
         if reading_model is None:
             return segments
-        segments = _with_known_words(segments, reading_model.joiner.words)
+        segments = _with_known_words(segments, reading_model.known_words)
         # The model corrects the first pass: MeCab and the counters, without the readings that it chose itself.
         first_pass = _pieces(segments)
         if not any(spans(text, first_pass, reading_model.joiner.words)):
@@ -375,10 +387,9 @@ def _pieces(segments: list[Segment]) -> list[Piece]:
     return out
 
 
-def _with_known_words(segments: list[Segment], words: Vocabulary) -> list[Segment]:
-    """Return the segments with the usual reading of the whole words that MeCab cannot read (妊活)."""
-    return [Segment(segment.text, max(found, key=found.__getitem__))
-            if segment.ruby is None and (found := words.get(segment.text)) else segment for segment in segments]
+def _with_known_words(segments: list[Segment], words: Mapping[str, str]) -> list[Segment]:
+    """Return the segments with the reading of the whole words that MeCab cannot read (妊活) or reads wrong (鶏肉)."""
+    return [Segment(segment.text, words[segment.text]) if segment.text in words else segment for segment in segments]
 
 
 def _after_number(text: str, start: int) -> bool:
