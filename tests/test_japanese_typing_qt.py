@@ -142,12 +142,15 @@ def test_kinsoku(window):
     for vertical in (False, True):
         v.action_vertical.setChecked(vertical)
         pause()
-        set_html(v, f"<div>{KINSOKU_TEXT}</div>")
-        starts = js(v, JS_INICIOS)
-        offenders = [c for c in starts[1:] if c in PROHIBIDAS]
-        js(v, "(editor.style.lineBreak = 'normal', true)")
-        without_strict = [c for c in js(v, JS_INICIOS)[1:] if c in PROHIBIDAS]
-        js(v, "(editor.style.lineBreak = '', true)")
+        starts, offenders, without_strict = [], [], []
+        # The line ends depend on the width and the font. Each shift moves them to other characters.
+        for shift in range(7):
+            set_html(v, f"<div>{'い' * shift}{KINSOKU_TEXT}</div>")
+            starts = js(v, JS_INICIOS)
+            offenders += [c for c in starts[1:] if c in PROHIBIDAS]
+            js(v, "(editor.style.lineBreak = 'normal', true)")
+            without_strict += [c for c in js(v, JS_INICIOS)[1:] if c in PROHIBIDAS]
+            js(v, "(editor.style.lineBreak = '', true)")
         orientation = "vertical" if vertical else "horizontal"
         ok &= check(f"{orientation}: ninguna línea empieza por kana pequeña, ー o puntuación ({len(starts)} líneas)",
                     not offenders and len(starts) > 5, repr(offenders))
