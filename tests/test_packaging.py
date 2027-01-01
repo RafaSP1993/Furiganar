@@ -25,6 +25,7 @@ def load_script(name):
 
 
 build_checks = load_script("build_checks")
+product = load_script("product")
 fetch_translation_model = load_script("fetch_translation_model")
 
 
@@ -72,10 +73,53 @@ def test_the_build_stops_with_every_problem(tmp_path, monkeypatch):
     assert len(str(stop.value).splitlines()) == len(MODEL_FILES) + 1
 
 
-def test_the_version_is_the_same_in_the_app_the_package_and_the_installer():
-    project = tomllib.loads((PACKAGING.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-    installer = re.search(r'#define MiVersion "(.+)"', (PACKAGING / "installer.iss").read_text(encoding="utf-8"))
-    assert furiganar.__version__ == project == installer[1]
+def test_the_version_is_written_in_one_place():
+    project = tomllib.loads((PACKAGING.parent / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "version" not in project["project"]
+    assert project["tool"]["setuptools"]["dynamic"]["version"] == {"attr": "furiganar.__version__"}
+    for path in (*PACKAGING.glob("*.py"), PACKAGING / "installer.iss", PACKAGING / "furiganar.spec"):
+        assert furiganar.__version__ not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_version_resource_matches_project_version():
+    strings = product.version_strings(furiganar.__version__)
+    assert strings["FileVersion"] == strings["ProductVersion"] == furiganar.__version__
+    numbers = product.version_numbers(furiganar.__version__)
+    assert ".".join(map(str, numbers)) == furiganar.__version__ + ".0"
+
+
+def test_product_name_is_the_same_in_spec_and_installer():
+    installer = re.search(r'#define MiApp "(.+)"', (PACKAGING / "installer.iss").read_text(encoding="utf-8"))
+    executable = re.findall(r'^    name="(.+)",$', (PACKAGING / "furiganar.spec").read_text(encoding="utf-8"), re.M)
+    assert {installer[1], *executable} == {product.NAME} == {product.version_strings("1.0.0")["ProductName"]}
+
+
+def test_the_copyright_holder_is_the_one_of_the_licence():
+    assert product.COPYRIGHT in (PACKAGING.parent / "LICENSE").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("file", "module", "name"), [
+    (r"hypothesis\__init__.py", "furiganar", "hypothesis"),
+    (r"furiganar\model_readings.json", "mypy.main", "mypy"),
+    (r"PySide6\Qt6Charts.dll", "furiganar", "Qt6Charts"),
+    (r"PySide6\qml\QtQuick\qmldir", "furiganar", "qmldir"),
+    (r"PySide6\plugins\platforminputcontexts\qtvirtualkeyboardplugin.dll", "furiganar", "qtvirtualkeyboardplugin"),
+])
+def test_the_build_stops_with_a_component_that_must_not_be_distributed(file, module, name):
+    problems = build_checks.component_problems([file], [module])
+    assert len(problems) == 1 and name in problems[0]
+
+
+def test_the_components_of_the_application_are_accepted():
+    files = [r"python312.dll", r"PySide6\Qt6WebEngineCore.dll", r"PySide6\QtWidgets.pyd", r"PySide6\MSVCP140.dll",
+             r"PySide6\plugins\imageformats\qwebp.dll", r"PySide6\translations\qtbase_ja.qm",
+             r"fugashi.libs\libmecab.dll", r"pydantic-2.14.4.dist-info\METADATA"]
+    assert build_checks.component_problems(files, ["json.decoder", "furiganar.main", "lxml"]) == []
+
+
+def test_the_build_stops_when_a_qt_library_is_missing():
+    imports = {"Qt6Quick.dll": {"Qt6Core.dll", "Qt6Qml.dll", "KERNEL32.dll"}, "Qt6Core.dll": set()}
+    assert build_checks.missing_qt_libraries(imports) == ["Missing Qt library: Qt6Qml.dll (needed by Qt6Quick.dll)"]
 
 
 def model_archive(files):

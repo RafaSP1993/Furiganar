@@ -1,11 +1,21 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller: Furiganar in folder mode, under ``dist/Furiganar/``."""
 
+import runpy
 import sys
 from pathlib import Path
 
 import PySide6
 from PyInstaller.utils.hooks import collect_all, collect_delvewheel_libs_directory, collect_dynamic_libs
+from PyInstaller.utils.win32.versioninfo import (
+    FixedFileInfo,
+    StringFileInfo,
+    StringStruct,
+    StringTable,
+    VarFileInfo,
+    VarStruct,
+    VSVersionInfo,
+)
 
 ROOT = Path(SPECPATH).parent  # noqa: F821
 SOURCE = ROOT / "src"
@@ -13,7 +23,8 @@ UI = SOURCE / "furiganar" / "ui"
 MODELS = SOURCE / "furiganar" / "translation_models"
 
 sys.path.insert(0, SPECPATH)  # noqa: F821
-from build_checks import check_build  # noqa: E402
+import product  # noqa: E402
+from build_checks import check_build, check_folder, is_unused_qt  # noqa: E402
 
 check_build(MODELS, ROOT / "packaging" / "translation_models.json")
 
@@ -50,6 +61,20 @@ for plugin in ("qjpeg", "qgif", "qwebp"):
     if dll.exists():
         binaries.append((str(dll), "PySide6/plugins/imageformats"))
 
+# Windows shows these data in the properties of the file. installer.iss reads the version from there.
+VERSION = runpy.run_path(str(SOURCE / "furiganar" / "__init__.py"))["__version__"]
+ENGLISH, UNICODE = 0x0409, 1200
+version_resource = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=product.version_numbers(VERSION), prodvers=product.version_numbers(VERSION)),
+    kids=[
+        StringFileInfo([StringTable(
+            f"{ENGLISH:04X}{UNICODE:04X}",
+            [StringStruct(name, text) for name, text in product.version_strings(VERSION).items()],
+        )]),
+        VarFileInfo([VarStruct("Translation", [ENGLISH, UNICODE])]),
+    ],
+)
+
 excludes = [
     "PySide6.Qt3DAnimation", "PySide6.Qt3DCore", "PySide6.Qt3DExtras", "PySide6.Qt3DInput",
     "PySide6.Qt3DLogic", "PySide6.Qt3DRender", "PySide6.QtBluetooth", "PySide6.QtCharts",
@@ -58,7 +83,10 @@ excludes = [
     "PySide6.QtPdf", "PySide6.QtPositioning", "PySide6.QtRemoteObjects", "PySide6.QtScxml",
     "PySide6.QtSensors", "PySide6.QtSerialBus", "PySide6.QtSerialPort", "PySide6.QtSpatialAudio",
     "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtTextToSpeech", "PySide6.QtUiTools",
-    "PySide6.QtWebSockets", "PySide6.QtXml",
+    "PySide6.QtWebSockets", "PySide6.QtXml", "PySide6.QtOpenGL", "PySide6.QtQml", "PySide6.QtQuick",
+    "PySide6.QtQuickWidgets",
+    # Development tools that some packages import only if they are installed.
+    "hypothesis", "mypy", "pkg_resources", "setuptools", "tomli",
     # Only to convert or train models: translating does not load them.
     "ctranslate2.converters", "numpy", "torch", "transformers", "yaml",
 ]
@@ -72,6 +100,8 @@ a = Analysis(
     excludes=excludes,
     noarchive=False,
 )
+a.binaries = [entry for entry in a.binaries if not is_unused_qt(entry[0])]
+a.datas = [entry for entry in a.datas if not is_unused_qt(entry[0])]
 pyz = PYZ(a.pure)
 
 exe = EXE(
@@ -86,6 +116,7 @@ exe = EXE(
     upx=False,
     console=False,
     icon=str(UI / "icon.ico"),
+    version=version_resource,
 )
 folder = COLLECT(
     exe,
@@ -95,3 +126,4 @@ folder = COLLECT(
     upx=False,
     name="Furiganar",
 )
+check_folder(Path(folder.name) / "_internal", [entry[0] for entry in a.pure])

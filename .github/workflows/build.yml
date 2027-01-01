@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, feat/clean-packaging]
     tags: ["v*"]
 
 permissions:
@@ -127,6 +127,21 @@ jobs:
           "$hash  Furiganar-Setup.exe" | Out-File SHA256SUMS.txt -Encoding ascii
           Get-Content SHA256SUMS.txt
           (Get-Item Furiganar-Setup.exe).Length
+      - name: Check the data that Windows shows
+        run: |
+          $version = python -c "import sys; sys.path.insert(0, 'src'); import furiganar; print(furiganar.__version__)"
+          foreach ($file in "dist\Furiganar\Furiganar.exe", "packaging\salida\Furiganar-Setup.exe") {
+            $info = (Get-Item $file).VersionInfo
+            $info | Format-List FileDescription, ProductName, ProductVersion, FileVersion, CompanyName, LegalCopyright
+            if ($info.ProductName.Trim() -ne "Furiganar" -or $info.ProductVersion.Trim() -ne $version) {
+              Write-Error "${file}: unexpected product or version"; exit 1
+            }
+          }
+      - name: List the application folder
+        run: |
+          Get-ChildItem dist\Furiganar -Recurse -File | Where-Object Extension -in ".dll", ".pyd", ".exe", ".pak" |
+            ForEach-Object { "{0}`t{1}`t{2}" -f $_.FullName.Substring("$PWD\dist\Furiganar\".Length), $_.Length, $_.VersionInfo.FileVersion }
+          (Get-ChildItem dist\Furiganar -Recurse -File | Measure-Object Length -Sum).Sum
       - uses: actions/upload-artifact@v4
         with:
           name: Furiganar-Setup
