@@ -50,7 +50,9 @@ más abajo.
 - El instalador es **por usuario**: no pide permisos de administrador y se instala en
   `%LOCALAPPDATA%\Programs\Furiganar`.
 - Añade una entrada al menú Inicio y, opcionalmente, un acceso directo en el escritorio; el desinstalador aparece
-  en **Configuración → Aplicaciones**.
+  en **Configuración → Aplicaciones**. Al desinstalar se conservan tus documentos y también los ajustes, las copias de
+  recuperación y el registro de la aplicación: la clave `HKCU\Software\Furiganar` y las carpetas `%APPDATA%\Furiganar` y
+  `%LOCALAPPDATA%\Furiganar`.
 - El ejecutable aún no está firmado, así que el primer arranque puede mostrar **«Windows protegió su PC»**. Es lo
   normal en un programa sin firmar: elige **Más información → Ejecutar de todos modos**. El aviso desaparecerá
   cuando el build esté firmado.
@@ -90,9 +92,13 @@ ISCC.exe packaging\installer.iss
   `src/furiganar/translation_models/en/`; `python packaging/fetch_translation_model.py` lo descarga y lo comprueba.
 - PyInstaller también se para si `ctranslate2` no es el compilado con `packaging/build_ctranslate2.py`. El paquete de PyPI
   lleva componentes de Intel y de NVIDIA que no son de código abierto.
+- PyInstaller también se para si la carpeta de la aplicación tiene un paquete o una parte de Qt que no está en las listas de
+  `packaging/build_checks.py`, o si falta una biblioteca de Qt.
+- La versión está solo en `src/furiganar/__init__.py`. PyInstaller la escribe en `Furiganar.exe` y de ahí la lee Inno
+  Setup.
 - PyInstaller deja la carpeta de la aplicación en `dist\Furiganar\` (`dist\Furiganar\Furiganar.exe`).
 - Inno Setup deja el instalador en `packaging\salida\Furiganar-Setup.exe`.
-- La carpeta de la aplicación ocupa unos 940 MB y el instalador, unos 244 MB. Casi todo es Qt WebEngine, el diccionario
+- La carpeta de la aplicación ocupa unos 740 MB y el instalador, unos 203 MB. Casi todo es Qt WebEngine, el diccionario
   UniDic y el modelo de traducción.
 
 El instalador publicado lo compila GitHub Actions ([build.yml](.github/workflows/build.yml)), con las versiones exactas de

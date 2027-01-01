@@ -165,6 +165,12 @@ excludes the Qt modules the application does not use. Qt WebChannel must stay, b
 then builds a **per-user** installer: no administrator rights, installation under `%LOCALAPPDATA%\Programs\Furiganar`,
 a Start-menu entry, an optional desktop shortcut and an uninstaller.
 
+The application folder only has the packages and the parts of Qt that are in the lists of `packaging/build_checks.py`. The build
+stops with anything else, and also if a Qt library that another one needs is missing. Qt's Qml and Quick libraries stay
+because Qt WebEngine needs them, although the application has no QML.
+
+The version is written once, in `src/furiganar/__init__.py`; `Furiganar.exe` and the installer take it from there.
+
 The build stops if a file of the translation model is missing or has an unexpected SHA-256. It also stops if CTranslate2
 is not the project's own build, because the PyPI package contains components that are not open source.
 
@@ -172,7 +178,7 @@ GitHub Actions runs the tests and builds the installer for every pull request an
 packages have fixed versions and hashes, and the translation model is downloaded from its own release. A version tag
 leaves a draft release with the installer and its SHA-256.
 
-The application folder takes about 940 MB and the installer about 244 MB; Qt WebEngine, the UniDic dictionary and the
+The application folder takes about 740 MB and the installer about 203 MB; Qt WebEngine, the UniDic dictionary and the
 translation model account for most of it. The executable is unsigned, so Windows SmartScreen shows its standard
 warning on first launch; the README explains how to continue. The `v0.1.0` installer was tested on a clean Windows virtual
 machine without Python.

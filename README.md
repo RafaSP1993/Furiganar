@@ -46,7 +46,8 @@ Furiganar is distributed as `Furiganar-Setup.exe`. The latest build is published
 - The installer is **per user**: it needs no administrator rights and installs under
   `%LOCALAPPDATA%\Programs\Furiganar`.
 - It adds a Start-menu entry and, optionally, a desktop shortcut; the uninstaller is listed in
-  **Settings → Apps**.
+  **Settings → Apps**. Uninstalling keeps your documents, and also the settings, the recovery copies and the log of the
+  application: registry key `HKCU\Software\Furiganar` and the folders `%APPDATA%\Furiganar` and `%LOCALAPPDATA%\Furiganar`.
 - The executable is not code-signed yet, so the first launch may show **“Windows protected your PC”**. This is
   normal for an unsigned program: choose **More info → Run anyway**. The warning disappears once the build is
   signed.
@@ -86,9 +87,13 @@ ISCC.exe packaging\installer.iss
   `src/furiganar/translation_models/en/`; `python packaging/fetch_translation_model.py` downloads it and checks it.
 - PyInstaller also stops unless `ctranslate2` is the build made with `packaging/build_ctranslate2.py`. The PyPI package
   contains Intel and NVIDIA components that are not open source.
+- PyInstaller also stops if the application folder has a package or a part of Qt that is not in the lists of
+  `packaging/build_checks.py`, or if a Qt library is missing.
+- The version is only in `src/furiganar/__init__.py`. PyInstaller writes it in `Furiganar.exe`, and Inno Setup reads it from
+  there.
 - PyInstaller leaves the application folder in `dist\Furiganar\` (`dist\Furiganar\Furiganar.exe`).
 - Inno Setup leaves the installer in `packaging\salida\Furiganar-Setup.exe`.
-- The application folder takes about 940 MB and the installer about 244 MB. Most of that is Qt WebEngine, the UniDic
+- The application folder takes about 740 MB and the installer about 203 MB. Most of that is Qt WebEngine, the UniDic
   dictionary and the translation model.
 
 The published installer is built by GitHub Actions ([build.yml](.github/workflows/build.yml)), with the exact package

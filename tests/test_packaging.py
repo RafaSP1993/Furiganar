@@ -104,6 +104,7 @@ def test_the_copyright_holder_is_the_one_of_the_licence():
     (r"PySide6\Qt6Charts.dll", "furiganar", "Qt6Charts"),
     (r"PySide6\qml\QtQuick\qmldir", "furiganar", "qmldir"),
     (r"PySide6\plugins\platforminputcontexts\qtvirtualkeyboardplugin.dll", "furiganar", "qtvirtualkeyboardplugin"),
+    ("libssl-3-x64.dll", "furiganar", "libssl-3-x64"),
 ])
 def test_the_build_stops_with_a_component_that_must_not_be_distributed(file, module, name):
     problems = build_checks.component_problems([file], [module])
@@ -111,7 +112,7 @@ def test_the_build_stops_with_a_component_that_must_not_be_distributed(file, mod
 
 
 def test_the_components_of_the_application_are_accepted():
-    files = [r"python312.dll", r"PySide6\Qt6WebEngineCore.dll", r"PySide6\QtWidgets.pyd", r"PySide6\MSVCP140.dll",
+    files = [r"python312.dll", "libssl-3.dll", r"PySide6\Qt6WebEngineCore.dll", r"PySide6\QtWidgets.pyd", r"PySide6\MSVCP140.dll",
              r"PySide6\plugins\imageformats\qwebp.dll", r"PySide6\translations\qtbase_ja.qm",
              r"fugashi.libs\libmecab.dll", r"pydantic-2.14.4.dist-info\METADATA"]
     assert build_checks.component_problems(files, ["json.decoder", "furiganar.main", "lxml"]) == []

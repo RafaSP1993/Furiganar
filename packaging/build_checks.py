@@ -33,6 +33,8 @@ QT_PLUGINS = frozenset({
     "imageformats/qwebp", "networkinformation/qnetworklistmanager", "platforms/qwindows", "styles/qmodernwindowsstyle",
     "tls/qschannelbackend",
 })
+# PyInstaller takes these from the PATH of the computer, for a Qt plugin that is not in the list. Python has its own.
+QT_OPENSSL = frozenset({"libcrypto-3-x64.dll", "libssl-3-x64.dll"})
 
 
 def model_problems(folder: Path, manifest: Path) -> list[str]:
@@ -62,9 +64,10 @@ def ctranslate2_problems() -> list[str]:
     return [f"ctranslate2 {installed} is not the build made with packaging/build_ctranslate2.py ({OWN_BUILD})"]
 
 
-
 def is_unused_qt(path: str) -> bool:
     """Return whether a file of the application folder is a part of Qt that the application does not use."""
+    if path in QT_OPENSSL:
+        return True
     parts = PureWindowsPath(path).parts
     if len(parts) < 2 or parts[0] != "PySide6":
         return False
