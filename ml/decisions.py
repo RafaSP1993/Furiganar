@@ -3,7 +3,7 @@
 from typing import NamedTuple
 
 from furiganar import model, readings
-from furiganar.readings import Neighbors, ReadingAnalyzer, Token
+from furiganar.readings import Neighbors, ReadingAnalyzer, Segment, Token
 
 
 class Point(NamedTuple):
@@ -33,6 +33,10 @@ class DecisionRecorder(ReadingAnalyzer):
                 spans[(position, end)] = segment.ruby
             position = end
         return self._points, spans
+
+    def _with_joined_words(self, text: str, segments: list[Segment]) -> list[Segment]:
+        """Keep the cuts of MeCab: the words of the lexicon are its chunks."""
+        return segments
 
     def _with_model(self, token: Token, parts: list[tuple[str, str | None]], text: str, start: int,
                     neighbors: Neighbors) -> list[tuple[str, str | None]]:

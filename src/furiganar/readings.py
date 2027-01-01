@@ -3,10 +3,11 @@
 import re
 import threading
 import unicodedata
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from . import model
+from .joined_words import Piece, spans
 
 Neighbors = tuple[list["Token"], list[int], list[int]]
 
@@ -91,6 +92,8 @@ class Segment:
 
     text: str
     ruby: str | None = None
+    # The reading of the first pass, when the model has changed it.
+    first: str | None = field(default=None, compare=False, repr=False)
 
 
 def has_kanji(text: str) -> bool:
@@ -189,7 +192,21 @@ class ReadingAnalyzer:
 
     def add_furigana(self, text: str, use_model: bool = True) -> list[Segment]:
         """Return ``text`` as segments, with readings over the kanji."""
-        return _join(self._analyze(text, 0, len(text), use_model))
+        segments = self._analyze(text, 0, len(text), use_model)
+        return _join(self._with_joined_words(text, segments) if use_model else segments)
+
+    def _with_joined_words(self, text: str, segments: list[Segment]) -> list[Segment]:
+        """Return the segments with one reading over each word that the model joins."""
+        reading_model = self._model_provider.get()
+        if reading_model is None:
+            return segments
+        # The model corrects the first pass: MeCab and the counters, without the readings that it chose itself.
+        first_pass = _pieces(segments)
+        if not any(spans(text, first_pass, reading_model.joiner.words)):
+            return segments
+        joined = [word for word in reading_model.joiner.join(text, first_pass, self._tokenize(text))
+                  if not _after_number(text, word.start)]
+        return _replace_words(text, segments, joined)
 
     def _analyze(
         self, text: str, start: int, end: int, use_model: bool, neighbors: Neighbors | None = None
@@ -228,10 +245,10 @@ class ReadingAnalyzer:
             following = tokens_list[index + 1].text if index + 1 < len(tokens_list) else ""
             reading = _preferred(token.text, following) or token.reading
             if reading and has_kanji(token.text):
-                parts = split_okurigana(token.text, reading)
+                parts = decided = split_okurigana(token.text, reading)
                 if use_model and neighbors is not None:
-                    parts = self._with_model(token, parts, text, start + token.start, neighbors)
-                segments += [Segment(t, r) for t, r in parts]
+                    decided = self._with_model(token, parts, text, start + token.start, neighbors)
+                segments += [Segment(t, r, first) for (t, r), (_, first) in zip(decided, parts, strict=True)]
             else:
                 segments.append(Segment(token.text))
         if pos < len(chunk):
@@ -344,6 +361,37 @@ def _neighbors(tokens_list: list[Token], start: int) -> Neighbors:
     """Return the tokens with positions in the full text, their starts and their ends, for the model."""
     positioned = tokens_list if start == 0 else [replace(token, start=token.start + start) for token in tokens_list]
     return positioned, [token.start for token in positioned], [token.start + len(token.text) for token in positioned]
+
+
+def _pieces(segments: list[Segment]) -> list[Piece]:
+    """Return the segments with furigana in the first pass and their places in the text."""
+    out, pos = [], 0
+    for segment in segments:
+        end = pos + len(segment.text)
+        if segment.ruby:
+            out.append(Piece(pos, end, segment.first or segment.ruby))
+        pos = end
+    return out
+
+
+def _after_number(text: str, start: int) -> bool:
+    """Return whether a counter is at ``start``: a number goes before it."""
+    return text[start - 1:start] in _NUMBER_CHARS and text[start:start + 1] in COUNTERS
+
+
+def _replace_words(text: str, segments: list[Segment], words: list[Piece]) -> list[Segment]:
+    """Return the segments with each word in the place of the ones that it covers."""
+    out, pos, pending = [], 0, list(words)
+    for segment in segments:
+        end = pos + len(segment.text)
+        while pending and pending[0].end <= pos:
+            pending.pop(0)
+        if not pending or end <= pending[0].start:
+            out.append(segment)
+        elif pos == pending[0].start:
+            out.append(Segment(text[pos:pending[0].end], pending[0].reading))
+        pos = end
+    return out
 
 
 def _is_suffix(text: str, counter: str) -> bool:

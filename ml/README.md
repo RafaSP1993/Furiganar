@@ -81,7 +81,11 @@ python -m ml.choose_variant variants    # trains and measures each variant
 python -m ml.choose_variant wikinews
 python -m ml.choose_variant tune
 python -m ml.choose_variant export      # writes src/furiganar/model_readings.json
+python -m ml.joined_words measure       # words that MeCab splits: trains on train, measures on dev
+python -m ml.joined_words export        # adds them to model_readings.json (about 3 minutes)
 ```
+
+`choose_variant export` writes the JSON again without the joined words, so run `joined_words export` after it.
 
 Each step reads what the one before wrote in `ml/datos/`. Some of the texts that rule 7 protects have third-party rights and
 are not published, so a model trained without them can differ slightly.
