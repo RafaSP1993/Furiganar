@@ -98,7 +98,7 @@ ISCC.exe packaging\installer.iss
   Setup.
 - PyInstaller deja la carpeta de la aplicación en `dist\Furiganar\` (`dist\Furiganar\Furiganar.exe`).
 - Inno Setup deja el instalador en `packaging\salida\Furiganar-Setup.exe`.
-- La carpeta de la aplicación ocupa unos 740 MB y el instalador, unos 203 MB. Casi todo es Qt WebEngine, el diccionario
+- La carpeta de la aplicación ocupa unos 740 MB y el instalador, unos 205 MB. Casi todo es Qt WebEngine, el diccionario
   UniDic y el modelo de traducción.
 
 El instalador publicado lo compila GitHub Actions ([build.yml](.github/workflows/build.yml)), con las versiones exactas de

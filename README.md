@@ -93,7 +93,7 @@ ISCC.exe packaging\installer.iss
   there.
 - PyInstaller leaves the application folder in `dist\Furiganar\` (`dist\Furiganar\Furiganar.exe`).
 - Inno Setup leaves the installer in `packaging\salida\Furiganar-Setup.exe`.
-- The application folder takes about 740 MB and the installer about 203 MB. Most of that is Qt WebEngine, the UniDic
+- The application folder takes about 740 MB and the installer about 205 MB. Most of that is Qt WebEngine, the UniDic
   dictionary and the translation model.
 
 The published installer is built by GitHub Actions ([build.yml](.github/workflows/build.yml)), with the exact package

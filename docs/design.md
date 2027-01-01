@@ -178,7 +178,7 @@ GitHub Actions runs the tests and builds the installer for every pull request an
 packages have fixed versions and hashes, and the translation model is downloaded from its own release. A version tag
 leaves a draft release with the installer and its SHA-256.
 
-The application folder takes about 740 MB and the installer about 203 MB; Qt WebEngine, the UniDic dictionary and the
+The application folder takes about 740 MB and the installer about 205 MB; Qt WebEngine, the UniDic dictionary and the
 translation model account for most of it. The executable is unsigned, so Windows SmartScreen shows its standard
 warning on first launch; the README explains how to continue. The `v0.1.0` installer was tested on a clean Windows virtual
 machine without Python.
