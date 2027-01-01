@@ -11,10 +11,12 @@ from pathlib import Path, PureWindowsPath
 
 OWN_BUILD = "+onednn"
 
-# What the application folder may contain. Each package has its line in THIRD_PARTY_NOTICES.md.
+# What the application folder may contain. Each package has its line in THIRD_PARTY_NOTICES.md (_pyi_rth_utils is part
+# of PyInstaller).
 PACKAGES = frozenset({
-    "PySide6", "annotated_types", "ctranslate2", "fugashi", "furiganar", "jinja2", "lxml", "markupsafe", "pydantic",
-    "pydantic_core", "qasync", "sentencepiece", "shiboken6", "typing_extensions", "typing_inspection", "unidic_lite",
+    "PySide6", "_pyi_rth_utils", "annotated_types", "ctranslate2", "fugashi", "furiganar", "jinja2", "lxml",
+    "markupsafe", "pydantic", "pydantic_core", "qasync", "sentencepiece", "shiboken6", "typing_extensions",
+    "typing_inspection", "unidic_lite",
 })
 QT_BINDINGS = frozenset({
     "QtCore", "QtGui", "QtNetwork", "QtPrintSupport", "QtWebChannel", "QtWebEngineCore", "QtWebEngineWidgets",

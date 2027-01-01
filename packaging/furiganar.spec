@@ -86,7 +86,8 @@ excludes = [
     "PySide6.QtWebSockets", "PySide6.QtXml", "PySide6.QtOpenGL", "PySide6.QtQml", "PySide6.QtQuick",
     "PySide6.QtQuickWidgets",
     # Development tools that some packages import only if they are installed.
-    "hypothesis", "mypy", "pkg_resources", "setuptools", "tomli",
+    "hypothesis", "mypy", "pkg_resources", "pydantic.mypy", "pydantic.v1._hypothesis_plugin", "pydantic.v1.mypy",
+    "setuptools",
     # Only to convert or train models: translating does not load them.
     "ctranslate2.converters", "numpy", "torch", "transformers", "yaml",
 ]
