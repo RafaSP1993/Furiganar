@@ -120,7 +120,7 @@ describes how they were filtered and used.
 
 An AI model, Mistral Large 3 (`mistral-large-2512`), helped to discard doubtful examples. It did not write any of them.
 
-The model also has about 450 words with their readings (`ml/written_words.tsv`) that were **written by an AI model**, Claude
+The model also has about 500 words with their readings (`ml/written_words.tsv`) that were **written by an AI model**, Claude
 (Anthropic), and checked by Mistral Large 3. They do not come from any dictionary or corpus.
 
 ## 5. Model weights

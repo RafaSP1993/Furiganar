@@ -194,7 +194,7 @@ verified by hand on a real Microsoft IME.
 
 The reading model is a linear SVM over candidate readings. It was trained only on Japanese corpora whose licence allows
 publishing the weights. The **weights** (`src/furiganar/model_readings.json`, about 5.9 MB) ship with the application,
-and the training and measuring code is public in `ml/`.
+and the training and measuring code is public in `ml/`. The model also has about 500 words that an AI model wrote (`ml/written_words.tsv`).
 
 The corpora are not in the repository or in the installer. [ml/README.md](../ml/README.md) lists the source, the licence
 and the SHA-256 of each one, and the steps to train an equivalent model.

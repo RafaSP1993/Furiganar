@@ -219,7 +219,7 @@ una copia del documento.
 El modelo de lecturas se entrenó solo con corpus japoneses de licencia abierta: Tanaka y Tatoeba (CC BY 2.0 FR), el corpus
 con furigana de Aozora Bunko de NDL Lab, ITA y ROHAN. Los **pesos del modelo** (`src/furiganar/model_readings.json`)
 tienen la licencia del proyecto. El código de entrenamiento es público, en [ml/](ml/README.md); los corpus no se
-distribuyen.
+distribuyen. El modelo lleva además unas 500 palabras con su lectura escritas por un modelo de IA, Claude (Anthropic).
 
 El traductor usa un modelo OPUS-MT de la Universidad de Helsinki (Helsinki-NLP), con licencia Apache 2.0,
 afinado con traducciones generadas por Mistral Large 3 y convertido a int8. Solo se distribuye dentro de la aplicación.
