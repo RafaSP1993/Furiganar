@@ -504,3 +504,10 @@ def test_kanji_counters_real_sentences():
 def test_adjective_at_the_end_of_the_sentence_keeps_its_usual_reading(text, expected):
     pytest.importorskip("fugashi")
     assert expected in [segment.ruby for segment in add_furigana(text)]
+
+
+@pytest.mark.mecab
+@pytest.mark.parametrize("text", ["三日頃に届く", "1980年頃の話", "二年頃から"])
+def test_koro_after_a_counter_is_goro(text):
+    pytest.importorskip("fugashi")
+    assert ("頃", "ごろ") in [(segment.text, segment.ruby) for segment in add_furigana(text)]

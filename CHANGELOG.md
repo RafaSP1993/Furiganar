@@ -31,6 +31,7 @@ Changes in `main` for version 1.1.
 - The reading model knows about 500 more modern words, such as 児相, 物価高 and 旅行会社. They were written by an AI model.
 - Words with a kanji that MeCab cannot read, such as 断捨離 and 妊活, get their whole reading when the model knows them.
 - Some adjectives at the end of a sentence (丸いです, 四角いです) no longer get a colloquial reading, such as まりい.
+- 頃 after a date or a number (三日頃) is always read ごろ.
 - Counters after a number written in kanji (三日, 二十一回) follow the same rules as those after digits.
 
 ## [0.1.0] - 2026-12-04
